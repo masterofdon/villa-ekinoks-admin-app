@@ -87,7 +87,9 @@ function MonthlyChart({ metric, year, currency, values, previous }: ChartProps) 
   return (
     <section className={`${ui.panel} ${styles.chart} ${styles[metric]}`} aria-label="Monthly comparison">
       <div className={styles.chartHeader}>
-        <h3 className={ui.heading}>{metrics[metric].title} by month</h3>
+        <h3 className={ui.heading}>
+          {metrics[metric].title} by {metric === 'revenue' || metric === 'bookings' ? 'check-in month' : 'month'} · {year}
+        </h3>
         <div className={styles.legend}>
           <span>{year}</span>
           <button type="button" aria-pressed={comparison} onClick={() => setComparison(!comparison)}
@@ -134,26 +136,35 @@ function MonthlyChart({ metric, year, currency, values, previous }: ChartProps) 
 
 interface PerformanceProps {
   stays: Stay[];
-  currentYear: number;
+  today: string;
   refreshing: boolean;
   onRefresh: () => void;
   children: ReactNode;
 }
 
-export function Performance({ stays, currentYear, refreshing, onRefresh, children }: PerformanceProps) {
+export function Performance({ stays, today, refreshing, onRefresh, children }: PerformanceProps) {
   const [selectedYear, setYear] = useState<number>();
-  const year = selectedYear ?? currentYear;
+  const currentYear = Number(today.slice(0, 4));
   const [selectedCurrency, setCurrency] = useState<string>();
   const [metric, setMetric] = useState<Metric>('revenue');
   const currencies = useMemo(() =>
     [...new Set(stays.map(paymentCurrency).filter((code): code is string => !!code))].sort(), [stays]);
   const currency = selectedCurrency && currencies.includes(selectedCurrency) ? selectedCurrency :
     currencies.includes('EUR') ? 'EUR' : currencies[0] || 'EUR';
-  const years = new Set([currentYear + 1, currentYear, currentYear - 1, year]);
+  const years = new Set([currentYear + 1, currentYear, currentYear - 1]);
+  let nextStayYear: number | undefined;
   for (const stay of stays) {
-    years.add(Number(stay.startdate.slice(0, 4)));
+    const checkInYear = Number(stay.startdate.slice(0, 4));
+    years.add(checkInYear);
     years.add(Number(stay.enddate.slice(0, 4)));
+    if (stay.status === 'CONFIRMED' && stay.enddate > today) {
+      // Keep the current year for an in-house stay that began last December.
+      const stayYear = Math.max(currentYear, checkInYear);
+      nextStayYear = Math.min(nextStayYear ?? stayYear, stayYear);
+    }
   }
+  const year = selectedYear ?? nextStayYear ?? currentYear;
+  years.add(year);
   const current = useMemo(() => annualOverview(stays, year, currency), [stays, year, currency]);
   const prior = useMemo(() => annualOverview(stays, year - 1, currency), [stays, year, currency]);
 
@@ -163,6 +174,7 @@ export function Performance({ stays, currentYear, refreshing, onRefresh, childre
         <h2 className={ui.heading}>Performance</h2>
         <Popover trigger={['click', 'hover']} title="How the figures are calculated" content={
           <div className={styles.help}>
+            The dashboard opens on the year of the current or next confirmed stay.
             Confirmed and completed stays count in their check-in month. Revenue includes completed booking
             payments in the selected currency only. Occupancy counts each booked night once, excluding
             check-out, divided by all calendar nights. Changes compare full years, including future stays.
@@ -180,6 +192,9 @@ export function Performance({ stays, currentYear, refreshing, onRefresh, childre
             </select>
             <ChevronDown size={14} />
           </label>
+        )}
+        {nextStayYear !== undefined && year !== nextStayYear && (
+          <button type="button" className={styles.nextStay} onClick={() => setYear(undefined)}>Show {nextStayYear} stays</button>
         )}
         <label className={styles.select}>
           <select aria-label="Performance year" value={year} onChange={event => setYear(Number(event.target.value))}>
@@ -199,8 +214,8 @@ export function Performance({ stays, currentYear, refreshing, onRefresh, childre
               <span className={styles.label}><span><Icon size={17} /></span>{title}</span>
               <span className={styles.statBody}>
                 <strong title={format(key, value, currency)}>
-                  {key === 'revenue' && value >= 1000
-                    ? money(Math.round(value), currency, value >= 100000)
+                  {key === 'revenue' && value >= 100000
+                    ? money(value, currency, true)
                     : format(key, value, currency)}
                 </strong>
                 {value > 0 && <span className={styles.spark}><Trend values={values} max={Math.max(1, ...values)} /></span>}

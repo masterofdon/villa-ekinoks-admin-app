@@ -85,7 +85,7 @@ export function VillaDashboard() {
       )}
       {data && (
         <>
-          <Performance key={villa?.id} stays={data} currentYear={Number(today.slice(0, 4))}
+          <Performance key={villa?.id} stays={data} today={today}
             refreshing={isFetching} onRefresh={() => refetch()}>
             <StayCalendar today={today} stays={data} />
           </Performance>

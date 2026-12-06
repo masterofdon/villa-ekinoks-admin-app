@@ -3,8 +3,10 @@
   display: flex;
   align-items: center;
 }
-.toolbar { margin-bottom: -5px; }
+.toolbar { margin-bottom: -5px; flex-wrap: wrap; row-gap: 6px; }
 .toolbar button:first-of-type { margin-right: auto; }
+.nextStay { margin-left: 8px; color: var(--olive); font-size: 13px; font-weight: 550; }
+.nextStay:hover { text-decoration: underline; }
 .select {
   position: relative;
   margin-left: 8px;
@@ -156,6 +158,7 @@
 @media (max-width: 600px) {
   .toolbar { margin-bottom: -2px; }
   .toolbar h2 { font-size: 16px; }
+  .nextStay { order: 1; width: 100%; margin: 0; text-align: right; }
   .select { margin-left: 4px; }
   .select select { padding: 0 22px 0 7px; font-size: 12px; }
   .select svg { right: 5px; }
@@ -164,7 +167,7 @@
   .label > span { width: 26px; height: 26px; }
   .stat { padding: 12px; }
   .statBody strong { font-size: 23px; }
-  .revenue .statBody strong { font-size: clamp(17px, 15cqi, 23px); }
+  .revenue .statBody strong { font-size: clamp(16px, 14cqi, 23px); }
   .statBody { margin: 9px 0 5px; }
   .change { font-size: 11px; gap: 4px; }
   .spark { height: 21px; }
@@ -174,5 +177,5 @@
   .legend > ::before { width: 11px; }
   .plot { margin: 24px 12px 28px 42px; min-height: 160px; }
   .tick span { right: calc(100% + 6px); }
-  .month:nth-of-type(even) .monthLabel { display: none; }
+  .monthLabel { font-size: clamp(9px, 2.6vw, 11px); }
 }
