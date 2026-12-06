@@ -72,12 +72,6 @@ const PaymentStatusBadge: React.FC<{ status: string }> = ({ status }) => {
 const InquirorDetailsSection: React.FC<{ booking: VillaBookingSummaryView }> = ({ booking }) => {
   return (
     <Card className={styles.card}>
-      <CardHeader>
-        <CardTitle className={styles.cardTitle}>
-          <User className={styles.user} />
-          Guest Information
-        </CardTitle>
-      </CardHeader>
       <CardContent>
         <div className={styles.div}>
           {/* Primary Guest */}
@@ -167,12 +161,6 @@ const PaymentDetailsSection: React.FC<{ booking: VillaBookingSummaryView }> = ({
   }) : [];
   return (
     <Card className={styles.card}>
-      <CardHeader>
-        <CardTitle className={styles.cardTitle}>
-          <CreditCard className={styles.user} />
-          Payment Details
-        </CardTitle>
-      </CardHeader>
       <CardContent>
         <div className={styles.div}>
           {/* Main Booking Payment */}
@@ -372,15 +360,6 @@ export const BookingDetailsPage: React.FC<BookingDetailsPageProps> = ({
       <div className={styles.div19}>
         <div className={styles.div9}>
           <div className={styles.cardTitle}>
-            <Button
-              onClick={onBack}
-              variant="outline"
-              size="sm"
-              className={styles.button4}
-            >
-              <ArrowLeft className={styles.trash2} />
-              Back to Bookings
-            </Button>
             <div>
               <h1 className={styles.h1}>
                 Booking Details
@@ -401,12 +380,7 @@ export const BookingDetailsPage: React.FC<BookingDetailsPageProps> = ({
           <div className={styles.div22}>
             {/* Booking Overview */}
             <Card className={styles.card}>
-              <CardHeader>
-                <CardTitle className={styles.cardTitle}>
-                  <Calendar className={styles.user} />
-                  Booking Overview
-                </CardTitle>
-              </CardHeader>
+              
               <CardContent>
                 <div className={styles.div23}>
                   <div className={styles.cardTitle}>

@@ -14,6 +14,8 @@
 
 .card {
   margin-bottom: 1rem;
+  margin-left : 12px;
+  margin-right : 12px;
   cursor: pointer;
   transition-property: box-shadow;
   transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);

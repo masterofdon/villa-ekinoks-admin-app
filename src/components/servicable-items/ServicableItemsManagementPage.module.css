@@ -46,17 +46,12 @@
   align-items: center;
   gap: 0.25rem;
   border-radius: 0.25rem;
-  border-width: 1px;
-  border-color: rgb(229 231 235 / 1);
   padding-left: 0.5rem;
   padding-right: 0.5rem;
   padding-top: 0.25rem;
   padding-bottom: 0.25rem;
   font-size: 0.75rem;
   line-height: 1rem;
-}
-.button:hover {
-  border-color: rgb(209 213 219 / 1);
 }
 .button:disabled {
   cursor: not-allowed;
@@ -168,6 +163,10 @@
 }
 .card:hover {
   box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+}
+
+.clickableCard {
+  cursor: pointer;
 }
 
 .cardContent {
@@ -326,17 +325,6 @@
 }
 
 .div18 {
-  margin-left: auto;
-  margin-right: auto;
-  max-width: 80rem;
-  padding: 1.5rem;
-}
-
-.div19 {
-  margin-bottom: 1.5rem;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
 }
 
 .h1 {
@@ -374,53 +362,42 @@
   width: 1rem;
 }
 
-.card2 {
+.toolbar {
   margin-bottom: 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border-width: 1px;
+  border-color: rgb(229 231 235 / 1);
+  border-radius: calc(var(--radius) - 2px);
+  background-color: rgb(255 255 255 / 1);
 }
 
-.div20 {
-  display: grid;
-  grid-template-columns: repeat(1, minmax(0, 1fr));
-  gap: 1rem;
-}
-@media (min-width: 768px) {
-  .div20 {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
+.searchWrapper {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
-.div21 {
-  font-size: 1.5rem;
-  line-height: 2rem;
-  font-weight: 700;
-  color: rgb(37 99 235 / 1);
+.searchIcon {
+  position: absolute;
+  left: 0.75rem;
+  top: 50%;
+  height: 1rem;
+  width: 1rem;
+  transform: translateY(-50%);
+  color: rgb(156 163 175 / 1);
 }
 
-.div22 {
-  font-size: 0.875rem;
-  line-height: 1.25rem;
-  color: rgb(75 85 99 / 1);
+.searchInput {
+  padding-left: 2.5rem;
 }
 
-.div23 {
-  font-size: 1.5rem;
-  line-height: 2rem;
-  font-weight: 700;
-  color: rgb(22 163 74 / 1);
-}
-
-.div24 {
-  font-size: 1.5rem;
-  line-height: 2rem;
-  font-weight: 700;
-  color: rgb(75 85 99 / 1);
-}
-
-.div25 {
-  font-size: 1.5rem;
-  line-height: 2rem;
-  font-weight: 700;
-  color: rgb(147 51 234 / 1);
+.addButton {
+  flex-shrink: 0;
+  margin-left: auto;
+  white-space: nowrap;
 }
 
 .cardContent2 {

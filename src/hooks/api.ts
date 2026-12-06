@@ -6,6 +6,7 @@ import type {
   Create_DiscountCode_WC_MLS_XAction,
   Update_DiscountCodeStatus_WC_MLS_XAction,
   Create_ServiceableItem_WC_MLS_XAction,
+  Update_ServicableItem_WC_MLS_XAction,
   Update_ServicableItemStatus_WC_MLS_XAction,
   Create_VillaFacilityItem_WC_MLS_XAction,
   Create_VillaNearbyService_WC_MLS_XAction,
@@ -316,6 +317,20 @@ export const useCreateServicableItem = () => {
       servicableItemsApi.createCurrentVillaServicableItem(servicableItemData),
     onSuccess: () => {
       // Invalidate and refetch serviceable items
+      queryClient.invalidateQueries({ queryKey: ['servicable-items'] });
+    },
+  });
+};
+
+export const useUpdateServicableItem = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ servicableItemId, itemData }: {
+      servicableItemId: string;
+      itemData: Update_ServicableItem_WC_MLS_XAction
+    }) => servicableItemsApi.updateServicableItem(servicableItemId, itemData),
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['servicable-items'] });
     },
   });

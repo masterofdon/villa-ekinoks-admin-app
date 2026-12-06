@@ -49,8 +49,8 @@ export const CreateServicableItemModal: React.FC<CreateServicableItemModalProps>
       newErrors.unit = 'Unit is required';
     }
 
-    if (!formData.price.amount || parseFloat(formData.price.amount) <= 0) {
-      newErrors.priceAmount = 'Price amount must be greater than 0';
+    if (formData.price.amount === '' || !(parseFloat(formData.price.amount) >= 0)) {
+      newErrors.priceAmount = 'Price amount must be 0 or greater';
     }
 
     if (formData.minimum < 0) {

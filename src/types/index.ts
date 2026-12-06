@@ -430,6 +430,20 @@ export type Create_ServicableItem_WC_MLS_XAction_Response = {
   id: string;
 }
 
+export type Update_ServicableItem_WC_MLS_XAction = {
+  name: string;
+  description: string;
+  iconlink: string;
+  unit: string;
+  price: Price;
+  minimum: number;
+  maximum: number;
+}
+
+export type Update_ServicableItem_WC_MLS_XAction_Response = {
+  id: string;
+}
+
 export type Update_ServicableItemStatus_WC_MLS_XAction = {
   status: ServicableItemStatus;
 }

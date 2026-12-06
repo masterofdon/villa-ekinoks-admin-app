@@ -4,10 +4,11 @@ import React, { useState, useRef, useEffect } from 'react';
 import Image from 'next/image';
 import { useServicableItems, useUpdateServicableItemStatus, useDeleteServicableItem } from '@/hooks/api';
 import { ServicableItem, ServicableItemStatus } from '@/types';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui';
+import { Card, CardHeader, CardTitle, CardContent, Input } from '@/components/ui';
 import { Button } from '@/components/ui/Button';
-import { Plus, Package, DollarSign, Hash, CheckCircle, XCircle, ChevronDown, Trash2, Settings, AlertTriangle } from 'lucide-react';
+import { Plus, Search, Package, DollarSign, Hash, CheckCircle, XCircle, ChevronDown, Trash2, Settings, AlertTriangle } from 'lucide-react';
 import { CreateServicableItemModal } from './CreateServicableItemModal';
+import { EditServicableItemDrawer } from './EditServicableItemDrawer';
 import styles from './ServicableItemsManagementPage.module.css';
 
 const ServicableItemStatusIcon: React.FC<{ status: ServicableItemStatus }> = ({ status }) => {
@@ -37,16 +38,16 @@ const ServicableItemStatusBadge: React.FC<{ status: ServicableItemStatus }> = ({
   );
 };
 
-const StatusDropdown: React.FC<{ 
-  servicableItem: ServicableItem; 
+const StatusDropdown: React.FC<{
+  servicableItem: ServicableItem;
   onStatusChange: (newStatus: ServicableItemStatus) => void;
   isUpdating: boolean;
 }> = ({ servicableItem, onStatusChange, isUpdating }) => {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
-  
+
   const statusOptions: ServicableItemStatus[] = ['ACTIVE', 'INACTIVE'];
-  
+
   // Close dropdown when clicking outside
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -63,7 +64,7 @@ const StatusDropdown: React.FC<{
       document.removeEventListener('mousedown', handleClickOutside);
     };
   }, [isOpen]);
-  
+
   const handleStatusChange = (newStatus: ServicableItemStatus) => {
     if (newStatus !== servicableItem.status) {
       onStatusChange(newStatus);
@@ -81,16 +82,15 @@ const StatusDropdown: React.FC<{
         <ServicableItemStatusBadge status={servicableItem.status} />
         <ChevronDown className={styles.chevronDown} />
       </button>
-      
+
       {isOpen && (
         <div className={styles.div2}>
           {statusOptions.map((status) => (
             <button
               key={status}
               onClick={() => handleStatusChange(status)}
-              className={`${styles.button2} ${
-                status === servicableItem.status ? styles.button3 : ''
-              }`}
+              className={`${styles.button2} ${status === servicableItem.status ? styles.button3 : ''
+                }`}
             >
               <ServicableItemStatusBadge status={status} />
             </button>
@@ -154,17 +154,18 @@ const ServicableItemCard: React.FC<{
   servicableItem: ServicableItem;
   onStatusChange: (newStatus: ServicableItemStatus) => void;
   onDelete: () => void;
+  onOpen: () => void;
   isUpdating: boolean;
-}> = ({ servicableItem, onStatusChange, onDelete, isUpdating }) => {
+}> = ({ servicableItem, onStatusChange, onDelete, onOpen, isUpdating }) => {
   return (
-    <Card className={styles.card}>
+    <Card className={`${styles.card} ${styles.clickableCard}`} onClick={onOpen}>
       <CardContent className={styles.cardContent}>
         <div className={styles.div6}>
           <div className={styles.div7}>
             {servicableItem.iconlink ? (
               <div className={styles.div8}>
-                <Image 
-                  src={servicableItem.iconlink} 
+                <Image
+                  src={servicableItem.iconlink}
                   alt={servicableItem.name}
                   fill
                   className={styles.image}
@@ -201,8 +202,8 @@ const ServicableItemCard: React.FC<{
               </div>
             </div>
           </div>
-          <div className={styles.div12}>
-            <StatusDropdown 
+          <div className={styles.div12} onClick={(e) => e.stopPropagation()}>
+            <StatusDropdown
               servicableItem={servicableItem}
               onStatusChange={onStatusChange}
               isUpdating={isUpdating}
@@ -227,14 +228,16 @@ export const ServicableItemsManagementPage: React.FC = () => {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [itemToDelete, setItemToDelete] = useState<ServicableItem | null>(null);
   const [updatingItemId, setUpdatingItemId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [itemToEditId, setItemToEditId] = useState<string | null>(null);
 
-  const { 
-    data: servicableItemsPage, 
-    isLoading, 
+  const {
+    data: servicableItemsPage,
+    isLoading,
     error,
-    refetch 
+    refetch
   } = useServicableItems(currentPage, pageSize);
-  
+
   const updateStatusMutation = useUpdateServicableItemStatus();
   const deleteItemMutation = useDeleteServicableItem();
 
@@ -254,7 +257,7 @@ export const ServicableItemsManagementPage: React.FC = () => {
 
   const handleDeleteConfirm = async () => {
     if (!itemToDelete) return;
-    
+
     try {
       await deleteItemMutation.mutateAsync(itemToDelete.id);
       setItemToDelete(null);
@@ -303,60 +306,37 @@ export const ServicableItemsManagementPage: React.FC = () => {
     );
   }
 
-  const servicableItems = servicableItemsPage?.content || [];
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const allItems = servicableItemsPage?.content || [];
+  const servicableItems = normalizedQuery
+    ? allItems.filter(item =>
+        [item.name, item.description, item.unit].some(v => v?.toLowerCase().includes(normalizedQuery))
+      )
+    : allItems;
   const totalPages = servicableItemsPage?.totalPages || 0;
 
   return (
     <div className={styles.div18}>
-      {/* Header */}
-      <div className={styles.div19}>
-        <div>
-          <h1 className={styles.h1}>
-            <Settings className={styles.settings} />
-            Serviceable Items
-          </h1>
-          <p className={styles.p4}>
-            Manage additional services and amenities for your villa
-          </p>
+      <div className={styles.toolbar}>
+        <div className={styles.searchWrapper}>
+          <Search className={styles.searchIcon} />
+          <Input
+            type="text"
+            aria-label="Search serviceable items"
+            placeholder="Search by name, description, or unit..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className={styles.searchInput}
+          />
         </div>
         <Button
           onClick={() => setIsCreateModalOpen(true)}
-          className={styles.button7}
+          className={`${styles.button7} ${styles.addButton}`}
         >
           <Plus className={styles.plus} />
           Add New Item
         </Button>
       </div>
-
-      {/* Stats Card */}
-      {servicableItemsPage && (
-        <Card className={styles.card2}>
-          <CardContent className={styles.cardContent}>
-            <div className={styles.div20}>
-              <div className={styles.div17}>
-                <div className={styles.div21}>{servicableItemsPage.totalElements}</div>
-                <div className={styles.div22}>Total Items</div>
-              </div>
-              <div className={styles.div17}>
-                <div className={styles.div23}>
-                  {servicableItems.filter(item => item.status === 'ACTIVE').length}
-                </div>
-                <div className={styles.div22}>Active Items</div>
-              </div>
-              <div className={styles.div17}>
-                <div className={styles.div24}>
-                  {servicableItems.filter(item => item.status === 'INACTIVE').length}
-                </div>
-                <div className={styles.div22}>Inactive Items</div>
-              </div>
-              <div className={styles.div17}>
-                <div className={styles.div25}>{totalPages}</div>
-                <div className={styles.div22}>Total Pages</div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      )}
 
       {/* Serviceable Items List */}
       {servicableItems.length === 0 ? (
@@ -365,16 +345,22 @@ export const ServicableItemsManagementPage: React.FC = () => {
             <div className={styles.div17}>
               <Package className={styles.package2} />
               <h3 className={styles.h32}>No Serviceable Items</h3>
-              <p className={styles.p3}>
-                You haven&rsquo;t created any serviceable items yet. Add your first item to get started.
-              </p>
-              <Button
-                onClick={() => setIsCreateModalOpen(true)}
-                className={styles.button7}
-              >
-                <Plus className={styles.plus} />
-                Add Your First Item
-              </Button>
+              {normalizedQuery ? (
+                <p className={styles.p3}>No items match your search.</p>
+              ) : (
+                <>
+                  <p className={styles.p3}>
+                    You haven&rsquo;t created any serviceable items yet. Add your first item to get started.
+                  </p>
+                  <Button
+                    onClick={() => setIsCreateModalOpen(true)}
+                    className={styles.button7}
+                  >
+                    <Plus className={styles.plus} />
+                    Add Your First Item
+                  </Button>
+                </>
+              )}
             </div>
           </CardContent>
         </Card>
@@ -386,6 +372,7 @@ export const ServicableItemsManagementPage: React.FC = () => {
               servicableItem={servicableItem}
               onStatusChange={(newStatus) => handleStatusChange(servicableItem, newStatus)}
               onDelete={() => setItemToDelete(servicableItem)}
+              onOpen={() => setItemToEditId(servicableItem.id)}
               isUpdating={updatingItemId === servicableItem.id}
             />
           ))}
@@ -402,7 +389,7 @@ export const ServicableItemsManagementPage: React.FC = () => {
           >
             Previous
           </Button>
-          
+
           <div className={styles.span2}>
             {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
               let pageNumber;
@@ -415,7 +402,7 @@ export const ServicableItemsManagementPage: React.FC = () => {
               } else {
                 pageNumber = currentPage - 2 + i;
               }
-              
+
               return (
                 <Button
                   key={pageNumber}
@@ -428,7 +415,7 @@ export const ServicableItemsManagementPage: React.FC = () => {
               );
             })}
           </div>
-          
+
           <Button
             variant="outline"
             onClick={() => handlePageChange(currentPage + 1)}
@@ -443,6 +430,12 @@ export const ServicableItemsManagementPage: React.FC = () => {
       <CreateServicableItemModal
         isOpen={isCreateModalOpen}
         onClose={() => setIsCreateModalOpen(false)}
+      />
+
+      {/* Edit Drawer */}
+      <EditServicableItemDrawer
+        servicableItem={allItems.find(item => item.id === itemToEditId) ?? null}
+        onClose={() => setItemToEditId(null)}
       />
 
       {/* Delete Confirmation Modal */}

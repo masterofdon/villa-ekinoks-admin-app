@@ -15,9 +15,9 @@ interface FacilityCategoryDisplayProps {
   facilities: SimpleVillaFacilityItemView[];
 }
 
-const FacilityCategoryDisplay: React.FC<FacilityCategoryDisplayProps> = ({ 
-  categoryName, 
-  facilities 
+const FacilityCategoryDisplay: React.FC<FacilityCategoryDisplayProps> = ({
+  categoryName,
+  facilities
 }) => {
   return (
     <div className={styles.div}>
@@ -26,7 +26,7 @@ const FacilityCategoryDisplay: React.FC<FacilityCategoryDisplayProps> = ({
       </h3>
       <div className={styles.div2}>
         {facilities.map((facility, index) => (
-          <div 
+          <div
             key={`${categoryName}-${index}`}
             className={styles.div3}
           >
@@ -47,18 +47,18 @@ export const VillaFacilitiesManagementPage: React.FC = () => {
 
   const deleteNearbyService = useDeleteVillaNearbyService();
 
-  const { 
-    data: villaFacilityItems, 
-    isLoading, 
+  const {
+    data: villaFacilityItems,
+    isLoading,
     error,
-    refetch 
+    refetch
   } = useVillaFacilityItems();
 
-  const { 
-    data: villaNearbyServices, 
-    isLoading: isLoadingNearbyServices, 
+  const {
+    data: villaNearbyServices,
+    isLoading: isLoadingNearbyServices,
     error: nearbyServicesError,
-    refetch: refetchNearbyServices 
+    refetch: refetchNearbyServices
   } = useVillaNearbyServices();
 
   const handleModalClose = () => {
@@ -118,17 +118,6 @@ export const VillaFacilitiesManagementPage: React.FC = () => {
 
   return (
     <div className={styles.div10}>
-      {/* Header */}
-      <div className={styles.div11}>
-        <h1 className={styles.h1}>
-          <Sparkles className={styles.sparkles} />
-          Villa Facilities
-        </h1>
-        <p className={styles.p2}>
-          Manage your villa&apos;s features and amenities
-        </p>
-      </div>
-
       {/* Facilities Card */}
       <Card>
         <CardHeader>
@@ -164,7 +153,7 @@ export const VillaFacilitiesManagementPage: React.FC = () => {
               {categories.map((categoryName) => {
                 const facilities = villaFacilityItems![categoryName];
                 if (facilities.length === 0) return null;
-                
+
                 return (
                   <FacilityCategoryDisplay
                     key={categoryName}

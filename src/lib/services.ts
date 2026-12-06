@@ -28,6 +28,8 @@ import type {
   ServicableItem,
   Create_ServiceableItem_WC_MLS_XAction,
   Create_ServicableItem_WC_MLS_XAction_Response,
+  Update_ServicableItem_WC_MLS_XAction,
+  Update_ServicableItem_WC_MLS_XAction_Response,
   Update_ServicableItemStatus_WC_MLS_XAction,
   Update_ServicableItemStatus_WC_MLS_XAction_Response,
   Get_VillaFacilityItems_WC_MLS_XAction_Response,
@@ -392,6 +394,18 @@ export const servicableItemsApi = {
       ...servicableItemData,
       villaid: villaAdminUser.villa.id,
     });
+  },
+
+  // Update serviceable item details
+  updateServicableItem: async (
+    servicableItemId: string,
+    itemData: Update_ServicableItem_WC_MLS_XAction
+  ): Promise<Update_ServicableItem_WC_MLS_XAction_Response> => {
+    const response = await api.put<GenericApiResponse<Update_ServicableItem_WC_MLS_XAction_Response>>(
+      `/servicable-items/${servicableItemId}`,
+      itemData
+    );
+    return response.data.object;
   },
 
   // Update serviceable item status

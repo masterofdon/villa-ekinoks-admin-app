@@ -108,17 +108,12 @@ const ImageCard: React.FC<{
   };
 
   return (
-    <button 
-      type="button"
+    <div
       className={`${styles.button} ${styles.group} ${
         isBulkDeleteMode ? styles.button2 : ''
       } ${
         isSelected ? styles.button3 : styles.button4
       } ${isBulkDeleteMode ? styles.button5 : ''}`}
-      onClick={handleCardClick}
-      onKeyDown={handleKeyDown}
-      disabled={!isBulkDeleteMode}
-      aria-label={getAriaLabel()}
     >
       {/* Loading overlay */}
       {isIndividualDeleting && (
@@ -130,7 +125,9 @@ const ImageCard: React.FC<{
       {/* Selection checkbox */}
       {isBulkDeleteMode && (
         <button
+          type="button"
           onClick={handleSelectClick}
+          aria-label={getAriaLabel()}
           className={`${styles.button6} ${
             isSelected 
               ? styles.button7 
@@ -141,23 +138,33 @@ const ImageCard: React.FC<{
         </button>
       )}
       
-      <div className={styles.div2}>
-        <AuthImage
-          url={image.resizedlargefile.url}
-          alt={image.name}
-          className={styles.authImage}
-        />
-      </div>
-      <div className={styles.div3}>
-        <p className={styles.p}>{image.name}</p>
-        {image.description && (
-          <p className={styles.p2}>{image.description}</p>
-        )}
-      </div>
+      <button
+        type="button"
+        className={styles.cardSurface}
+        onClick={handleCardClick}
+        onKeyDown={handleKeyDown}
+        disabled={!isBulkDeleteMode}
+        aria-label={getAriaLabel()}
+      >
+        <div className={styles.div2}>
+          <AuthImage
+            url={image.resizedlargefile.url}
+            alt={image.name}
+            className={styles.authImage}
+          />
+        </div>
+        <div className={styles.div3}>
+          <p className={styles.p}>{image.name}</p>
+          {image.description && (
+            <p className={styles.p2}>{image.description}</p>
+          )}
+        </div>
+      </button>
       
       {/* Individual delete button - hidden in bulk mode */}
       {!isBulkDeleteMode && (
         <button
+          type="button"
           onClick={handleDeleteClick}
           disabled={isDeleting}
           className={styles.button9}
@@ -166,7 +173,7 @@ const ImageCard: React.FC<{
           <Trash2 className={styles.trash2} />
         </button>
       )}
-    </button>
+    </div>
   );
 };
 
