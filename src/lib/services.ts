@@ -1,5 +1,7 @@
 import api from '@/lib/api';
 import type {
+  ChatConversation,
+  ChatMessage,
   AppUserLogin_WC_MLS_XAction,
   AppUserLogin_WC_MLS_XAction_Response,
   Verify_LoginVerification_XAction,
@@ -20,6 +22,8 @@ import type {
   Get_VillaStats_WC_MLS_XAction_Response,
   VillaBookingSummaryView,
   VillaBookingsFilter,
+  Create_GuestbookEntry_WC_MLS_XAction,
+  Get_GuestbookEntries_WC_MLS_XAction_Response,
   Get_DiscountCode_WC_MLS_XAction_Response,
   Create_DiscountCode_WC_MLS_XAction,
   Create_DiscountCode_WC_MLS_XAction_Response,
@@ -43,6 +47,7 @@ import type {
   Create_PropertyGallery_WC_MLS_XAction,
   Create_PropertyGallery_WC_MLS_XAction_Response,
   Upload_PropertyGallery_Images_Response,
+  Update_PropertyGalleryImageOrders_WC_MLS_XAction,
   Update_PropertyGalleryOrders_WC_MLS_XAction,
   Update_PropertyGalleryOrders_WC_MLS_XAction_Response,
   VillaRatePlan,
@@ -299,6 +304,19 @@ export const villaBookingsApi = {
       ...bookingData,
       villaid: villaAdminUser.villa.id,
     });
+  },
+};
+
+export const guestbookApi = {
+  list: async (villaid: string) => {
+    const response = await api.get<GenericApiResponse<Get_GuestbookEntries_WC_MLS_XAction_Response>>(
+      '/guestbook-entries', { params: { villaid } },
+    );
+    return response.data.object;
+  },
+  create: async (entry: Create_GuestbookEntry_WC_MLS_XAction) => {
+    const response = await api.post<GenericApiResponse<{ id: string }>>('/guestbook-entries', entry);
+    return response.data.object;
   },
 };
 
@@ -571,10 +589,6 @@ export const propertyGalleriesApi = {
     description?: string,
     uploadId?: string
   ): Promise<Upload_PropertyGallery_Images_Response> => {
-    console.log(`Starting upload to /property-galleries/${galleryId}/images`);
-    console.log(`File: ${file.name}, Size: ${file.size}, Type: ${file.type}`);
-    console.log(`Description: ${description || 'none'}, UploadId: ${uploadId || 'none'}`);
-    
     const formData = new FormData();
     formData.append('file', file);
     if (description && description.trim() !== '') {
@@ -584,23 +598,12 @@ export const propertyGalleriesApi = {
       formData.append('uploadId', uploadId);
     }
 
-    // Log the FormData contents
-    console.log('FormData entries:');
-    Array.from(formData.entries()).forEach(([key, value]) => {
-      if (value instanceof File) {
-        console.log(`${key}: File(${value.name}, ${value.size} bytes)`);
-      } else {
-        console.log(`${key}: ${value}`);
-      }
-    });
-
     const response = await api.post<Upload_PropertyGallery_Images_Response>(
       `/property-galleries/${galleryId}/images`,
       formData,
       { headers: { 'Content-Type': 'multipart/form-data' } }
     );
     
-    console.log('Upload response:', response.data);
     return response.data;
   },
 
@@ -610,6 +613,13 @@ export const propertyGalleriesApi = {
 
   deletePropertyGallery: async (galleryId: string): Promise<void> => {
     await api.delete(`/property-galleries/${galleryId}`);
+  },
+
+  reorderGalleryImages: async (
+    galleryId: string,
+    body: Update_PropertyGalleryImageOrders_WC_MLS_XAction
+  ): Promise<void> => {
+    await api.patch<GenericApiResponse<void>>(`/property-galleries/${galleryId}/images/re-order`, body);
   },
 
   reorderPropertyGalleries: async (
@@ -812,10 +822,14 @@ export const propertyRentablesApi = {
   uploadGalleryImages: async (
     rentableId: string,
     galleryId: string,
-    files: File[]
+    files: File[],
+    uploadId?: string,
+    imageOrder?: number
   ): Promise<PropertyRentable> => {
     const formData = new FormData();
     files.forEach((file) => formData.append('files', file));
+    if (uploadId) formData.append('uploadId', uploadId);
+    if (imageOrder !== undefined) formData.append('imageOrder', String(imageOrder));
 
     const response = await api.post<GenericApiResponse<PropertyRentable>>(
       `/property-rentables/${rentableId}/gallery/${galleryId}/images`,
@@ -848,5 +862,45 @@ export const parityRatesApi = {
   createParityRate: async (parityRateData: Create_ParityRate_WC_MLS_XAction): Promise<Create_ParityRate_WC_MLS_XAction_Response> => {
     const response = await api.post<GenericApiResponse<Create_ParityRate_WC_MLS_XAction_Response>>('/parities', parityRateData);
     return response.data.object;
+  },
+};
+const chatRoot = '/live-chat/admin/conversations';
+
+export const chatApi = {
+  unreadCount: async (villaid: string, signal: AbortSignal) => {
+    const response = await api.get<GenericApiResponse<number>>('/live-chat/admin/unread-count', {
+      params: { villaid }, signal,
+    });
+    return response.data.object;
+  },
+
+  conversations: async (villaid: string, page: number, signal: AbortSignal) => {
+    const response = await api.get<GenericApiResponse<ChatConversation[]>>(chatRoot, {
+      params: { villaid, page }, signal,
+    });
+    return response.data.object;
+  },
+
+  messages: async (villaid: string, id: string, page: number, signal: AbortSignal) => {
+    const response = await api.get<GenericApiResponse<ChatMessage[]>>(`${chatRoot}/${id}/messages`, {
+      params: { villaid, page }, signal,
+    });
+    return response.data.object;
+  },
+
+  reply: async (villaid: string, id: string, text: string) => {
+    await api.post(`${chatRoot}/${id}/messages`, { text }, { params: { villaid } });
+  },
+
+  markRead: async (villaid: string, id: string) => {
+    await api.post(`${chatRoot}/${id}/read`, null, { params: { villaid } });
+  },
+
+  events: async (villaid: string, signal: AbortSignal) => {
+    const response = await api.get<ReadableStream<Uint8Array>>('/live-chat/admin/events', {
+      params: { villaid }, signal, adapter: 'fetch', responseType: 'stream', timeout: 0,
+      headers: { Accept: 'text/event-stream, application/json' },
+    });
+    return response.data;
   },
 };

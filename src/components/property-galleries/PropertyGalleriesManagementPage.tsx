@@ -4,7 +4,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { usePropertyGalleries, useReorderPropertyGalleries, useDeletePropertyGallery } from '@/hooks/api';
 import { PropertyGallery } from '@/types';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui';
+import { Card, CardContent } from '@/components/ui';
+import { SearchToolbar } from '@/components/ui/SearchToolbar';
 import { Button } from '@/components/ui/Button';
 import { Plus, Images, AlertTriangle, ChevronRight, ImageIcon, GripVertical, Save, Trash2 } from 'lucide-react';
 import { CreatePropertyGalleryModal } from './CreatePropertyGalleryModal';
@@ -79,6 +80,7 @@ const GalleryCard: React.FC<{
 
 export const PropertyGalleriesManagementPage: React.FC = () => {
   const router = useRouter();
+  const [searchQuery, setSearchQuery] = useState('');
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [orderedGalleries, setOrderedGalleries] = useState<PropertyGallery[]>([]);
   const [hasOrderChanged, setHasOrderChanged] = useState(false);
@@ -99,6 +101,7 @@ export const PropertyGalleriesManagementPage: React.FC = () => {
   }, [data]);
 
   const handleModalSuccess = () => {
+    setSearchQuery('');
     setIsCreateModalOpen(false);
     refetch();
   };
@@ -182,115 +185,107 @@ export const PropertyGalleriesManagementPage: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className={styles.div4}>
-        <div className={styles.div5}>
-          <div className={styles.div6}></div>
-          <div className={styles.div7}>
+      <Card>
+        <CardContent>
+          <div className={styles.loading}>
             {[1, 2, 3].map((i) => (
               <div key={i} className={styles.div8}></div>
             ))}
           </div>
-        </div>
-      </div>
+        </CardContent>
+      </Card>
     );
   }
 
   if (error) {
     return (
-      <div className={styles.div4}>
-        <Card>
-          <CardContent className={styles.div4}>
-            <div className={styles.div9}>
-              <AlertTriangle className={styles.alertTriangle} />
-              <h3 className={styles.h32}>
-                Error Loading Galleries
-              </h3>
-              <p className={styles.p3}>
-                {error instanceof Error ? error.message : 'An unexpected error occurred'}
-              </p>
-              <Button onClick={() => refetch()}>Try Again</Button>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      <Card>
+        <CardContent>
+          <div className={styles.div9}>
+            <AlertTriangle className={styles.alertTriangle} />
+            <h3 className={styles.h32}>
+              Error Loading Galleries
+            </h3>
+            <p className={styles.p3}>
+              {error instanceof Error ? error.message : 'An unexpected error occurred'}
+            </p>
+            <Button onClick={() => refetch()}>Try Again</Button>
+          </div>
+        </CardContent>
+      </Card>
     );
   }
 
-  return (
-    <div className={styles.div10}>
-      <div className={styles.div11}>
-        <h1 className={styles.h1}>
-          <Images className={styles.images} />
-          Property Galleries
-        </h1>
-        <p className={styles.p4}>
-          Manage photo galleries for your villa property
-        </p>
-      </div>
+  const query = searchQuery.trim().toLowerCase();
+  const visibleGalleries = query
+    ? orderedGalleries.filter(({ name, description }) =>
+        [name, description].some(value => value?.toLowerCase().includes(query))
+      )
+    : orderedGalleries;
 
-      <Card>
-        <CardHeader>
-          <div className={styles.div12}>
-            <div className={styles.div13}>
-              <CardTitle>Galleries</CardTitle>
-              {hasOrderChanged && (
-                <Button
-                  onClick={handleSaveOrder}
-                  disabled={reorderMutation.isPending}
-                  className={styles.button3}
-                >
-                  <Save className={styles.save} />
-                  {reorderMutation.isPending ? 'Saving...' : 'Save gallery order'}
-                </Button>
-              )}
-            </div>
+  return (
+    <>
+      <SearchToolbar itemsLabel="galleries" placeholder="Search by name or description…"
+        query={searchQuery} onQueryChange={setSearchQuery}>
+        {hasOrderChanged && (
+          <Button
+            onClick={handleSaveOrder}
+            disabled={reorderMutation.isPending}
+            variant="outline"
+          >
+            <Save className={styles.save} />
+            {reorderMutation.isPending ? 'Saving...' : 'Save gallery order'}
+          </Button>
+        )}
+        <Button
+          onClick={() => setIsCreateModalOpen(true)}
+          className={styles.newGallery}
+        >
+          <Plus className={styles.plus} />
+          New Gallery
+        </Button>
+      </SearchToolbar>
+      <div>
+        {orderedGalleries.length === 0 ? (
+          <div className={styles.div14}>
+            <Images className={styles.images2} />
+            <h3 className={styles.h32}>No Galleries Yet</h3>
+            <p className={styles.p3}>
+              Create your first gallery to start showcasing your villa.
+            </p>
             <Button
               onClick={() => setIsCreateModalOpen(true)}
-              className={styles.button4}
+              className={styles.newGallery}
             >
               <Plus className={styles.plus} />
-              New Gallery
+              Create First Gallery
             </Button>
           </div>
-        </CardHeader>
-        <CardContent>
-          {orderedGalleries.length === 0 ? (
-            <div className={styles.div14}>
-              <Images className={styles.images2} />
-              <h3 className={styles.h32}>No Galleries Yet</h3>
-              <p className={styles.p3}>
-                Create your first gallery to start showcasing your villa.
-              </p>
-              <Button
-                onClick={() => setIsCreateModalOpen(true)}
-                className={styles.button4}
-              >
-                <Plus className={styles.plus} />
-                Create First Gallery
-              </Button>
-            </div>
-          ) : (
-            <ol className={styles.ol}>
-              {orderedGalleries.map((gallery) => (
-                <GalleryCard
-                  key={gallery.id}
-                  gallery={gallery}
-                  onClick={() => router.push(`/property-galleries/${gallery.id}`)}
-                  onDelete={() => setConfirmDeleteId(gallery.id)}
-                  isDragging={draggingId === gallery.id}
-                  isDragOver={dragOverId === gallery.id}
-                  onDragStart={(e) => handleDragStart(e, gallery.id)}
-                  onDragOver={(e) => handleDragOver(e, gallery.id)}
-                  onDragLeave={handleDragLeave}
-                  onDrop={(e) => handleDrop(e, gallery.id)}
-                  onDragEnd={handleDragEnd}
-                />
-              ))}
-            </ol>
-          )}
-        </CardContent>
-      </Card>
-
+        ) : visibleGalleries.length === 0 ? (
+          <div className={styles.div14}>
+            <p role="status" className={styles.p3}>No galleries match your search.</p>
+            <Button variant="outline" onClick={() => setSearchQuery('')}>Clear search</Button>
+          </div>
+        ) : (
+          <ol className={styles.ol}>
+            {visibleGalleries.map((gallery) => (
+              <GalleryCard
+                key={gallery.id}
+                gallery={gallery}
+                onClick={() => router.push(`/property-galleries/${gallery.id}`)}
+                onDelete={() => setConfirmDeleteId(gallery.id)}
+                isDragging={draggingId === gallery.id}
+                isDragOver={dragOverId === gallery.id}
+                onDragStart={(e) => handleDragStart(e, gallery.id)}
+                onDragOver={(e) => handleDragOver(e, gallery.id)}
+                onDragLeave={handleDragLeave}
+                onDrop={(e) => handleDrop(e, gallery.id)}
+                onDragEnd={handleDragEnd}
+              />
+            ))}
+          </ol>
+        )}
+      </div>
       <CreatePropertyGalleryModal
         isOpen={isCreateModalOpen}
         onClose={() => setIsCreateModalOpen(false)}
@@ -328,6 +323,6 @@ export const PropertyGalleriesManagementPage: React.FC = () => {
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 };

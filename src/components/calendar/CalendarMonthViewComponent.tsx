@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { getBookingPosition } from '@/lib/date-utils';
-import { arePropsEqualForMonth, CalendarIndex, isDatePast } from '@/lib/calendar-utils';
+import { arePropsEqualForMonth, CalendarIndex, isDatePast, isSameDay } from '@/lib/calendar-utils';
 import styles from './CalendarMonthViewComponent.module.css';
 
 interface CalendarMonthViewComponentProps {
@@ -37,6 +37,7 @@ const CalendarMonthView: React.FC<CalendarMonthViewComponentProps> = ({
   const year = parseInt(period.substring(2, 6));
 
   // Get the first day of the month and how many days in the month
+  const today = new Date();
   const firstDayOfMonth = new Date(year, month, 1);
   const lastDayOfMonth = new Date(year, month + 1, 0);
   const daysInMonth = lastDayOfMonth.getDate();
@@ -144,17 +145,10 @@ const CalendarMonthView: React.FC<CalendarMonthViewComponentProps> = ({
           <div key={index} className={styles.div6}>
             {dayData ? (
               <div
-                className={` ${styles.div7} ${dayData.isSelected
-                    ? '' // Selection will be handled by inline style
-                    : dayData.isClosed
-                      ? styles.div9 // Closed day - red background (prioritized over other states)
-                      : dayData.isBooked
-                        ? styles.div10
-                        : dayData.showBanner
-                          ? styles.div11 // Checkout day - same as available (gray)
-                          : styles.div11 // Available day - gray background
-                  } ${styles.div8} ${dayData.isUnselectable ? styles.unselectable : ''} ${dayData.isPast ? styles.past : ''} `}
-                style={dayData.isSelected ? { backgroundColor: '#f0ad8d33' } : {}}
+                className={`${styles.div7} ${dayData.isSelected ? styles.selected :
+                  dayData.isClosed ? styles.div9 : dayData.isBooked ? styles.div10 : styles.div11
+                } ${styles.div8} ${dayData.isUnselectable ? styles.unselectable : ''} ${dayData.isPast ? styles.past : ''}`}
+                aria-current={isSameDay(dayData.date, today) ? 'date' : undefined}
                 title={
                   dayData.booking && dayData.isClosed
                     ? `${dayData.isBooked ? 'Booked' : 'Checkout'} by ${dayData.booking.inquiror.personalinfo.firstname} ${dayData.booking.inquiror.personalinfo.lastname} - Day is closed`
@@ -200,7 +194,6 @@ const CalendarMonthView: React.FC<CalendarMonthViewComponentProps> = ({
                         }
                       `}
                       style={{
-                        backgroundColor: '#5267e3',
                         ...(dayData.bookingPosition.isStart && dayData.bookingPosition.isEnd
                           ? { width: '30%', marginLeft: '1.5rem' }
                           : {}

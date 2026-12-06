@@ -21,6 +21,8 @@ import {
 import { VillaPricingWithVillaBooking } from '@/types';
 import { useCurrentVillaPricing, useAuthState } from '@/hooks/api';
 import { notification } from 'antd';
+import Link from 'next/link';
+import { ArrowUpRight, BookOpen, Calculator, CalendarRange } from 'lucide-react';
 import { api } from '@/lib/api';
 import styles from './CalendarManagementPage.module.css';
 
@@ -130,10 +132,10 @@ export const CalendarManagementPage: React.FC<CalendarManagementPageProps> = ({
 
   // Fetch pricing data from API
   const { data: pricingData, isLoading, error } = useCurrentVillaPricing();
-  
+
   // Get authenticated user
   const { user } = useAuthState();
-  
+
   // Query client for invalidating queries
   const queryClient = useQueryClient();  // Use initialPricing prop or API data, fallback to mock data
 
@@ -248,7 +250,7 @@ export const CalendarManagementPage: React.FC<CalendarManagementPageProps> = ({
 
       // Invalidate pricing query to refetch updated data
       await queryClient.invalidateQueries({ queryKey: ['current-villa-pricing'] });
-      
+
       notification.success({ message: 'Pricing range updated successfully!' });
       clearSelection();
       setPriceAmount('');
@@ -266,7 +268,7 @@ export const CalendarManagementPage: React.FC<CalendarManagementPageProps> = ({
     setAdjustmentMode('start');
   };
 
-  // Handle end date adjustment  
+  // Handle end date adjustment
   const handleEndDateAdjust = (currentDate: Date) => {
     setAdjustmentMode('end');
   };
@@ -361,6 +363,12 @@ export const CalendarManagementPage: React.FC<CalendarManagementPageProps> = ({
     setScrollTarget({ ...target });
   }, []);
 
+  const stepPeriod = (direction: -1 | 1) => {
+    navigateTo(viewMode === 'year'
+      ? { year: focus.year + direction, month: focus.month }
+      : addMonths(focus, direction));
+  };
+
   const changeViewMode = (mode: CalendarViewMode) => {
     setViewMode(mode);
     setScrollTarget({ ...focus });
@@ -451,14 +459,10 @@ export const CalendarManagementPage: React.FC<CalendarManagementPageProps> = ({
           navigateTo({ year: today.getFullYear(), month: today.getMonth() });
           break;
         case '[':
-          navigateTo(
-            viewMode === 'year' ? { year: focus.year - 1, month: focus.month } : addMonths(focus, -1)
-          );
+          stepPeriod(-1);
           break;
         case ']':
-          navigateTo(
-            viewMode === 'year' ? { year: focus.year + 1, month: focus.month } : addMonths(focus, 1)
-          );
+          stepPeriod(1);
           break;
         case 'Escape':
           clearSelection();
@@ -483,7 +487,7 @@ export const CalendarManagementPage: React.FC<CalendarManagementPageProps> = ({
     return (
       <div className={styles.div}>
         <div className={styles.div2}>
-          <div className={styles.div3}>Loading calendar data...</div>
+          <div role="status">Loading calendar data...</div>
         </div>
       </div>
     );
@@ -506,7 +510,7 @@ export const CalendarManagementPage: React.FC<CalendarManagementPageProps> = ({
     return (
       <div className={styles.div}>
         <div className={styles.div2}>
-          <div className={styles.div3}>No pricing data available</div>
+          <div role="status">No pricing data available</div>
         </div>
       </div>
     );
@@ -524,6 +528,7 @@ export const CalendarManagementPage: React.FC<CalendarManagementPageProps> = ({
         <div className={styles.calendarPane}>
           <CalendarHeader
             title={headerTitle}
+            onStep={stepPeriod}
             viewMode={viewMode}
             onViewModeChange={changeViewMode}
             onToday={() => navigateTo({ year: new Date().getFullYear(), month: new Date().getMonth() })}
@@ -545,10 +550,12 @@ export const CalendarManagementPage: React.FC<CalendarManagementPageProps> = ({
           />
         </div>
 
-        {/* Right side - Operations Section (20%) */}
         <div className={styles.div11}>
           <div className={styles.div12}>
-            <h3 className={styles.h33}>Operations</h3>
+            <h3 className={styles.h33}><CalendarRange size={18} /> Rates & availability</h3>
+            {!selectedStartDate && !isDragging && (
+              <p className={styles.hint}>Select a date range to set a nightly price or close dates to new bookings.</p>
+            )}
 
             {/* Selection Info */}
             {(selectedStartDate || selectedEndDate || isDragging) && (
@@ -598,7 +605,8 @@ export const CalendarManagementPage: React.FC<CalendarManagementPageProps> = ({
                         onChange={(e) => setSelectedAction(e.target.value as UpdatePricingRangeAction)}
                         className={styles.input}
                       />
-                      <span>Open</span>                    </label>
+                      <span>Open</span>
+                    </label>
                     <label className={styles.label2}>
                       <input
                         type="radio"
@@ -608,7 +616,8 @@ export const CalendarManagementPage: React.FC<CalendarManagementPageProps> = ({
                         onChange={(e) => setSelectedAction(e.target.value as UpdatePricingRangeAction)}
                         className={styles.input}
                       />
-                      <span>Close</span>                    </label>
+                      <span>Close</span>
+                    </label>
                   </div>
                 </div>
 
@@ -647,7 +656,6 @@ export const CalendarManagementPage: React.FC<CalendarManagementPageProps> = ({
 
                 {/* Save Button */}
                 <Button
-                  variant="outline"
                   size="sm"
                   className={styles.button3}
                   onClick={handleSavePricingRange}
@@ -658,57 +666,13 @@ export const CalendarManagementPage: React.FC<CalendarManagementPageProps> = ({
               </div>
             )}
 
-            {/* Other Operations */}
-            <div className={styles.div22}>
-              <Button variant="outline" size="sm" className={styles.button4}>
-                View Bookings
-              </Button>
-              <Button variant="outline" size="sm" className={styles.button4}>
-                Export Calendar
-              </Button>
+            <div className={styles.key} aria-label="Calendar legend">
+              <span>Available</span><span>Booked</span><span>Closed</span><span>Selected</span>
             </div>
-
-            {/* Legend */}
-            {/* <div className="mt-6 pt-4 border-t border-gray-200">
-              <h4 className="text-sm font-medium text-gray-700 mb-2">Legend</h4>
-              <div className="space-y-3 text-xs">
-                <div className="flex items-center gap-2">
-                  <div className="w-4 h-4 bg-gray-50 border border-gray-200"></div>
-                  <span>Available</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <div className="w-4 h-4 bg-blue-50 border border-gray-200 relative">
-                    <div className="absolute inset-x-0 top-0.5">
-                      <div className="h-1" style={{ backgroundColor: '#5267e3' }}></div>
-                    </div>
-                  </div>
-                  <span>Booked</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <div className="w-4 h-4 bg-gray-50 border border-gray-200 relative">
-                    <div className="absolute inset-x-0 top-0.5 mr-1">
-                      <div className="h-1" style={{ backgroundColor: '#5267e3' }}></div>
-                    </div>
-                  </div>
-                  <span>Checkout (Available)</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <div className="w-4 h-4 bg-red-50 border border-gray-200 relative">
-                    <div className="absolute inset-x-0 top-0.5">
-                      <div className="h-1" style={{ backgroundColor: '#eb5a44' }}></div>
-                    </div>
-                  </div>
-                  <span>Closed</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <div
-                    className="w-4 h-4 border border-gray-200"
-                    style={{ backgroundColor: '#f0ad8d33' }}
-                  ></div>
-                  <span>Selected Period</span>
-                </div>
-              </div>
-            </div> */}
+            <div className={styles.links}>
+              <Link href="/bookings"><BookOpen size={16} /> View bookings <ArrowUpRight size={15} /></Link>
+              <Link href="/villa-rate-plans"><Calculator size={16} /> Villa rate plans <ArrowUpRight size={15} /></Link>
+            </div>
           </div>
         </div>
       </div>

@@ -1,1 +1,1 @@
-export { default as VillaStatsCards } from './VillaStatsCards';
+export { VillaDashboard } from './VillaDashboard';

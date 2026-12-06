@@ -5,16 +5,16 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: rgb(0 0 0 / 0.5);
+  background-color: rgb(23 29 18 / .48);
   padding: 1rem;
 }
 
 .div2 {
-  max-height: 90vh;
+  max-height: 90dvh;
   width: 100%;
   max-width: 42rem;
   overflow-y: auto;
-  border-radius: var(--radius);
+  border-radius: var(--curve);
   background-color: rgb(255 255 255 / 1);
   box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
 }
@@ -63,7 +63,7 @@
   font-size: 0.875rem;
   line-height: 1.25rem;
   font-weight: 600;
-  color: rgb(55 65 81 / 1);
+  color: #434b3d;
 }
 
 .div3 {
@@ -85,7 +85,7 @@
   margin-top: 0.25rem;
   font-size: 0.75rem;
   line-height: 1rem;
-  color: rgb(239 68 68 / 1);
+  color: var(--danger);
 }
 
 @media (min-width: 768px) {
@@ -97,9 +97,9 @@
 .select {
   margin-top: 0.25rem;
   width: 100%;
-  border-radius: calc(var(--radius) - 2px);
+  border-radius: var(--radius);
   border-width: 1px;
-  border-color: rgb(209 213 219 / 1);
+  border-color: hsl(var(--input));
   padding-left: 0.75rem;
   padding-right: 0.75rem;
   padding-top: 0.5rem;
@@ -110,7 +110,7 @@
 .select:focus {
   outline: 2px solid transparent;
   outline-offset: 2px;
-  box-shadow: 0 0 0 0px #fff, 0 0 0 2px rgb(59 130 246 / 1);
+  box-shadow: 0 0 0 0px #fff, 0 0 0 2px var(--olive);
 }
 
 .div5 {
@@ -124,7 +124,7 @@
   font-size: 0.875rem;
   line-height: 1.25rem;
   font-weight: 600;
-  color: rgb(55 65 81 / 1);
+  color: #434b3d;
 }
 
 .button2 {
@@ -133,16 +133,16 @@
   gap: 0.25rem;
   font-size: 0.875rem;
   line-height: 1.25rem;
-  color: rgb(37 99 235 / 1);
+  color: var(--olive);
 }
 .button2:hover {
-  color: rgb(29 78 216 / 1);
+  color: var(--olive-dark);
 }
 
 .p2 {
   font-size: 0.875rem;
   line-height: 1.25rem;
-  color: rgb(107 114 128 / 1);
+  color: var(--subtle);
 }
 
 .div6 > :not([hidden]) ~ :not([hidden]) {
@@ -162,9 +162,9 @@
 
 .select2 {
   width: 100%;
-  border-radius: calc(var(--radius) - 2px);
+  border-radius: var(--radius);
   border-width: 1px;
-  border-color: rgb(209 213 219 / 1);
+  border-color: hsl(var(--input));
   padding-left: 0.75rem;
   padding-right: 0.75rem;
   padding-top: 0.5rem;
@@ -175,7 +175,7 @@
 .select2:focus {
   outline: 2px solid transparent;
   outline-offset: 2px;
-  box-shadow: 0 0 0 0px #fff, 0 0 0 2px rgb(59 130 246 / 1);
+  box-shadow: 0 0 0 0px #fff, 0 0 0 2px var(--olive);
 }
 
 .div9 {
@@ -184,24 +184,24 @@
 
 .button3 {
   margin-top: 0.5rem;
-  color: rgb(239 68 68 / 1);
+  color: var(--danger);
 }
 .button3:hover {
-  color: rgb(220 38 38 / 1);
+  color: var(--danger);
 }
 
 .div10 {
-  border-radius: calc(var(--radius) - 2px);
+  border-radius: var(--radius);
   border-width: 1px;
-  border-color: rgb(254 202 202 / 1);
-  background-color: rgb(254 242 242 / 1);
+  border-color: #efd1ca;
+  background-color: var(--danger-soft);
   padding: 0.75rem;
 }
 
 .p3 {
   font-size: 0.875rem;
   line-height: 1.25rem;
-  color: rgb(220 38 38 / 1);
+  color: var(--danger);
 }
 
 .div11 {

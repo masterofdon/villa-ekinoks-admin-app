@@ -1,0 +1,16 @@
+.content {
+  display: grid;
+  gap: var(--gap);
+  grid-template-columns: minmax(0, 1fr);
+}
+.content > p, .message {
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+  padding: 3rem var(--panel-padding);
+  text-align: center;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: var(--curve);
+  color: var(--subtle);
+}

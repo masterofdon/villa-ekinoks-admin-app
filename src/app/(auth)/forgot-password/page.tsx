@@ -4,7 +4,8 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useResetPassword } from '@/hooks/api';
 import { Button } from '@/components/ui/Button';
-import { Input, Label, Card, CardHeader, CardContent, CardTitle } from '@/components/ui';
+import { Input, Label } from '@/components/ui';
+import { AuthSplitLayout } from '@/components/auth/AuthSplitLayout';
 import styles from './page.module.css';
 
 export default function ForgotPasswordPage() {
@@ -35,67 +36,27 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div className={styles.div}>
-      <Card className={styles.card}>
-        <CardHeader>
-          <CardTitle className={styles.cardTitle}>Forgot Password</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {submitted ? (
-            <div className={styles.div2}>
-              <p className={styles.p}>
-                If an account exists for this email, you will receive password reset instructions shortly.
-              </p>
-              <Link
-                href="/login"
-                className={styles.link}
-              >
-                Back to Sign in
-              </Link>
-            </div>
-          ) : (
-            <form onSubmit={handleSubmit} className={styles.form}>
-              <div>
-                <Label htmlFor="email">Email Address</Label>
-                <Input
-                  name="email"
-                  id="email"
-                  type="email"
-                  autoComplete="email"
-                  className={styles.input}
-                  placeholder="Enter your email address"
-                />
-                {errors.email && (
-                  <p className={styles.p2}>{errors.email}</p>
-                )}
-              </div>
-
-              <Button
-                type="submit"
-                className={styles.button}
-                disabled={resetPasswordMutation.isPending}
-              >
-                {resetPasswordMutation.isPending ? 'Sending...' : 'Send Reset Link'}
-              </Button>
-
-              {errors.general && (
-                <div className={styles.div3}>
-                  {errors.general}
-                </div>
-              )}
-
-              <div className={styles.cardTitle}>
-                <Link
-                  href="/login"
-                  className={styles.link}
-                >
-                  Back to Sign in
-                </Link>
-              </div>
-            </form>
-          )}
-        </CardContent>
-      </Card>
-    </div>
+    <AuthSplitLayout>
+      <h1>Reset password</h1>
+      {submitted ? (
+        <p className={styles.message} role="status">
+          If an account exists for this email, you will receive password reset instructions shortly.
+        </p>
+      ) : (
+        <form onSubmit={handleSubmit}>
+          <div>
+            <Label htmlFor="email">Email address</Label>
+            <Input name="email" id="email" type="email" autoComplete="email"
+              placeholder="Enter your email address" />
+            {errors.email && <p className={styles.error} role="alert">{errors.email}</p>}
+          </div>
+          <Button type="submit" disabled={resetPasswordMutation.isPending}>
+            {resetPasswordMutation.isPending ? 'Sending...' : 'Send reset link'}
+          </Button>
+          {errors.general && <p className={styles.error} role="alert">{errors.general}</p>}
+        </form>
+      )}
+      <div className={styles.back}><Link href="/login">Back to sign in</Link></div>
+    </AuthSplitLayout>
   );
 }

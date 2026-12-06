@@ -4,17 +4,35 @@
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0.75rem 1rem;
+  padding: 16px var(--panel-padding);
+  flex-wrap: wrap;
   border-bottom-width: 1px;
   background-color: rgb(255 255 255 / 1);
 }
 
+.navigation {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.navigation button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius);
+  color: var(--olive);
+}
+.navigation button:hover { background: var(--sage); }
 .title {
+  min-width: 138px;
+  text-align: center;
   margin: 0;
-  font-size: 1.5rem;
+  font-size: 18px;
+  letter-spacing: -.03em;
   line-height: 2rem;
   font-weight: 600;
-  color: rgb(31 41 55 / 1);
+  color: var(--ink);
 }
 
 .controls {
@@ -32,11 +50,11 @@
   border-radius: 9999px;
   border-width: 1px;
   background-color: rgb(255 255 255 / 1);
-  color: rgb(55 65 81 / 1);
+  color: #434b3d;
   cursor: pointer;
 }
 .shortcutsButton:hover {
-  background-color: rgb(243 244 246 / 1);
+  background-color: var(--wash);
 }
 
 .shortcutList {
@@ -52,7 +70,7 @@
   gap: 1rem;
   padding: 0.5rem 0;
   border-bottom-width: 1px;
-  border-color: rgb(243 244 246 / 1);
+  border-color: var(--wash);
   font-size: 0.875rem;
 }
 .shortcutRow:last-child {
@@ -66,10 +84,18 @@
   padding: 0.125rem 0.5rem;
   border-radius: 0.375rem;
   border-width: 1px;
-  border-color: rgb(209 213 219 / 1);
-  background-color: rgb(249 250 251 / 1);
+  border-color: hsl(var(--input));
+  background-color: var(--canvas);
   text-align: center;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.75rem;
-  color: rgb(55 65 81 / 1);
+  color: #434b3d;
+}
+
+@container (max-width: 600px) {
+  .navigation { justify-content: space-between; width: 100%; }
+  .header { gap: 9px; padding: 12px; }
+  .controls { gap: 6px; justify-content: space-between; width: 100%; }
+  .controls > button { padding-inline: 7px; }
+  .controls :global(.ant-segmented-item-label) { padding-inline: 7px; font-size: 13px; }
 }

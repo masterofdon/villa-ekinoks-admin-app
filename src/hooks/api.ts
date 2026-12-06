@@ -1,8 +1,12 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { authApi, dashboardApi, villasApi, villaPricingApi, villaStatsApi, villaBookingsApi, discountCodesApi, servicableItemsApi, villaFacilitiesApi, villaNearbyServicesApi, propertyGalleriesApi, villaRatePlansApi, parityRatesApi, propertyRentablesApi } from '@/lib/services';
-import type { 
+import { useEffect } from 'react';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { chatApi, authApi, dashboardApi, villasApi, villaPricingApi, villaStatsApi, villaBookingsApi, guestbookApi, discountCodesApi, servicableItemsApi, villaFacilitiesApi, villaNearbyServicesApi, propertyGalleriesApi, villaRatePlansApi, parityRatesApi, propertyRentablesApi } from '@/lib/services';
+import { createUploadProgressSSE, getStageMessage } from '@/lib/upload-progress-sse';
+import type {
+  UploadJob,
   UpdateVillaRequest,
   VillaBookingsFilter,
+  Create_GuestbookEntry_WC_MLS_XAction,
   Create_DiscountCode_WC_MLS_XAction,
   Update_DiscountCodeStatus_WC_MLS_XAction,
   Create_ServiceableItem_WC_MLS_XAction,
@@ -11,6 +15,7 @@ import type {
   Create_VillaFacilityItem_WC_MLS_XAction,
   Create_VillaNearbyService_WC_MLS_XAction,
   Create_PropertyGallery_WC_MLS_XAction,
+  Update_PropertyGalleryImageOrders_WC_MLS_XAction,
   Update_PropertyGalleryOrders_WC_MLS_XAction,
   Create_VillaRatePlan_WC_MLS_XAction,
   Create_ParityRate_WC_MLS_XAction,
@@ -210,6 +215,27 @@ export const useVillaStats = () => {
   });
 };
 
+// Both date filters require a stay to fit entirely inside the window. Read every
+// page so cross-year stays and checkouts are included in the dashboard.
+export const useDashboardBookings = (villaId?: string) => useQuery({
+  queryKey: ['villa-bookings', villaId, 'dashboard'],
+  enabled: !!villaId && authApi.isAuthenticated(),
+  queryFn: async ({ signal }) => {
+    if (!villaId) throw new Error('No villa selected');
+    const getPage = (page: number) => villaBookingsApi.getVillaBookings({ villaid: villaId, page, size: 250 });
+    const first = await getPage(0);
+    const bookings = [...first.content];
+    for (let page = 1; page < first.totalPages; page++) {
+      signal.throwIfAborted();
+      bookings.push(...(await getPage(page)).content);
+    }
+    return bookings;
+  },
+  staleTime: 60_000,
+  refetchInterval: 5 * 60_000,
+  retry: false,
+});
+
 // Villa Bookings hooks
 export const useVillaBookings = (filter: Omit<VillaBookingsFilter, 'villaid'>) => {
   return useQuery({
@@ -233,6 +259,7 @@ export const useDeleteBooking = () => {
     mutationFn: (id: string) => villaBookingsApi.deleteBooking(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['villa-bookings'] });
+      queryClient.invalidateQueries({ queryKey: ['current-villa-pricing'] });
     },
   });
 };
@@ -245,9 +272,30 @@ export const useCreateManualBooking = () => {
       villaBookingsApi.createCurrentVillaManualBooking(bookingData),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['villa-bookings'] });
+      queryClient.invalidateQueries({ queryKey: ['current-villa-pricing'] });
     },
   });
 };
+
+const guestbookKey = (villaid: string) => ['guestbook-entries', villaid] as const;
+
+export function useGuestbookEntries(villaid: string) {
+  return useQuery({
+    queryKey: guestbookKey(villaid),
+    queryFn: () => guestbookApi.list(villaid),
+    enabled: !!villaid,
+    refetchInterval: 60_000,
+  });
+}
+
+export function useCreateGuestbookEntry(villaid: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (entry: Omit<Create_GuestbookEntry_WC_MLS_XAction, 'villaid'>) =>
+      guestbookApi.create({ ...entry, villaid }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: guestbookKey(villaid) }),
+  });
+}
 
 // Discount Codes hooks
 export const useDiscountCodes = () => {
@@ -443,14 +491,20 @@ export const useDeleteVillaNearbyService = () => {
 
 // Property Galleries hooks
 export const usePropertyGalleries = () => {
+  const villaId = authApi.getCurrentVillaAdminUser()?.villa?.id;
   return useQuery({
-    queryKey: ['property-galleries'],
-    queryFn: () => propertyGalleriesApi.getCurrentVillaPropertyGalleries(),
-    enabled: (() => {
-      if (!authApi.isAuthenticated()) return false;
-      const villaAdminUser = authApi.getCurrentVillaAdminUser();
-      return !!(villaAdminUser && villaAdminUser.villa && villaAdminUser.villa.id);
-    })(),
+    queryKey: ['property-galleries', villaId],
+    queryFn: () => propertyGalleriesApi.getPropertyGalleries(villaId!),
+    enabled: authApi.isAuthenticated() && !!villaId,
+    select: (data) => ({
+      ...data,
+      galleries: data.galleries.map((gallery) => ({
+        ...gallery,
+        images: [...(gallery.images ?? [])].sort(
+          (a, b) => (a.order ?? Number.MAX_SAFE_INTEGER) - (b.order ?? Number.MAX_SAFE_INTEGER)
+        ),
+      })),
+    }),
     retry: false,
     staleTime: 2 * 60 * 1000,
   });
@@ -468,31 +522,83 @@ export const useCreatePropertyGallery = () => {
   });
 };
 
+// Each photo needs a POST and a progress stream. Leave room for other API requests.
+const MAX_GALLERY_UPLOADS = 2;
+
+type GalleryUploadBatch<T extends UploadJob = UploadJob> = {
+  galleryId: string;
+  jobs: T[];
+  updateJob: (id: string, changes: Partial<UploadJob>) => void;
+};
+
+async function runGalleryUploads<T extends UploadJob>(
+  { jobs, updateJob }: GalleryUploadBatch<T>,
+  concurrency: number,
+  upload: (job: T) => Promise<UploadJob['result']>,
+) {
+  const queue = jobs.values();
+  let failedCount = 0;
+  const worker = async () => {
+    for (const job of queue) {
+      const stream = createUploadProgressSSE(job.id);
+      try {
+        updateJob(job.id, { status: 'uploading', stageMessage: 'Uploading photo' });
+        stream.addListener(event => {
+          // Only the POST response confirms that the transaction committed.
+          if (event.stage === 'complete' || event.stage === 'error') return;
+          updateJob(job.id, {
+            progress: event.percentage ?? 0,
+            stage: event.stage,
+            stageMessage: event.message || getStageMessage(event.stage),
+          });
+        });
+        // The first event may arrive only after the multipart request is received.
+        void stream.connect().catch(() => {
+          // Progress is optional. Continue waiting for the upload response.
+        });
+        const result = await upload(job);
+        updateJob(job.id, { status: 'completed', progress: 100, stage: 'complete', result });
+      } catch (error) {
+        failedCount += 1;
+        updateJob(job.id, {
+          status: 'failed',
+          stage: 'error',
+          error: error instanceof Error ? error.message : 'Upload failed',
+        });
+      } finally {
+        stream.disconnect();
+      }
+    }
+  };
+
+  await Promise.all(Array.from({ length: Math.min(concurrency, jobs.length) }, worker));
+  return { failedCount };
+}
+
 export const useUploadGalleryImages = () => {
   const queryClient = useQueryClient();
+  const villaId = authApi.getCurrentVillaAdminUser()?.villa?.id;
 
   return useMutation({
-    mutationFn: ({
-      galleryId,
-      file,
-      description,
-      uploadId,
-    }: {
-      galleryId: string;
-      file: File;
-      description?: string;
-      uploadId?: string;
-    }) => {
-      console.log(`React Query mutation called for gallery ${galleryId}, file ${file.name}, uploadId ${uploadId}`);
-      return propertyGalleriesApi.uploadGalleryImages(galleryId, file, description, uploadId);
-    },
-    onSuccess: (data, variables) => {
-      console.log(`Upload mutation successful for ${variables.file.name}:`, data);
-      queryClient.invalidateQueries({ queryKey: ['property-galleries'] });
-    },
-    onError: (error, variables) => {
-      console.error(`Upload mutation failed for ${variables.file.name}:`, error);
-    },
+    // Release the batch's File references as soon as the upload panel closes.
+    gcTime: 0,
+    retry: false,
+    mutationFn: (batch: GalleryUploadBatch) =>
+      runGalleryUploads(batch, MAX_GALLERY_UPLOADS, job =>
+        propertyGalleriesApi.uploadGalleryImages(batch.galleryId, job.file, job.description, job.id)
+      ),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['property-galleries', villaId] }),
+  });
+};
+
+export const useReorderGalleryImages = (galleryId: string) => {
+  const queryClient = useQueryClient();
+  const villaId = authApi.getCurrentVillaAdminUser()?.villa?.id;
+
+  return useMutation({
+    mutationFn: (body: Update_PropertyGalleryImageOrders_WC_MLS_XAction) =>
+      propertyGalleriesApi.reorderGalleryImages(galleryId, body),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['property-galleries', villaId] }),
   });
 };
 
@@ -675,23 +781,16 @@ export const useUploadPropertyRentableGalleryImages = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({
-      rentableId,
-      galleryId,
-      files,
-    }: {
-      rentableId: string;
-      galleryId: string;
-      files: File[];
-    }) => propertyRentablesApi.uploadGalleryImages(rentableId, galleryId, files),
-    onSuccess: (updatedRentable) => {
-      queryClient.setQueryData<PropertyRentable[]>(['property-rentables'], (rentables) =>
-        rentables?.map((rentable) =>
-          rentable.id === updatedRentable.id ? updatedRentable : rentable
-        )
-      );
-      queryClient.invalidateQueries({ queryKey: ['property-rentables'] });
-    },
+    gcTime: 0,
+    retry: false,
+    mutationFn: (batch: GalleryUploadBatch<UploadJob & { imageOrder: number }> & { rentableId: string }) =>
+      runGalleryUploads(batch, MAX_GALLERY_UPLOADS, async job => {
+        await propertyRentablesApi.uploadGalleryImages(
+          batch.rentableId, batch.galleryId, [job.file], job.id, job.imageOrder
+        );
+        return undefined;
+      }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['property-rentables'] }),
   });
 };
 
@@ -730,21 +829,101 @@ export const useReorderPropertyRentableGalleryImages = () => {
   });
 };
 
-export const useDeletePropertyRentableGalleryImage = () => {
+export const useDeletePropertyRentableGalleryImages = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({
-      rentableId,
-      galleryId,
-      imageId,
-    }: {
+    retry: false,
+    mutationFn: async ({ rentableId, galleryId, imageIds }: {
       rentableId: string;
       galleryId: string;
-      imageId: string;
-    }) => propertyRentablesApi.deleteGalleryImage(rentableId, galleryId, imageId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['property-rentables'] });
+      imageIds: string[];
+    }) => {
+      const results = await Promise.allSettled(
+        imageIds.map(imageId => propertyRentablesApi.deleteGalleryImage(rentableId, galleryId, imageId))
+      );
+      return imageIds.filter((_, index) => results[index].status === 'rejected');
     },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['property-rentables'] }),
   });
 };
+const chatKey = (villaid: string) => ['live-chat', villaid] as const;
+const nextChatPage = (last: unknown[], pages: unknown[][]) =>
+  last.length === 50 && pages.length < 200 ? pages.length : undefined;
+
+export function useChatUnreadCount(villaid: string) {
+  return useQuery({
+    queryKey: [...chatKey(villaid), 'unread'],
+    enabled: !!villaid,
+    queryFn: ({ signal }) => chatApi.unreadCount(villaid, signal),
+    retry: false,
+    refetchInterval: 20000,
+  });
+}
+
+export function useChatInbox(villaid: string) {
+  return useInfiniteQuery({
+    queryKey: [...chatKey(villaid), 'inbox'],
+    enabled: !!villaid,
+    initialPageParam: 0,
+    queryFn: ({ pageParam, signal }) => chatApi.conversations(villaid, pageParam, signal),
+    getNextPageParam: nextChatPage,
+    retry: false,
+    refetchInterval: 20000,
+  });
+}
+
+export function useChatThread(villaid: string, id: string) {
+  const client = useQueryClient();
+  const history = useInfiniteQuery({
+    queryKey: [...chatKey(villaid), 'messages', id],
+    initialPageParam: 0,
+    queryFn: ({ pageParam, signal }) => chatApi.messages(villaid, id, pageParam, signal),
+    getNextPageParam: nextChatPage,
+    retry: false,
+    refetchInterval: 15000,
+  });
+  const reply = useMutation({
+    mutationFn: (text: string) => chatApi.reply(villaid, id, text),
+    onSuccess: () => { void client.invalidateQueries({ queryKey: chatKey(villaid) }); },
+  });
+  const read = useMutation({
+    mutationFn: () => chatApi.markRead(villaid, id),
+    onSuccess: () => { void client.invalidateQueries({ queryKey: chatKey(villaid) }); },
+  });
+  return { history, reply, read };
+}
+
+// The top bar persists across routes, so one authenticated stream covers the whole admin app.
+export function useChatEvents(villaid: string) {
+  const client = useQueryClient();
+  useEffect(() => {
+    if (!villaid) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    let retry: number;
+    async function connect() {
+      try {
+        const stream = await chatApi.events(villaid, signal);
+        const reader = stream.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        while (!signal.aborted) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          const lines = (buffer + decoder.decode(value, { stream: true })).split('\n');
+          buffer = lines.pop() ?? '';
+          if (lines.some(line => line.startsWith('data:'))) {
+            void client.invalidateQueries({ queryKey: chatKey(villaid) });
+          }
+        }
+      } catch {
+        // The inbox refresh interval covers upstream and network interruptions.
+      } finally {
+        if (!signal.aborted) retry = window.setTimeout(connect, 3000);
+      }
+    }
+    void connect();
+    return () => { controller.abort(); clearTimeout(retry); };
+  }, [client, villaid]);
+}

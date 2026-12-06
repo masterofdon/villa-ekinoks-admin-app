@@ -1,3 +1,5 @@
+export const villaTimeZone = 'Europe/Istanbul';
+
 /**
  * Date utilities for villa booking system
  */

@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { Modal, Segmented } from 'antd';
-import { Keyboard } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Keyboard } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import type { CalendarViewMode } from '@/lib/calendar-utils';
 import styles from './CalendarHeader.module.css';
@@ -29,6 +29,7 @@ interface CalendarHeaderProps {
   viewMode: CalendarViewMode;
   onViewModeChange: (mode: CalendarViewMode) => void;
   onToday: () => void;
+  onStep: (direction: -1 | 1) => void;
   shortcutsOpen: boolean;
   onShortcutsOpenChange: (open: boolean) => void;
 }
@@ -38,14 +39,18 @@ export const CalendarHeader: React.FC<CalendarHeaderProps> = ({
   viewMode,
   onViewModeChange,
   onToday,
+  onStep,
   shortcutsOpen,
   onShortcutsOpenChange
 }) => {
+  const unit = viewMode === 'year' ? 'year' : 'month';
   return (
     <header className={styles.header}>
-      <h2 className={styles.title} aria-live="polite">
-        {title}
-      </h2>
+      <div className={styles.navigation}>
+        <button onClick={() => onStep(-1)} aria-label={`Previous ${unit}`}><ChevronLeft size={17} /></button>
+        <h2 className={styles.title} aria-live="polite">{title}</h2>
+        <button onClick={() => onStep(1)} aria-label={`Next ${unit}`}><ChevronRight size={17} /></button>
+      </div>
 
       <div className={styles.controls}>
         <Button variant="outline" size="sm" onClick={onToday}>

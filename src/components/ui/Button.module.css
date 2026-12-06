@@ -2,8 +2,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: calc(var(--radius) - 2px);
-  font-weight: 500;
+  border-radius: var(--radius);
+  font-weight: 550;
+  line-height: 1.25;
   transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
   transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
   transition-duration: 150ms;
@@ -23,7 +24,7 @@
   color: hsl(var(--primary-foreground));
 }
 .primary:hover {
-  background-color: hsl(var(--primary) / 0.9);
+  background-color: var(--olive-dark);
 }
 
 .secondary {
@@ -35,6 +36,8 @@
 }
 
 .outline {
+  color: #414a38;
+  background: white;
   border-width: 1px;
   border-color: hsl(var(--input));
 }
@@ -55,12 +58,13 @@
   height: 2.25rem;
   padding-left: 0.75rem;
   padding-right: 0.75rem;
-  font-size: 0.875rem;
+  font-size: 13px;
   line-height: 1.25rem;
 }
 
 .md {
-  height: 2.5rem;
+  min-height: 2.5rem;
+  font-size: 13px;
   padding-left: 1rem;
   padding-right: 1rem;
   padding-top: 0.5rem;

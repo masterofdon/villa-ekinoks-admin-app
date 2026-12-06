@@ -241,7 +241,7 @@ export type VillaBookingTimestamps = {
   lastupdate: number;
 };
 
-export type VillaBookingStatus = "PENDING" | "CONFIRMED" | "CANCELLED" | "REJECTED";
+export type VillaBookingStatus = "PENDING" | "CONFIRMED" | "CANCELLED" | "REJECTED" | "COMPLETED";
 
 export type PaymentStatus = "PENDING" | "COMPLETED" | "FAILED" | "REFUNDED";
 
@@ -367,6 +367,23 @@ export type BookingFullDetails = VillaBookingSummaryView & {
   specialRequests?: string;
   internalNotes?: string;
 };
+
+export type GuestbookEntry = {
+  id: string;
+  name: string;
+  countrycode?: string | null;
+  title: string;
+  review: string;
+  rating: number;
+  publishdate: string;
+};
+
+export type Get_GuestbookEntries_WC_MLS_XAction_Response = {
+  entries: GuestbookEntry[];
+  today: string;
+};
+
+export type Create_GuestbookEntry_WC_MLS_XAction = Omit<GuestbookEntry, 'id'> & { villaid: string };
 
 export type Get_DiscountCode_WC_MLS_XAction_Response = {
   codes: DiscountCode[];
@@ -535,6 +552,7 @@ export type PropertyGalleryTimestamps = {
 }
 
 export type PropertyImage = {
+  order?: number | null;
   id: string;
   name: string;
   description: string;
@@ -603,6 +621,10 @@ export type UploadProgress = {
   completedJobs: number;
   failedJobs: number;
   isAllCompleted: boolean;
+};
+
+export type Update_PropertyGalleryImageOrders_WC_MLS_XAction = {
+  idordermap: Record<string, number>;
 };
 
 export type Update_PropertyGalleryOrders_WC_MLS_XAction = {
@@ -798,4 +820,19 @@ export type Update_PropertyRentableOrders_WC_API_XAction = {
 
 export type Update_PropertyRentableOrders_WC_API_XAction_Response = {
   id: string;
+};
+export type ChatConversation = {
+  id: string;
+  email: string | null;
+  lastmessage: string;
+  lastmessagedate: number;
+  fromguest: boolean;
+  unread: number;
+};
+
+export type ChatMessage = {
+  id: string;
+  text: string;
+  creationdate: number;
+  fromguest: boolean;
 };

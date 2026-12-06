@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
+import Link from 'next/link';
 import { useCurrentUser, useUpdatePersonalInfo } from '@/hooks/api';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui';
+import { Card, CardContent, CardHeader, CardTitle, Input } from '@/components/ui';
 import { Button } from '@/components/ui/Button';
-import { Settings as SettingsIcon, User, Bell, Lock, Palette, Save } from 'lucide-react';
+import { Settings as SettingsIcon, User, Bell, Lock, Palette, Save, ArrowUpRight } from 'lucide-react';
 import type { VillaAdminUser, Update_VillaAdminUserPersonalInfo_WC_MLS_XAction } from '@/types';
 import styles from './page.module.css';
 
@@ -13,114 +14,97 @@ export default function SettingsPage() {
   const villaAdminUser = user as VillaAdminUser;
   const updatePersonalInfo = useUpdatePersonalInfo();
 
-  const [formValues, setFormValues] = useState<Update_VillaAdminUserPersonalInfo_WC_MLS_XAction>({
-    firstname: '',
-    middlename: '',
-    lastname: '',
-    email: '',
-    phonenumber: '',
-  });
-
-  useEffect(() => {
-    if (user) {
-      setFormValues({
-        firstname: user.personalinfo.firstname ?? '',
-        middlename: user.personalinfo.middlename ?? '',
-        lastname: user.personalinfo.lastname ?? '',
-        email: user.personalinfo.email ?? '',
-        phonenumber: user.personalinfo.phonenumber ?? '',
-      });
-    }
-  }, [user]);
-
-  const isDirty = user
-    ? formValues.firstname !== (user.personalinfo.firstname ?? '') ||
-      formValues.middlename !== (user.personalinfo.middlename ?? '') ||
-      formValues.lastname !== (user.personalinfo.lastname ?? '') ||
-      formValues.email !== (user.personalinfo.email ?? '') ||
-      formValues.phonenumber !== (user.personalinfo.phonenumber ?? '')
-    : false;
+  type Profile = Update_VillaAdminUserPersonalInfo_WC_MLS_XAction;
+  const [changes, setChanges] = useState<Partial<Profile>>({});
+  const profile: Profile = {
+    firstname: user?.personalinfo.firstname ?? '',
+    middlename: user?.personalinfo.middlename ?? '',
+    lastname: user?.personalinfo.lastname ?? '',
+    email: user?.personalinfo.email ?? '',
+    phonenumber: user?.personalinfo.phonenumber ?? '',
+  };
+  const formValues = { ...profile, ...changes };
+  const isDirty = !!user && (Object.keys(profile) as (keyof Profile)[]).some(
+    key => formValues[key] !== profile[key]
+  );
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
-    setFormValues((prev) => ({ ...prev, [name]: value }));
+    setChanges(prev => ({ ...prev, [name]: value }));
   };
 
   const handleSave = () => {
     if (!user) return;
-    updatePersonalInfo.mutate({ userId: user.id, data: formValues });
+    updatePersonalInfo.mutate(
+      { userId: user.id, data: formValues },
+      { onSuccess: () => setChanges({}) }
+    );
   };
 
   return (
-    <div className={styles.div}>
-      <div>
-        <h1 className={styles.h1}>Settings</h1>
-        <p className={styles.p}>
-          Manage your account preferences and application settings.
-        </p>
-      </div>
-      <Card>
-        <CardHeader className={styles.cardHeader}>
+    <div className={styles.grid}>
+      <Card className={styles.profile}>
+        <CardHeader>
           <CardTitle className={styles.cardTitle}>
             <User className={styles.user} />
             Profile Information
           </CardTitle>
         </CardHeader>
         <CardContent className={styles.cardContent}>
-          <div className={styles.div2}>
+          <div className={styles.fields}>
             <div>
               <label htmlFor="firstname" className={styles.label}>First Name</label>
-              <input
+              <Input
                 id="firstname"
                 name="firstname"
                 value={formValues.firstname}
                 onChange={handleChange}
-                className={styles.input}
+                disabled={updatePersonalInfo.isPending}
               />
             </div>
             <div>
               <label htmlFor="middlename" className={styles.label}>Middle Name</label>
-              <input
+              <Input
                 id="middlename"
                 name="middlename"
                 value={formValues.middlename}
                 onChange={handleChange}
-                className={styles.input}
+                disabled={updatePersonalInfo.isPending}
               />
             </div>
             <div>
               <label htmlFor="lastname" className={styles.label}>Last Name</label>
-              <input
+              <Input
                 id="lastname"
                 name="lastname"
                 value={formValues.lastname}
                 onChange={handleChange}
-                className={styles.input}
+                disabled={updatePersonalInfo.isPending}
               />
             </div>
-            <div className={styles.div3}>
+            <div className={styles.email}>
               <label htmlFor="email" className={styles.label}>Email</label>
-              <input
+              <Input
                 id="email"
                 name="email"
                 type="email"
                 value={formValues.email}
                 onChange={handleChange}
-                className={styles.input}
+                disabled={updatePersonalInfo.isPending}
               />
             </div>
             <div>
               <label htmlFor="phonenumber" className={styles.label}>Phone Number</label>
-              <input
+              <Input
                 id="phonenumber"
                 name="phonenumber"
                 value={formValues.phonenumber}
                 onChange={handleChange}
-                className={styles.input}
+                disabled={updatePersonalInfo.isPending}
               />
             </div>
           </div>
-          <div className={styles.div4}>
+          <div className={styles.actions}>
             <Button
               onClick={handleSave}
               disabled={!isDirty || updatePersonalInfo.isPending}
@@ -132,87 +116,88 @@ export default function SettingsPage() {
         </CardContent>
       </Card>
       <Card>
-        <CardHeader className={styles.cardHeader}>
+        <CardHeader>
           <CardTitle className={styles.cardTitle}>
             <Bell className={styles.user} />
             Notifications
           </CardTitle>
         </CardHeader>
         <CardContent className={styles.cardContent}>
-          <div className={styles.div5}>
+          <div className={styles.row}>
             <div>
-              <h4 className={styles.h4}>Email Notifications</h4>
-              <p className={styles.p2}>Receive booking updates via email</p>
+              <h4 className={styles.label}>Email Notifications</h4>
+              <p className={styles.description}>Receive booking updates via email</p>
             </div>
-            <Button variant="outline" disabled>
-              Configure (Coming Soon)
-            </Button>
+            <span className={styles.soon}>Coming soon</span>
           </div>
-          <div className={styles.div5}>
+          <div className={styles.row}>
             <div>
-              <h4 className={styles.h4}>SMS Notifications</h4>
-              <p className={styles.p2}>Receive urgent alerts via SMS</p>
+              <h4 className={styles.label}>SMS Notifications</h4>
+              <p className={styles.description}>Receive urgent alerts via SMS</p>
             </div>
-            <Button variant="outline" disabled>
-              Configure (Coming Soon)
-            </Button>
+            <span className={styles.soon}>Coming soon</span>
           </div>
         </CardContent>
       </Card>
       <Card>
-        <CardHeader className={styles.cardHeader}>
+        <CardHeader>
           <CardTitle className={styles.cardTitle}>
             <Lock className={styles.user} />
             Security
           </CardTitle>
         </CardHeader>
         <CardContent className={styles.cardContent}>
-          <div className={styles.div5}>
+          <div className={styles.row}>
             <div>
-              <h4 className={styles.h4}>Change Password</h4>
-              <p className={styles.p2}>Update your account password</p>
+              <h4 className={styles.label}>Change Password</h4>
+              <p className={styles.description}>Update your account password</p>
             </div>
-            <Button variant="outline" disabled>
-              Change (Coming Soon)
-            </Button>
+            <span className={styles.soon}>Coming soon</span>
           </div>
-          <div className={styles.div5}>
+          <div className={styles.row}>
             <div>
-              <h4 className={styles.h4}>Two-Factor Authentication</h4>
-              <p className={styles.p2}>Add an extra layer of security</p>
+              <h4 className={styles.label}>Two-Factor Authentication</h4>
+              <p className={styles.description}>Add an extra layer of security</p>
             </div>
-            <Button variant="outline" disabled>
-              Enable (Coming Soon)
-            </Button>
+            <span className={styles.soon}>Coming soon</span>
           </div>
         </CardContent>
       </Card>
       {villaAdminUser?.villa && (
         <Card>
-          <CardHeader className={styles.cardHeader}>
+          <CardHeader>
             <CardTitle className={styles.cardTitle}>
               <SettingsIcon className={styles.user} />
               Villa Management
             </CardTitle>
           </CardHeader>
+          <CardContent className={styles.cardContent}>
+            {[
+              ['/villa-facilities', 'Villa Facilities'],
+              ['/property-galleries', 'Property Galleries'],
+              ['/property-rentables', 'Property Rentables'],
+            ].map(([href, name]) => (
+              <Link key={href} className={styles.link} href={href}>
+                {name} <ArrowUpRight size={15} />
+              </Link>
+            ))}
+          </CardContent>
         </Card>
       )}
       <Card>
-        <CardHeader className={styles.cardHeader}>
+        <CardHeader>
           <CardTitle className={styles.cardTitle}>
             <Palette className={styles.user} />
             Appearance
           </CardTitle>
         </CardHeader>
         <CardContent className={styles.cardContent}>
-          <div className={styles.div5}>
+          <div className={styles.row}>
             <div>
-              <h4 className={styles.h4}>Theme</h4>
-              <p className={styles.p2}>Customize the appearance of your dashboard</p>
+              <h4 className={styles.label}>Theme</h4>
+              <p className={styles.description}>Customize the appearance of your dashboard</p>
             </div>
-            <Button variant="outline" disabled>
-              Change Theme (Coming Soon)
-            </Button>
+            <span className={styles.soon}>Coming soon</span>
           </div>
         </CardContent>
       </Card>

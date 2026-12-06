@@ -3,7 +3,7 @@
   align-items: center;
   justify-content: center;
   border-radius: var(--radius);
-  background-color: rgb(89 104 41 / 1);
+  background-color: var(--olive);
   padding-left: 1.25rem;
   padding-right: 1.25rem;
   padding-top: 0.625rem;
@@ -26,7 +26,7 @@
   justify-content: center;
   border-radius: var(--radius);
   border-width: 1px;
-  border-color: rgb(209 213 219 / 1);
+  border-color: hsl(var(--input));
   background-color: rgb(255 255 255 / 1);
   padding-left: 1.25rem;
   padding-right: 1.25rem;
@@ -35,13 +35,13 @@
   font-size: 0.875rem;
   line-height: 1.25rem;
   font-weight: 500;
-  color: rgb(55 65 81 / 1);
+  color: #434b3d;
   transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
   transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
   transition-duration: 150ms;
 }
 .statusSecondaryAction:hover {
-  background-color: rgb(249 250 251 / 1);
+  background-color: var(--canvas);
 }
 
 .div {
@@ -54,7 +54,7 @@
 
 .div2 {
   min-height: 100vh;
-  background-color: rgb(249 250 251 / 1);
+  background-color: var(--canvas);
 }
 
 .div3 {
@@ -62,16 +62,22 @@
 }
 
 .div4 {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: var(--curve);
+  padding: 2rem;
+  box-shadow: var(--panel-shadow);
   max-width: 28rem;
   text-align: center;
 }
 
 .p {
+  font-family: var(--serif);
   font-size: 4.5rem;
   line-height: 1;
   font-weight: 700;
   letter-spacing: -0.025em;
-  color: rgb(89 104 41 / 1);
+  color: var(--olive);
 }
 
 .h1 {
@@ -79,19 +85,19 @@
   font-size: 1.5rem;
   line-height: 2rem;
   font-weight: 600;
-  color: rgb(17 24 39 / 1);
+  color: var(--ink);
 }
 
 .p2 {
   margin-top: 0.75rem;
-  color: rgb(75 85 99 / 1);
+  color: #535c4f;
 }
 
 .p3 {
   margin-top: 0.5rem;
   font-size: 0.75rem;
   line-height: 1rem;
-  color: rgb(156 163 175 / 1);
+  color: #858e7f;
 }
 
 .div5 {

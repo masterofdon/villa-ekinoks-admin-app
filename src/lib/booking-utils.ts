@@ -15,6 +15,7 @@ export const PAYMENT_STATUS_COLORS = {
 export const BOOKING_STATUS_COLORS = {
   PENDING: styles.pENDING,
   CONFIRMED: styles.cOMPLETED,
+  COMPLETED: styles.cOMPLETED,
   CANCELLED: styles.fAILED,
   REJECTED: styles.rEJECTED,
 } as const;

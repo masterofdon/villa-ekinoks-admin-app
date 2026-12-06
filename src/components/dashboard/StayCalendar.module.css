@@ -1,0 +1,40 @@
+.calendar {
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  --booked: #e4ecd1;
+  --pending: #f9e5c5;
+}
+.header, .key, .key span { display: flex; align-items: center; }
+.header h3 { margin-right: auto; }
+.todayButton { padding: 3px; font-size: 12px; color: var(--olive); font-weight: 600; }
+.grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-rows: 22px;
+  grid-auto-rows: minmax(30px, 1fr);
+  gap: 5px 3px;
+  margin: 16px 0 18px;
+  flex: 1;
+  text-align: center;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.weekday { font-size: 12px; color: var(--subtle); font-weight: 500; }
+.day, .day > * { display: grid; place-items: center; }
+.day > * { width: 100%; height: 100%; border-radius: 7px; }
+.day[data-state="booked"] a { background: var(--booked); color: #485622; }
+.day[data-state="pending"] a { background: var(--pending); color: #81521e; }
+.day a:hover { box-shadow: inset 0 0 0 1px currentColor; }
+.day[aria-current] > * { box-shadow: inset 0 0 0 1.7px var(--olive); font-weight: 650; color: var(--olive); }
+.key { justify-content: center; gap: 18px; font-size: 12px; color: var(--subtle); }
+.key span { gap: 6px; }
+.key span::before { content: ''; width: 11px; height: 11px; border-radius: 3px; background: var(--booked); }
+.key span:nth-child(2)::before { background: var(--pending); }
+.key span:last-child::before { background: transparent; border: 1.5px solid var(--olive); }
+@media (max-width: 1180px) {
+  .calendar { padding: 18px 15px; }
+}
+@media (max-width: 850px) {
+  .grid { grid-auto-rows: 37px; }
+}

@@ -97,24 +97,19 @@ export class UploadProgressSSE {
         buffer = lines.pop() || ''; // Keep incomplete line in buffer
         
         for (const line of lines) {
-          console.log('SSE raw line:', line);
-
           if (line.startsWith('data:')) {
             // Standard SSE format: data: {JSON}
             try {
               const data = line.substring(5); // Remove 'data:' prefix
-              console.log('SSE data extracted:', data);
               
               if (data.trim()) {
                 
                 const progressData = JSON.parse(data) as UploadProgressEvent;
-                console.log('SSE progress data parsed:', progressData);
                 
                 this.notifyListeners(progressData);
                 
                 // Auto-close on completion or error
                 if (progressData.stage === 'complete' || progressData.stage === 'error') {
-                  console.log('SSE auto-closing due to stage:', progressData.stage);
                   setTimeout(() => this.disconnect(), 1000);
                   return;
                 }
@@ -127,17 +122,14 @@ export class UploadProgressSSE {
             // Custom format: eventType\t{JSON}
             try {
               const [eventType, jsonData] = line.split('\t', 2);
-              console.log(`SSE custom format - Event: ${eventType}, Data: ${jsonData}`);
               
               if (jsonData?.trim()) {
                 const progressData = JSON.parse(jsonData) as UploadProgressEvent;
-                console.log('SSE progress data parsed:', progressData);
                 
                 this.notifyListeners(progressData);
                 
                 // Auto-close on completion or error
                 if (eventType === 'complete' || progressData.stage === 'complete' || progressData.stage === 'error') {
-                  console.log('SSE auto-closing due to event type or stage:', eventType, progressData.stage);
                   setTimeout(() => this.disconnect(), 1000);
                   return;
                 }
@@ -145,8 +137,6 @@ export class UploadProgressSSE {
             } catch (error) {
               console.error('Failed to parse SSE custom format message:', error, 'Raw data:', line);
             }
-          } else if (line.trim()) {
-            console.log('SSE non-data line:', line);
           }
         }
       }
@@ -205,17 +195,11 @@ export class UploadProgressSSE {
   }
 
   private notifyListeners(event: UploadProgressEvent): void {
-    console.log(`SSE notifyListeners called with event:`, event);
-    console.log(`Number of listeners: ${this.listeners.size}`);
-    
-    let listenerCount = 0;
     this.listeners.forEach(listener => {
       try {
-        listenerCount++;
-        console.log(`Calling listener ${listenerCount} with event:`, event);
         listener(event);
       } catch (error) {
-        console.error(`Error in progress listener ${listenerCount}:`, error);
+        console.error('Error in progress listener:', error);
       }
     });
   }

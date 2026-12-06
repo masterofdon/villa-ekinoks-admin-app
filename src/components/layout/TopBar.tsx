@@ -2,19 +2,43 @@
 
 import React from 'react';
 import { useRouter } from 'next/navigation';
-import { Avatar, Dropdown } from 'antd';
+import { Avatar, Badge, Dropdown } from 'antd';
 import type { MenuProps } from 'antd';
-import { Bell, ChevronDown, LogOut, MessageSquare, Settings } from 'lucide-react';
-import { useCurrentUser, useLogout } from '@/hooks/api';
+import { CalendarDays, ChevronDown, LogOut, Menu, MessageSquare, PanelLeft, Settings } from 'lucide-react';
+import { authApi } from '@/lib/services';
+import { useChatEvents, useChatUnreadCount, useCurrentUser, useLogout } from '@/hooks/api';
+import { villaTimeZone } from '@/lib/date-utils';
+import PageBreadcrumb from './PageBreadcrumb';
 import styles from './TopBar.module.css';
 
-const iconButtonClass =
-  styles.iconButton;
+function VillaClock() {
+  const [now, setNow] = React.useState(() => new Date());
+  React.useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+  return (
+    <time className={styles.clock} dateTime={now.toISOString()} title="Kalkan local time">
+      <CalendarDays size={16} />
+      {now.toLocaleDateString('en-GB', { timeZone: villaTimeZone, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+      <span>{now.toLocaleTimeString('en-GB', { timeZone: villaTimeZone, hour: '2-digit', minute: '2-digit' })} TRT</span>
+    </time>
+  );
+}
 
-const TopBar: React.FC = () => {
+interface TopBarProps {
+  collapsed: boolean;
+  toggleSidebar: () => void;
+  openNavigation: () => void;
+}
+
+const TopBar = ({ collapsed, toggleSidebar, openNavigation }: TopBarProps) => {
   const router = useRouter();
   const { data: user } = useCurrentUser();
   const logoutMutation = useLogout();
+  const villaid = authApi.getCurrentVillaAdminUser()?.villa.id ?? '';
+  useChatEvents(villaid);
+  const { data: unread = 0 } = useChatUnreadCount(villaid);
 
   const fullName = user
     ? [user.personalinfo.firstname, user.personalinfo.middlename, user.personalinfo.lastname]
@@ -56,22 +80,35 @@ const TopBar: React.FC = () => {
 
   return (
     <header className={styles.header}>
-      <button type="button" className={iconButtonClass} aria-label="Messaging" title="Messaging">
-        <MessageSquare className={styles.messageSquare} />
-      </button>
-      <button type="button" className={`${iconButtonClass} ${styles.button}`} aria-label="Notifications" title="Notifications">
-        <Bell className={styles.messageSquare} />
-      </button>
-
+      <div className={styles.title}>
+        <button className={styles.toggle} onClick={toggleSidebar}
+          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-expanded={!collapsed}>
+          <PanelLeft size={19} />
+        </button>
+        <button className={styles.menu} onClick={openNavigation} aria-label="Open navigation">
+          <Menu size={21} />
+        </button>
+        <PageBreadcrumb />
+      </div>
+      <VillaClock />
+      {villaid && (
+        <button type="button" className={styles.chat} aria-label={`Live chat, ${unread} unread`}
+          title="Live chat" onClick={() => router.push('/live-chat')}>
+          <Badge count={unread} size="small" color="var(--olive)">
+            <MessageSquare size={20} />
+          </Badge>
+        </button>
+      )}
       <Dropdown menu={{ items: menuItems }} trigger={['click']} placement="bottomRight">
         <button
           type="button"
-          className={styles.button2}
+          className={styles.profile}
+          aria-label={`Account menu for ${displayName}`}
         >
-          <Avatar src={pictureUrl} size={36} style={{ backgroundColor: '#596829' }}>
+          <Avatar src={pictureUrl} size={36} style={{ backgroundColor: 'var(--olive)' }}>
             {initials}
           </Avatar>
-          <span className={styles.span}>{displayName}</span>
+          <span className={styles.name}>{displayName}</span>
           <ChevronDown className={styles.chevronDown} />
         </button>
       </Dropdown>

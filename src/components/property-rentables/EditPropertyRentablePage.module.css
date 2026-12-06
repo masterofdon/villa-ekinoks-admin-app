@@ -1,67 +1,48 @@
-.div {
-  max-width: 64rem;
-}
-.div > :not([hidden]) ~ :not([hidden]) {
-  margin-top: 1.5rem;
-  margin-bottom: 0;
+.panel {
+  height: 100%;
+  container-type: inline-size;
 }
 
-.div2 {
+.split {
+  border-radius: inherit;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(22rem, 38%) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  height: 100%;
+}
+
+.details {
+  overflow-y: auto;
+  border-right: 1px solid hsl(var(--border));
+}
+
+.heading {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-}
-
-.button {
-  display: inline-flex;
-  height: 2.5rem;
-  width: 2.5rem;
-  align-items: center;
-  justify-content: center;
-  border-radius: calc(var(--radius) - 2px);
-  color: rgb(75 85 99 / 1);
-  transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
-  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-  transition-duration: 150ms;
-}
-.button:hover {
-  background-color: rgb(229 231 235 / 1);
-  color: rgb(17 24 39 / 1);
-}
-
-.arrowLeft {
-  height: 1.25rem;
-  width: 1.25rem;
-}
-
-.h1 {
-  font-size: 1.5rem;
-  line-height: 2rem;
-  font-weight: 700;
-  color: rgb(17 24 39 / 1);
-}
-
-.p {
-  margin-top: 0.25rem;
+  min-height: calc(4rem + 1px);
+  padding: 0.75rem var(--panel-padding);
+  border-bottom: 1px solid hsl(var(--border));
   font-size: 0.875rem;
-  line-height: 1.25rem;
-  color: rgb(107 114 128 / 1);
+  font-weight: 600;
 }
 
-.card {
-  max-width: 42rem;
+@media (max-width: 860px) {
+  .panel { height: auto; }
 }
 
-.cardTitle {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
+@container (max-width: 50rem) {
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto max(32rem, 75dvh);
+    height: auto;
+    background: hsl(var(--card));
+  }
 
-.building2 {
-  height: 1.25rem;
-  width: 1.25rem;
-  color: rgb(37 99 235 / 1);
+  .details {
+    border-right: 0;
+    border-bottom: 1px solid hsl(var(--border));
+  }
 }
 
 .form > :not([hidden]) ~ :not([hidden]) {
@@ -72,15 +53,15 @@
 .div3 {
   border-radius: 0.25rem;
   border-width: 1px;
-  border-color: rgb(254 202 202 / 1);
-  background-color: rgb(254 242 242 / 1);
+  border-color: #efd1ca;
+  background-color: var(--danger-soft);
   padding-left: 1rem;
   padding-right: 1rem;
   padding-top: 0.75rem;
   padding-bottom: 0.75rem;
   font-size: 0.875rem;
   line-height: 1.25rem;
-  color: rgb(185 28 28 / 1);
+  color: var(--danger);
 }
 
 .label {
@@ -89,7 +70,7 @@
   font-size: 0.875rem;
   line-height: 1.25rem;
   font-weight: 500;
-  color: rgb(55 65 81 / 1);
+  color: #434b3d;
 }
 
 .building22 {
@@ -100,12 +81,12 @@
 }
 
 .span {
-  color: rgb(239 68 68 / 1);
+  color: var(--danger);
 }
 
 .input {
   width: 100%;
-  border-radius: calc(var(--radius) - 2px);
+  border-radius: var(--radius);
   border-width: 1px;
   padding-left: 0.75rem;
   padding-right: 0.75rem;
@@ -115,22 +96,22 @@
 .input:focus {
   outline: 2px solid transparent;
   outline-offset: 2px;
-  box-shadow: 0 0 0 0px #fff, 0 0 0 2px rgb(59 130 246 / 1);
+  box-shadow: 0 0 0 0px #fff, 0 0 0 2px var(--olive);
 }
 
 .input2 {
-  border-color: rgb(239 68 68 / 1);
+  border-color: var(--danger);
 }
 
 .input3 {
-  border-color: rgb(209 213 219 / 1);
+  border-color: hsl(var(--input));
 }
 
 .p2 {
   margin-top: 0.25rem;
   font-size: 0.75rem;
   line-height: 1rem;
-  color: rgb(239 68 68 / 1);
+  color: var(--danger);
 }
 
 .div4 {
@@ -147,7 +128,7 @@
 .textarea {
   width: 100%;
   resize: none;
-  border-radius: calc(var(--radius) - 2px);
+  border-radius: var(--radius);
   border-width: 1px;
   padding-left: 0.75rem;
   padding-right: 0.75rem;
@@ -157,7 +138,7 @@
 .textarea:focus {
   outline: 2px solid transparent;
   outline-offset: 2px;
-  box-shadow: 0 0 0 0px #fff, 0 0 0 2px rgb(59 130 246 / 1);
+  box-shadow: 0 0 0 0px #fff, 0 0 0 2px var(--olive);
 }
 
 .div5 {
@@ -179,7 +160,7 @@
   height: 2rem;
   width: 2rem;
   animation: spin 1s linear infinite;
-  color: rgb(37 99 235 / 1);
+  color: var(--olive);
 }
 
 .cardContent {
@@ -187,7 +168,7 @@
   align-items: center;
   gap: 0.75rem;
   padding: 1.5rem;
-  color: rgb(220 38 38 / 1);
+  color: var(--danger);
 }
 
 .alertCircle {
@@ -209,13 +190,13 @@
   gap: 1rem;
   padding-top: 4rem;
   padding-bottom: 4rem;
-  color: rgb(107 114 128 / 1);
+  color: var(--subtle);
 }
 
 .alertCircle2 {
   height: 2.5rem;
   width: 2.5rem;
-  color: rgb(209 213 219 / 1);
+  color: hsl(var(--input));
 }
 
 .p4 {

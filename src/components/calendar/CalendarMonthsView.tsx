@@ -48,25 +48,26 @@ export const CalendarMonthsView = React.memo(function CalendarMonthsView({
         {months.map(({ year, month }) => (
           <section
             key={monthKey(year, month)}
-            data-month-key={monthKey(year, month)}
             className={styles.monthSection}
           >
             <h3 className={styles.monthTitle}>
               {MONTH_NAMES[month]} {year}
             </h3>
-            <CalendarMonthViewComponent
-              period={getPeriodString(month, year)}
-              index={index}
-              selectedStartDate={selectedStartDate}
-              selectedEndDate={selectedEndDate}
-              onDateSelect={onDateSelect}
-              onStartDateAdjust={onStartDateAdjust}
-              onEndDateAdjust={onEndDateAdjust}
-              onMouseDown={onMouseDown}
-              onMouseEnter={onMouseEnter}
-              onMouseUp={onMouseUp}
-              isDragging={isDragging}
-            />
+            <div data-month-key={monthKey(year, month)} className={styles.monthGrid}>
+              <CalendarMonthViewComponent
+                period={getPeriodString(month, year)}
+                index={index}
+                selectedStartDate={selectedStartDate}
+                selectedEndDate={selectedEndDate}
+                onDateSelect={onDateSelect}
+                onStartDateAdjust={onStartDateAdjust}
+                onEndDateAdjust={onEndDateAdjust}
+                onMouseDown={onMouseDown}
+                onMouseEnter={onMouseEnter}
+                onMouseUp={onMouseUp}
+                isDragging={isDragging}
+              />
+            </div>
           </section>
         ))}
       </div>

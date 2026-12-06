@@ -1,89 +1,29 @@
 'use client';
 
-import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Breadcrumb } from 'antd';
-import type { BreadcrumbProps } from 'antd';
-import { Home } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { useBreadcrumbExtra } from './BreadcrumbContext';
 import { NAVIGATION } from './navigation';
 import styles from './PageBreadcrumb.module.css';
 
-const HOME_ROUTE = '/dashboard';
-const ACTION_SEGMENTS = new Set(['create', 'edit']);
-
-function humanize(segment: string): string {
-  return segment
-    .split('-')
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(' ');
-}
-
-/**
- * Route-driven breadcrumb rendered above the page content. The sidebar
- * `NAVIGATION` supplies the label/icon of the current section; a dynamic
- * segment (e.g. an id) shows the label set via `usePageBreadcrumbLabel`.
- */
-const PageBreadcrumb: React.FC = () => {
+export default function PageBreadcrumb() {
   const pathname = usePathname();
-  const extraLabel = useBreadcrumbExtra();
+  const extra = useBreadcrumbExtra();
+  const [, section, id, action] = pathname.split('/');
+  const item = NAVIGATION.find(entry => entry.href === `/${section}`);
+  const title = item?.name ?? (section === 'villas' || section === 'villa-management' ? 'Villa Management' : 'Page not found');
 
-  if (pathname === HOME_ROUTE) return null;
+  if (!item || !id) return <h1 className={styles.title}>{title}</h1>;
 
-  const segments = pathname.split('/').filter(Boolean);
-  if (segments.length === 0) return null;
-
-  const navItem = NAVIGATION.find(
-    (item) => pathname === item.href || pathname.startsWith(`${item.href}/`),
-  );
-  const rest = navItem ? segments.slice(navItem.href.split('/').filter(Boolean).length) : segments.slice(1);
-  const sectionLabel = navItem ? navItem.name : humanize(segments[0]);
-  const hasChildren = rest.length > 0;
-
-  const sectionContent = (
-    <>
-      {navItem && <navItem.icon />}
-      {sectionLabel}
-    </>
-  );
-
-  const items: NonNullable<BreadcrumbProps['items']> = [
-    {
-      key: 'home',
-      title: (
-        <Link href={HOME_ROUTE} className={styles.link}>
-          <Home /> Home
-        </Link>
-      ),
-    },
-    {
-      key: 'section',
-      title:
-        hasChildren && navItem ? (
-          <Link href={navItem.href} className={styles.link}>
-            {sectionContent}
-          </Link>
-        ) : (
-          <span className={styles.current}>{sectionContent}</span>
-        ),
-    },
-  ];
-
-  rest.forEach((segment, index) => {
-    const isLast = index === rest.length - 1;
-    const label = ACTION_SEGMENTS.has(segment) ? humanize(segment) : (extraLabel ?? 'Details');
-    items.push({
-      key: `${segment}-${index}`,
-      title: <span className={isLast ? styles.current : styles.text}>{label}</span>,
-    });
-  });
-
+  const detail = id === 'create' ? 'Create' : extra || 'Details';
   return (
-    <nav aria-label="Breadcrumb" className={styles.bar}>
-      <Breadcrumb items={items} />
+    <nav aria-label="Breadcrumb" className={styles.trail}>
+      <Link href={item.href}>{title}</Link>
+      <ChevronRight size={16} aria-hidden />
+      <h1 className={styles.title} aria-current="page" title={detail}>
+        {action === 'edit' && 'Edit '}{detail}
+      </h1>
     </nav>
   );
-};
-
-export default PageBreadcrumb;
+}

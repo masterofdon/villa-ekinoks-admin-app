@@ -4,9 +4,10 @@ import React, { useState, useRef, useEffect } from 'react';
 import Image from 'next/image';
 import { useServicableItems, useUpdateServicableItemStatus, useDeleteServicableItem } from '@/hooks/api';
 import { ServicableItem, ServicableItemStatus } from '@/types';
-import { Card, CardHeader, CardTitle, CardContent, Input } from '@/components/ui';
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui';
+import { SearchToolbar } from '@/components/ui/SearchToolbar';
 import { Button } from '@/components/ui/Button';
-import { Plus, Search, Package, DollarSign, Hash, CheckCircle, XCircle, ChevronDown, Trash2, Settings, AlertTriangle } from 'lucide-react';
+import { Plus, Package, Wallet, Hash, CheckCircle, XCircle, ChevronDown, Trash2, Settings, AlertTriangle } from 'lucide-react';
 import { CreateServicableItemModal } from './CreateServicableItemModal';
 import { EditServicableItemDrawer } from './EditServicableItemDrawer';
 import styles from './ServicableItemsManagementPage.module.css';
@@ -189,11 +190,11 @@ const ServicableItemCard: React.FC<{
               </p>
               <div className={styles.div11}>
                 <span className={styles.span2}>
-                  <DollarSign className={styles.dollarSign} />
+                  <Wallet className={styles.wallet} />
                   {servicableItem.price.amount} {servicableItem.price.currency}
                 </span>
                 <span className={styles.span2}>
-                  <Hash className={styles.dollarSign} />
+                  <Hash className={styles.wallet} />
                   {servicableItem.unit}
                 </span>
                 <span>
@@ -213,7 +214,7 @@ const ServicableItemCard: React.FC<{
               className={styles.button6}
               title="Delete item"
             >
-              <Trash2 className={styles.dollarSign} />
+              <Trash2 className={styles.wallet} />
             </button>
           </div>
         </div>
@@ -316,28 +317,13 @@ export const ServicableItemsManagementPage: React.FC = () => {
   const totalPages = servicableItemsPage?.totalPages || 0;
 
   return (
-    <div className={styles.div18}>
-      <div className={styles.toolbar}>
-        <div className={styles.searchWrapper}>
-          <Search className={styles.searchIcon} />
-          <Input
-            type="text"
-            aria-label="Search serviceable items"
-            placeholder="Search by name, description, or unit..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className={styles.searchInput}
-          />
-        </div>
-        <Button
-          onClick={() => setIsCreateModalOpen(true)}
-          className={`${styles.button7} ${styles.addButton}`}
-        >
-          <Plus className={styles.plus} />
-          Add New Item
+    <div>
+      <SearchToolbar itemsLabel="serviceable items" placeholder="Search by name, description, or unit…"
+        query={searchQuery} onQueryChange={setSearchQuery}>
+        <Button onClick={() => setIsCreateModalOpen(true)}>
+          <Plus size={16} /> Add New Item
         </Button>
-      </div>
-
+      </SearchToolbar>
       {/* Serviceable Items List */}
       {servicableItems.length === 0 ? (
         <Card>

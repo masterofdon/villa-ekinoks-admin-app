@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useCreatePropertyRentable } from '@/hooks/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui';
 import { Button } from '@/components/ui/Button';
-import { AlignLeft, ArrowLeft, Building2, ListOrdered, Users } from 'lucide-react';
+import { AlignLeft, Building2, ListOrdered, Users } from 'lucide-react';
 import styles from './CreatePropertyRentablePage.module.css';
 
 export const CreatePropertyRentablePage: React.FC = () => {
@@ -56,28 +56,13 @@ export const CreatePropertyRentablePage: React.FC = () => {
 
   return (
     <div className={styles.div}>
-      <div className={styles.div2}>
-        <button
-          type="button"
-          onClick={() => router.push('/property-rentables')}
-          className={styles.button}
-          aria-label="Back to property rentables"
-          title="Back to property rentables"
-        >
-          <ArrowLeft className={styles.arrowLeft} />
-        </button>
-        <div>
-          <h1 className={styles.h1}>Create Property Rentable</h1>
-          <p className={styles.p}>Add a room or rentable unit to your villa.</p>
-        </div>
-      </div>
-
       <Card>
         <CardHeader>
           <CardTitle className={styles.cardTitle}>
             <Building2 className={styles.building2} />
             Rentable details
           </CardTitle>
+          <p className={styles.p}>Add a room or rentable unit to your villa.</p>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className={styles.form}>

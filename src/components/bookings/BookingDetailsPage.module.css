@@ -13,27 +13,27 @@
 }
 
 .cls {
-  border-color: rgb(187 247 208 / 1);
-  background-color: rgb(240 253 244 / 1);
-  color: rgb(21 128 61 / 1);
+  border-color: #d5e6d1;
+  background-color: var(--success-soft);
+  color: var(--success);
 }
 
 .cls2 {
-  border-color: rgb(254 240 138 / 1);
-  background-color: rgb(254 252 232 / 1);
-  color: rgb(161 98 7 / 1);
+  border-color: #f2dfbf;
+  background-color: var(--sand);
+  color: var(--gold);
 }
 
 .cls3 {
-  border-color: rgb(254 202 202 / 1);
-  background-color: rgb(254 242 242 / 1);
-  color: rgb(185 28 28 / 1);
+  border-color: #efd1ca;
+  background-color: var(--danger-soft);
+  color: var(--danger);
 }
 
 .cls4 {
-  border-color: rgb(229 231 235 / 1);
-  background-color: rgb(249 250 251 / 1);
-  color: rgb(55 65 81 / 1);
+  border-color: var(--line);
+  background-color: var(--canvas);
+  color: #434b3d;
 }
 
 .span2 {
@@ -73,7 +73,7 @@
 .h4 {
   margin-bottom: 0.75rem;
   font-weight: 500;
-  color: rgb(17 24 39 / 1);
+  color: var(--ink);
 }
 
 .div2 {
@@ -91,18 +91,18 @@
   font-size: 0.875rem;
   line-height: 1.25rem;
   font-weight: 500;
-  color: rgb(107 114 128 / 1);
+  color: var(--subtle);
 }
 
 .p2 {
-  color: rgb(17 24 39 / 1);
+  color: var(--ink);
 }
 
 .mail {
   margin-right: 0.5rem;
   height: 1rem;
   width: 1rem;
-  color: rgb(156 163 175 / 1);
+  color: #858e7f;
 }
 
 .div3 {
@@ -117,7 +117,7 @@
 
 .div5 {
   border-radius: var(--radius);
-  background-color: rgb(249 250 251 / 1);
+  background-color: var(--canvas);
   padding: 0.75rem;
 }
 
@@ -139,12 +139,12 @@
 }
 
 .p3 {
-  color: rgb(75 85 99 / 1);
+  color: #535c4f;
 }
 
 .div7 {
   border-radius: var(--radius);
-  background-color: rgb(249 250 251 / 1);
+  background-color: var(--canvas);
   padding: 1rem;
 }
 
@@ -158,7 +158,7 @@
 .span4 {
   font-size: 0.875rem;
   line-height: 1.25rem;
-  color: rgb(75 85 99 / 1);
+  color: #535c4f;
 }
 
 .span5 {
@@ -167,7 +167,9 @@
   line-height: 1.25rem;
 }
 
-.div9 {
+.div9, .div17 {
+  flex-wrap: wrap;
+  gap: 6px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -194,7 +196,7 @@
   align-items: center;
   justify-content: space-between;
   border-top-width: 1px;
-  border-color: rgb(229 231 235 / 1);
+  border-color: var(--line);
   padding-top: 0.5rem;
 }
 
@@ -232,12 +234,12 @@
   font-size: 1.125rem;
   line-height: 1.75rem;
   font-weight: 600;
-  color: rgb(17 24 39 / 1);
+  color: var(--ink);
 }
 
 .p4 {
   margin-bottom: 1.5rem;
-  color: rgb(75 85 99 / 1);
+  color: #535c4f;
 }
 
 .div15 {
@@ -247,11 +249,11 @@
 }
 
 .button2 {
-  background-color: rgb(220 38 38 / 1);
+  background-color: var(--danger);
   color: rgb(255 255 255 / 1);
 }
 .button2:hover {
-  background-color: rgb(185 28 28 / 1);
+  background-color: var(--danger);
 }
 
 .div16 > :not([hidden]) ~ :not([hidden]) {
@@ -263,10 +265,6 @@
   line-height: 1.25rem;
 }
 
-.div17 {
-  display: flex;
-  justify-content: space-between;
-}
 
 .span7 {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
@@ -275,16 +273,16 @@
 .h42 {
   margin-bottom: 0.75rem;
   font-weight: 500;
-  color: rgb(185 28 28 / 1);
+  color: var(--danger);
 }
 
 .button3 {
   width: 100%;
   border-color: rgb(252 165 165 / 1);
-  color: rgb(185 28 28 / 1);
+  color: var(--danger);
 }
 .button3:hover {
-  background-color: rgb(254 242 242 / 1);
+  background-color: var(--danger-soft);
 }
 
 .trash2 {
@@ -294,29 +292,23 @@
 }
 
 .div18 {
-  min-height: 100vh;
-  background-color: rgb(249 250 251 / 1);
+  overflow-wrap: anywhere;
 }
 
 .div19 {
-  border-bottom-width: 1px;
-  border-color: rgb(229 231 235 / 1);
-  background-color: rgb(255 255 255 / 1);
-  padding-left: 1.5rem;
-  padding-right: 1.5rem;
-  padding-top: 1rem;
-  padding-bottom: 1rem;
-}
-
-.button4 {
-  margin-right: 1rem;
+  margin-bottom: var(--gap);
+  border: 1px solid var(--line);
+  border-radius: var(--curve);
+  background: white;
+  box-shadow: var(--panel-shadow);
+  padding: var(--panel-padding);
 }
 
 .h1 {
-  font-size: 1.5rem;
-  line-height: 2rem;
-  font-weight: 700;
-  color: rgb(17 24 39 / 1);
+  font-size: 1.16rem;
+  letter-spacing: -0.025em;
+  font-weight: 600;
+  color: var(--ink);
 }
 
 .div21 {
@@ -338,7 +330,7 @@
 
 .div23 {
   display: grid;
-  grid-template-columns: repeat(1, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
 }
 @media (min-width: 768px) {
@@ -351,7 +343,7 @@
   margin-right: 0.75rem;
   height: 1.25rem;
   width: 1.25rem;
-  color: rgb(156 163 175 / 1);
+  color: #858e7f;
 }
 
 @media (min-width: 1024px) {

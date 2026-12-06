@@ -4,7 +4,7 @@
 .li {
   user-select: none;
   overflow: hidden;
-  border-radius: var(--radius);
+  border-radius: var(--curve);
   border-width: 1px;
   background-color: rgb(255 255 255 / 1);
   transition-property: all;
@@ -18,15 +18,15 @@
 }
 
 .li3 {
-  border-color: rgb(96 165 250 / 1);
-  box-shadow: 0 0 0 0px #fff, 0 0 0 2px rgb(147 197 253 / 1), 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  border-color: #97ab6e;
+  box-shadow: 0 0 0 0px #fff, 0 0 0 2px #b7c998, 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
 }
 
 .li4 {
-  border-color: rgb(229 231 235 / 1);
+  border-color: var(--line);
 }
 .li4:hover {
-  box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  box-shadow: var(--hover-shadow);
 }
 
 .div {
@@ -35,7 +35,7 @@
   height: 10rem;
   align-items: center;
   justify-content: center;
-  background-color: rgb(243 244 246 / 1);
+  background-color: var(--wash);
 }
 
 .authImage {
@@ -47,7 +47,7 @@
 .imageIcon {
   height: 3rem;
   width: 3rem;
-  color: rgb(209 213 219 / 1);
+  color: hsl(var(--input));
 }
 
 .div2 {
@@ -66,7 +66,7 @@
 .gripVertical {
   height: 1rem;
   width: 1rem;
-  color: rgb(107 114 128 / 1);
+  color: var(--subtle);
 }
 
 .button {
@@ -76,14 +76,14 @@
   border-radius: 0.25rem;
   background-color: rgb(255 255 255 / 0.8);
   padding: 0.25rem;
-  color: rgb(156 163 175 / 1);
+  color: #858e7f;
   transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
   transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
   transition-duration: 150ms;
 }
 .button:hover {
-  background-color: rgb(254 242 242 / 1);
-  color: rgb(220 38 38 / 1);
+  background-color: var(--danger-soft);
+  color: var(--danger);
 }
 
 .trash2 {
@@ -109,7 +109,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-weight: 600;
-  color: rgb(17 24 39 / 1);
+  color: var(--ink);
 }
 
 .p {
@@ -119,14 +119,14 @@
   white-space: nowrap;
   font-size: 0.875rem;
   line-height: 1.25rem;
-  color: rgb(107 114 128 / 1);
+  color: var(--subtle);
 }
 
 .p2 {
   margin-top: 0.25rem;
   font-size: 0.75rem;
   line-height: 1rem;
-  color: rgb(156 163 175 / 1);
+  color: #858e7f;
 }
 
 .chevronRight {
@@ -134,51 +134,20 @@
   height: 1.25rem;
   width: 1.25rem;
   flex-shrink: 0;
-  color: rgb(156 163 175 / 1);
+  color: #858e7f;
 }
 .group:hover .chevronRight {
-  color: rgb(75 85 99 / 1);
+  color: #535c4f;
 }
 
-.div4 {
-  padding: 1.5rem;
-}
-
-.div5 {
+.loading {
   animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-}
-.div5 > :not([hidden]) ~ :not([hidden]) {
-  margin-top: 1rem;
-  margin-bottom: 0;
-}
-
-.div6 {
-  height: 2rem;
-  width: 25%;
-  border-radius: 0.25rem;
-  background-color: rgb(229 231 235 / 1);
-}
-
-.div7 {
-  display: grid;
-  grid-template-columns: repeat(1, minmax(0, 1fr));
-  gap: 1.5rem;
-}
-@media (min-width: 768px) {
-  .div7 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (min-width: 1024px) {
-  .div7 {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
 }
 
 .div8 {
   height: 12rem;
   border-radius: var(--radius);
-  background-color: rgb(229 231 235 / 1);
+  background-color: var(--line);
 }
 
 .div9 {
@@ -191,7 +160,7 @@
   margin-bottom: 1rem;
   height: 3rem;
   width: 3rem;
-  color: rgb(239 68 68 / 1);
+  color: var(--danger);
 }
 
 .h32 {
@@ -199,69 +168,12 @@
   font-size: 1.125rem;
   line-height: 1.75rem;
   font-weight: 600;
-  color: rgb(17 24 39 / 1);
+  color: var(--ink);
 }
 
 .p3 {
   margin-bottom: 1rem;
-  color: rgb(75 85 99 / 1);
-}
-
-.div10 {
-  margin-left: auto;
-  margin-right: auto;
-  max-width: 80rem;
-  padding: 1.5rem;
-}
-
-.div11 {
-  margin-bottom: 1.5rem;
-}
-
-.h1 {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 1.5rem;
-  line-height: 2rem;
-  font-weight: 700;
-  color: rgb(17 24 39 / 1);
-}
-
-.images {
-  height: 1.75rem;
-  width: 1.75rem;
-  color: rgb(37 99 235 / 1);
-}
-
-.p4 {
-  margin-top: 0.25rem;
-  color: rgb(75 85 99 / 1);
-}
-
-.div12 {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.div13 {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.button3 {
-  height: 2rem;
-  background-color: rgb(245 158 11 / 1);
-  padding-left: 0.75rem;
-  padding-right: 0.75rem;
-  font-size: 0.875rem;
-  line-height: 1.25rem;
-  color: rgb(255 255 255 / 1);
-}
-.button3:hover {
-  background-color: rgb(217 119 6 / 1);
+  color: #535c4f;
 }
 
 .save {
@@ -270,12 +182,12 @@
   width: 0.875rem;
 }
 
-.button4 {
-  background-color: rgb(37 99 235 / 1);
+.newGallery {
+  background-color: var(--olive);
   color: rgb(255 255 255 / 1);
 }
-.button4:hover {
-  background-color: rgb(29 78 216 / 1);
+.newGallery:hover {
+  background-color: var(--olive-dark);
 }
 
 .plus {
@@ -285,6 +197,9 @@
 }
 
 .div14 {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: var(--curve);
   padding-top: 3rem;
   padding-bottom: 3rem;
   text-align: center;
@@ -296,25 +211,16 @@
   margin-bottom: 1rem;
   height: 3rem;
   width: 3rem;
-  color: rgb(156 163 175 / 1);
+  color: #858e7f;
 }
 
+.loading,
 .ol {
   display: grid;
   list-style-type: none;
-  grid-template-columns: repeat(1, minmax(0, 1fr));
-  gap: 1.5rem;
-  padding: 0px;
-}
-@media (min-width: 768px) {
-  .ol {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (min-width: 1024px) {
-  .ol {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: var(--gap);
+  padding: 0;
 }
 
 .div15 {
@@ -350,21 +256,21 @@
   height: 1.5rem;
   width: 1.5rem;
   flex-shrink: 0;
-  color: rgb(239 68 68 / 1);
+  color: var(--danger);
 }
 
 .h33 {
   font-size: 1rem;
   line-height: 1.5rem;
   font-weight: 600;
-  color: rgb(17 24 39 / 1);
+  color: var(--ink);
 }
 
 .p5 {
   margin-top: 0.25rem;
   font-size: 0.875rem;
   line-height: 1.25rem;
-  color: rgb(75 85 99 / 1);
+  color: #535c4f;
 }
 
 .div18 {
@@ -374,19 +280,19 @@
 }
 
 .button5 {
-  background-color: rgb(243 244 246 / 1);
-  color: rgb(55 65 81 / 1);
+  background-color: var(--wash);
+  color: #434b3d;
 }
 .button5:hover {
-  background-color: rgb(229 231 235 / 1);
+  background-color: var(--line);
 }
 
 .button6 {
-  background-color: rgb(220 38 38 / 1);
+  background-color: var(--danger);
   color: rgb(255 255 255 / 1);
 }
 .button6:hover {
-  background-color: rgb(185 28 28 / 1);
+  background-color: var(--danger);
 }
 
 @keyframes pulse {

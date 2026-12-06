@@ -298,17 +298,10 @@ const VillaRatePlansManagementPage: React.FC = () => {
 
   return (
     <div className={styles.div15}>
-      {/* Header */}
-      <div className={styles.div16}>
-        <div>
-          <h1 className={styles.h1}>Villa Rate Plans</h1>
-          <p className={styles.p2}>
-            Manage pricing adjustments based on guest count or stay duration
-          </p>
-        </div>
-        <Button 
+      <div className={styles.toolbar}>
+        <p className={styles.p2}>Adjust prices by guest count or length of stay.</p>
+        <Button
           onClick={() => setIsCreateModalOpen(true)}
-          className={styles.button2}
         >
           <Plus className={styles.plus} />
           Create Rate Plan
@@ -420,8 +413,7 @@ const VillaRatePlansManagementPage: React.FC = () => {
           <div className={styles.div28}>
             <Button 
               onClick={() => setIsCreateModalOpen(true)}
-              className={styles.button2}
-            >
+                >
               <Plus className={styles.plus} />
               Create Rate Plan
             </Button>

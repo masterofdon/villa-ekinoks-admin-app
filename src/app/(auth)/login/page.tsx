@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useLogin, useVerifyLogin } from '@/hooks/api';
 import { Button } from '@/components/ui/Button';
 import { Input, Label } from '@/components/ui';
-import { AuthSplitLayout, glassInputClasses } from '@/components/auth/AuthSplitLayout';
+import { AuthSplitLayout } from '@/components/auth/AuthSplitLayout';
 import { OtpInput } from '@/components/auth/OtpInput';
 import styles from './page.module.css';
 
@@ -83,7 +83,8 @@ export default function LoginPage() {
   if (step === 'login') {
     return (
       <AuthSplitLayout>
-        <form onSubmit={handleLoginSubmit} className={styles.form}>
+        <h1>Sign in to Admin</h1>
+        <form onSubmit={handleLoginSubmit}>
           <div>
             <Label htmlFor="login">Email</Label>
             <Input
@@ -91,11 +92,10 @@ export default function LoginPage() {
               id="login"
               type="text"
               autoComplete="username"
-              className={glassInputClasses}
               placeholder="Enter your email"
             />
             {errors.login && (
-              <p className={styles.p}>{errors.login}</p>
+              <p className={styles.error}>{errors.login}</p>
             )}
           </div>
 
@@ -106,33 +106,30 @@ export default function LoginPage() {
               id="password"
               type="password"
               autoComplete="current-password"
-              className={glassInputClasses}
               placeholder="Enter your password"
             />
             {errors.password && (
-              <p className={styles.p}>{errors.password}</p>
+              <p className={styles.error}>{errors.password}</p>
             )}
           </div>
 
           <Button
             type="submit"
-            className={styles.button}
             disabled={loginMutation.isPending}
           >
             {loginMutation.isPending ? 'Signing in...' : 'Sign in'}
           </Button>
 
-          <div className={styles.div}>
+          <div className={styles.center}>
             <Link
               href="/forgot-password"
-              className={styles.link}
             >
               Forgot your password?
             </Link>
           </div>
 
           {errors.general && (
-            <div className={styles.div2}>
+            <div className={styles.error}>
               {errors.general}
             </div>
           )}
@@ -144,11 +141,11 @@ export default function LoginPage() {
   // Verification step
   return (
     <AuthSplitLayout>
-      <h1 className={styles.h1}>Enter Verification Code</h1>
-      <p className={styles.p2}>
+      <h1>Enter Verification Code</h1>
+      <p className={styles.subtitle}>
         Enter the {CODE_LENGTH}-digit code we sent you.
       </p>
-      <form onSubmit={handleVerificationSubmit} className={styles.form}>
+      <form onSubmit={handleVerificationSubmit}>
         <div>
           <OtpInput
             value={code}
@@ -157,15 +154,15 @@ export default function LoginPage() {
             disabled={verifyLoginMutation.isPending}
           />
           {errors.code && (
-            <p className={styles.p3}>{errors.code}</p>
+            <p className={styles.error}>{errors.code}</p>
           )}
         </div>
 
-        <div className={styles.div3}>
+        <div className={styles.actions}>
           <Button
             type="button"
             variant="outline"
-            className={styles.button2}
+            className={styles.action}
             onClick={() => {
               setErrors({});
               setCode('');
@@ -176,7 +173,7 @@ export default function LoginPage() {
           </Button>
           <Button
             type="submit"
-            className={styles.button3}
+            className={styles.action}
             disabled={verifyLoginMutation.isPending}
           >
             {verifyLoginMutation.isPending ? 'Verifying...' : 'Verify'}
@@ -184,7 +181,7 @@ export default function LoginPage() {
         </div>
 
         {errors.general && (
-          <div className={styles.div2}>
+          <div className={styles.error}>
             {errors.general}
           </div>
         )}

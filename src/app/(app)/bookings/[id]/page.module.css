@@ -18,11 +18,11 @@
   animation: spin 1s linear infinite;
   border-radius: 9999px;
   border-bottom-width: 2px;
-  border-color: rgb(37 99 235 / 1);
+  border-color: var(--olive);
 }
 
 .p {
-  color: rgb(75 85 99 / 1);
+  color: #535c4f;
 }
 
 .h2 {
@@ -30,17 +30,17 @@
   font-size: 1.5rem;
   line-height: 2rem;
   font-weight: 700;
-  color: rgb(17 24 39 / 1);
+  color: var(--ink);
 }
 
 .p2 {
   margin-bottom: 1rem;
-  color: rgb(75 85 99 / 1);
+  color: #535c4f;
 }
 
 .button {
-  border-radius: calc(var(--radius) - 2px);
-  background-color: rgb(37 99 235 / 1);
+  border-radius: var(--radius);
+  background-color: var(--olive);
   padding-left: 1rem;
   padding-right: 1rem;
   padding-top: 0.5rem;
@@ -51,7 +51,7 @@
   transition-duration: 150ms;
 }
 .button:hover {
-  background-color: rgb(29 78 216 / 1);
+  background-color: var(--olive-dark);
 }
 
 @keyframes spin {

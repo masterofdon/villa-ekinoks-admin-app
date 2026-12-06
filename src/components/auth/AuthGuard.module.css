@@ -3,7 +3,7 @@
   min-height: 100vh;
   align-items: center;
   justify-content: center;
-  background-color: rgb(249 250 251 / 1);
+  background-color: var(--canvas);
 }
 
 .div2 {
@@ -19,13 +19,13 @@
   animation: spin 1s linear infinite;
   border-radius: 9999px;
   border-bottom-width: 2px;
-  border-color: rgb(37 99 235 / 1);
+  border-color: var(--olive);
 }
 
 .div4 {
   font-size: 1.125rem;
   line-height: 1.75rem;
-  color: rgb(75 85 99 / 1);
+  color: var(--subtle);
 }
 
 @keyframes spin {

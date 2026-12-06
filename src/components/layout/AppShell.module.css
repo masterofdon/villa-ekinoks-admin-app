@@ -1,17 +1,42 @@
-.div {
+.shell {
   display: flex;
   height: 100vh;
-  background-color: rgb(243 244 246 / 1);
+  height: 100dvh;
+  background: var(--canvas);
+  color: var(--ink);
+  accent-color: var(--olive);
 }
 
-.div2 {
+.desktop { display: flex; }
+
+.workspace {
   display: flex;
-  flex: 1 1 0%;
+  flex: 1;
+  min-width: 0;
   flex-direction: column;
-  overflow: hidden;
 }
 
 .main {
-  flex: 1 1 0%;
-  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: clamp(20px, 1.9vw, 32px) var(--gutter);
+}
+
+.content {
+  max-width: calc(1680px - 2 * var(--gutter));
+  margin-inline: auto;
+  height: 100%;
+}
+
+.shell :where(button, a, select, input, textarea):focus-visible {
+  outline: 2px solid var(--olive);
+  outline-offset: 3px;
+}
+
+@media (max-width: 1000px) {
+  .desktop { display: none; }
+}
+@media (max-width: 600px) {
+  .main { padding: var(--gutter); }
 }

@@ -3,13 +3,12 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useDiscountCodes, useUpdateDiscountCodeStatus } from '@/hooks/api';
 import { DiscountCode, DiscountType, DiscountCodeStatus, DiscountCodeUsageType } from '@/types';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui';
-import { Button } from '@/components/ui/Button';
-import { Plus, Percent, DollarSign, Clock, Users, CheckCircle, XCircle, ChevronDown } from 'lucide-react';
+import { Card, CardContent } from '@/components/ui';
+import { ManagementPanel } from '@/components/ui/ManagementPanel';
+import { Percent, DollarSign, Clock, Users, CheckCircle, XCircle, ChevronDown } from 'lucide-react';
 import { CreateDiscountCodeModal } from './CreateDiscountCodeModal';
 import { notification } from 'antd';
 import styles from './DiscountCodesManagementPage.module.css';
-
 
 const DiscountTypeIcon: React.FC<{ type: DiscountType }> = ({ type }) => {
   if (type === 'PERCENTAGE') {
@@ -211,11 +210,13 @@ const DiscountCodeCard: React.FC<{
 };
 
 export const DiscountCodesManagementPage: React.FC = () => {
+  const [query, setQuery] = useState('');
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const { data: discountCodesResponse, isLoading, error, refetch } = useDiscountCodes();
   const updateStatusMutation = useUpdateDiscountCodeStatus();
 
   const handleCreateSuccess = () => {
+    setQuery('');
     setIsCreateModalOpen(false);
     refetch(); // Refetch the discount codes list
   };
@@ -231,161 +232,48 @@ export const DiscountCodesManagementPage: React.FC = () => {
     }
   };
 
-  if (isLoading) {
-    return (
-      <div className={styles.div9}>
-        <div className={styles.div10}>
-          <div className={styles.div11}></div>
-          <p className={styles.p}>Loading discount codes...</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className={styles.div9}>
-        <div className={styles.div10}>
-          <div className={styles.div12}>
-            <XCircle className={styles.xCircle} />
-            <p className={styles.p2}>Error loading discount codes</p>
-          </div>
-          <p className={styles.p3}>
-            {error instanceof Error ? error.message : 'An unexpected error occurred'}
-          </p>
-          <Button onClick={() => refetch()} variant="outline">
-            Try Again
-          </Button>
-        </div>
-      </div>
-    );
-  }
-
   const discountCodes = discountCodesResponse?.codes || [];
+  const search = query.trim().toLowerCase();
+  const matches = discountCodes.filter(({ code, status, discounttype }) =>
+    code.toLowerCase().includes(search) ||
+    status.toLowerCase().startsWith(search) ||
+    discounttype.toLowerCase().replace('_', ' ').includes(search)
+  );
 
   return (
-    <div className={styles.div13}>
-      {/* Header */}
-      <div className={styles.div14}>
-        <div>
-          <h1 className={styles.h1}>Discount Codes</h1>
-          <p className={styles.p4}>
-            Manage discount codes for your villa bookings
+    <>
+      <ManagementPanel
+        itemsLabel="discount codes"
+        placeholder="Search by code, status, or type..."
+        query={query}
+        onQueryChange={setQuery}
+        createLabel="Create Discount Code"
+        onCreate={() => setIsCreateModalOpen(true)}
+        isLoading={isLoading}
+        error={error}
+        onRetry={() => refetch()}
+      >
+        {matches.length === 0 ? (
+          <p className={styles.empty} role="status">
+            {discountCodes.length ? 'No matching discount codes.' : 'No discount codes yet.'}
           </p>
-        </div>
-        <Button 
-          onClick={() => setIsCreateModalOpen(true)}
-          className={styles.button4}
-        >
-          <Plus className={styles.plus} />
-          Create Discount Code
-        </Button>
-      </div>
+        ) : (
+          matches.map((discountCode) => (
+            <DiscountCodeCard
+              key={discountCode.id}
+              discountCode={discountCode}
+              onStatusChange={handleStatusChange}
+              isUpdating={updateStatusMutation.isPending}
+            />
+          ))
+        )}
+      </ManagementPanel>
 
-      {/* Stats Cards */}
-      <div className={styles.div15}>
-        <Card>
-          <CardContent className={styles.cardContent}>
-            <div className={styles.div16}>
-              <div className={styles.div4}>
-                <p className={styles.p5}>Total Codes</p>
-                <p className={styles.h1}>{discountCodes.length}</p>
-              </div>
-              <div className={styles.div17}>
-                <Percent className={styles.percent2} />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className={styles.cardContent}>
-            <div className={styles.div16}>
-              <div className={styles.div4}>
-                <p className={styles.p5}>Active Codes</p>
-                <p className={styles.p6}>
-                  {discountCodes.filter(code => code.status === 'ACTIVE').length}
-                </p>
-              </div>
-              <div className={styles.div18}>
-                <CheckCircle className={styles.checkCircle2} />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className={styles.cardContent}>
-            <div className={styles.div16}>
-              <div className={styles.div4}>
-                <p className={styles.p5}>Percentage Codes</p>
-                <p className={styles.p7}>
-                  {discountCodes.filter(code => code.discounttype === 'PERCENTAGE').length}
-                </p>
-              </div>
-              <div className={styles.div17}>
-                <Percent className={styles.percent2} />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className={styles.cardContent}>
-            <div className={styles.div16}>
-              <div className={styles.div4}>
-                <p className={styles.p5}>Fixed Amount</p>
-                <p className={styles.p6}>
-                  {discountCodes.filter(code => code.discounttype === 'FIXED_AMOUNT').length}
-                </p>
-              </div>
-              <div className={styles.div18}>
-                <DollarSign className={styles.checkCircle2} />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Discount Codes List */}
-      <Card>
-        <CardHeader>
-          <CardTitle>All Discount Codes</CardTitle>
-        </CardHeader>
-        <CardContent className={styles.cardContent}>
-          {discountCodes.length === 0 ? (
-            <div className={styles.div19}>
-              <Percent className={styles.percent3} />
-              <h3 className={styles.h3}>No discount codes yet</h3>
-              <p className={styles.p3}>
-                Create your first discount code to start offering promotions to guests.
-              </p>
-              <Button onClick={() => setIsCreateModalOpen(true)}>
-                <Plus className={styles.plus2} />
-                Create Discount Code
-              </Button>
-            </div>
-          ) : (
-            <div className={styles.div20}>
-              {discountCodes.map((discountCode) => (
-                <DiscountCodeCard 
-                  key={discountCode.id} 
-                  discountCode={discountCode}
-                  onStatusChange={handleStatusChange}
-                  isUpdating={updateStatusMutation.isPending}
-                />
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Create Discount Code Modal */}
       <CreateDiscountCodeModal
         isOpen={isCreateModalOpen}
         onClose={() => setIsCreateModalOpen(false)}
         onSuccess={handleCreateSuccess}
       />
-    </div>
+    </>
   );
 };

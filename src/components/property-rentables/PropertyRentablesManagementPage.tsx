@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   useDeletePropertyRentable,
@@ -10,8 +11,9 @@ import {
 } from '@/hooks/api';
 import { PropertyRentable, PropertyRentableFeature } from '@/types';
 import { Card, CardContent } from '@/components/ui';
+import { SearchToolbar } from '@/components/ui/SearchToolbar';
 import { Button } from '@/components/ui/Button';
-import { Building2, GripVertical, ImageIcon, Images, Star, AlertCircle, AlertTriangle, ListOrdered, Loader2, Pencil, Plus, Save, Trash2, Users } from 'lucide-react';
+import { Building2, GripVertical, ImageIcon, Star, AlertCircle, AlertTriangle, ListOrdered, Loader2, Plus, Trash2, Users } from 'lucide-react';
 import styles from './PropertyRentablesManagementPage.module.css';
 
 const FeatureBadge: React.FC<{ feature: PropertyRentableFeature }> = ({ feature }) => (
@@ -29,9 +31,8 @@ const FeatureBadge: React.FC<{ feature: PropertyRentableFeature }> = ({ feature 
 const RentableCard: React.FC<{
   rentable: PropertyRentable;
   displayOrder: number;
-  onEdit: () => void;
-  onManageGallery: () => void;
   onDelete: () => void;
+  busy: boolean;
   isDragging: boolean;
   isDragOver: boolean;
   onDragStart: (event: React.DragEvent) => void;
@@ -42,9 +43,8 @@ const RentableCard: React.FC<{
 }> = ({
   rentable,
   displayOrder,
-  onEdit,
-  onManageGallery,
   onDelete,
+  busy,
   isDragging,
   isDragOver,
   onDragStart,
@@ -60,7 +60,7 @@ const RentableCard: React.FC<{
 
   return (
     <li
-      draggable
+      draggable={!busy}
       onDragStart={onDragStart}
       onDragOver={onDragOver}
       onDragLeave={onDragLeave}
@@ -73,7 +73,12 @@ const RentableCard: React.FC<{
       }`}
     >
     <Card className={styles.card}>
-      {/* Gallery cover image */}
+      <Link
+        href={`/property-rentables/${rentable.id}/edit`}
+        className={styles.detailsLink}
+        aria-label={`View details for ${rentable.name}`}
+        draggable={false}
+      />
       <div className={styles.div2}>
         {coverImage ? (
           <Image
@@ -100,10 +105,8 @@ const RentableCard: React.FC<{
         </div>
         <button
           type="button"
-          onClick={(event) => {
-            event.stopPropagation();
-            onDelete();
-          }}
+          disabled={busy}
+          onClick={onDelete}
           className={styles.button}
           aria-label={`Delete ${rentable.name}`}
           title={`Delete ${rentable.name}`}
@@ -124,26 +127,6 @@ const RentableCard: React.FC<{
             {rentable.gallery?.name && (
               <p className={styles.p}>{rentable.gallery.name}</p>
             )}
-          </div>
-          <div className={styles.div8}>
-            <button
-              type="button"
-              onClick={onManageGallery}
-              className={styles.button2}
-              aria-label={`Manage gallery for ${rentable.name}`}
-              title={`Manage gallery for ${rentable.name}`}
-            >
-              <Images className={styles.trash2} />
-            </button>
-            <button
-              type="button"
-              onClick={onEdit}
-              className={styles.button2}
-              aria-label={`Edit ${rentable.name}`}
-              title={`Edit ${rentable.name}`}
-            >
-              <Pencil className={styles.trash2} />
-            </button>
           </div>
         </div>
 
@@ -186,32 +169,27 @@ export const PropertyRentablesManagementPage: React.FC = () => {
   const { data: rentables, isLoading, isError, error } = usePropertyRentables();
   const reorderMutation = useReorderPropertyRentables();
   const deleteMutation = useDeletePropertyRentable();
+  const [searchQuery, setSearchQuery] = useState('');
   const [rentableToDelete, setRentableToDelete] = useState<PropertyRentable | null>(null);
-  const [pendingOrderIds, setPendingOrderIds] = useState<string[] | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
 
-  const serverOrderedRentables = useMemo(
-    () => rentables
-      ? [...rentables].sort(
-          (first, second) =>
-            (first.order ?? Number.MAX_SAFE_INTEGER) -
-            (second.order ?? Number.MAX_SAFE_INTEGER)
-        )
-      : [],
-    [rentables]
+  const busy = reorderMutation.isPending || deleteMutation.isPending;
+  const pendingOrder = reorderMutation.isPending ? reorderMutation.variables.idordermap : null;
+  const orderedRentables = useMemo(
+    () => [...(rentables ?? [])].sort(
+      (a, b) =>
+        (pendingOrder?.[a.id] ?? a.order ?? Number.MAX_SAFE_INTEGER) -
+        (pendingOrder?.[b.id] ?? b.order ?? Number.MAX_SAFE_INTEGER)
+    ),
+    [rentables, pendingOrder]
   );
-  const orderedRentables = useMemo(() => {
-    if (!pendingOrderIds) return serverOrderedRentables;
-
-    const rentableById = new Map(
-      serverOrderedRentables.map((rentable) => [rentable.id, rentable])
-    );
-    return pendingOrderIds
-      .map((id) => rentableById.get(id))
-      .filter((rentable): rentable is PropertyRentable => Boolean(rentable));
-  }, [pendingOrderIds, serverOrderedRentables]);
-  const hasOrderChanged = pendingOrderIds !== null;
+  const query = searchQuery.trim().toLowerCase();
+  const visibleRentables = orderedRentables
+    .map((rentable, displayOrder) => ({ rentable, displayOrder }))
+    .filter(({ rentable }) => !query || [rentable.name, rentable.description].some(
+      value => value?.toLowerCase().includes(query)
+    ));
 
   const handleDragStart = (event: React.DragEvent, id: string) => {
     setDraggingId(id);
@@ -220,35 +198,10 @@ export const PropertyRentablesManagementPage: React.FC = () => {
   };
 
   const handleDragOver = (event: React.DragEvent, id: string) => {
+    if (!draggingId || busy) return;
     event.preventDefault();
     event.dataTransfer.dropEffect = 'move';
-    if (id !== draggingId) {
-      setDragOverId(id);
-    }
-  };
-
-  const handleDrop = (event: React.DragEvent, targetId: string) => {
-    event.preventDefault();
-    const sourceId = event.dataTransfer.getData('text/plain');
-    if (!sourceId || sourceId === targetId) {
-      setDragOverId(null);
-      return;
-    }
-
-    setPendingOrderIds((currentOrderIds) => {
-      const serverOrderIds = serverOrderedRentables.map((rentable) => rentable.id);
-      const reorderedIds = [...(currentOrderIds ?? serverOrderIds)];
-      const sourceIndex = reorderedIds.indexOf(sourceId);
-      const targetIndex = reorderedIds.indexOf(targetId);
-      if (sourceIndex === -1 || targetIndex === -1) return currentOrderIds;
-
-      const [movedId] = reorderedIds.splice(sourceIndex, 1);
-      reorderedIds.splice(targetIndex, 0, movedId);
-      return reorderedIds.some((id, index) => id !== serverOrderIds[index])
-        ? reorderedIds
-        : null;
-    });
-    setDragOverId(null);
+    setDragOverId(id === draggingId ? null : id);
   };
 
   const handleDragEnd = () => {
@@ -256,18 +209,23 @@ export const PropertyRentablesManagementPage: React.FC = () => {
     setDragOverId(null);
   };
 
-  const handleSaveOrder = () => {
-    const idordermap = Object.fromEntries(
-      orderedRentables.map((rentable, index) => [rentable.id, index])
-    );
-    reorderMutation.mutate(
-      { idordermap },
-      {
-        onSuccess: () => {
-          setPendingOrderIds(null);
-        },
-      }
-    );
+  const handleDrop = (event: React.DragEvent, targetId: string) => {
+    if (!draggingId || busy) return;
+    event.preventDefault();
+    handleDragEnd();
+    if (draggingId === targetId) return;
+
+    // Use the full list so a search never omits hidden rentables from the saved order.
+    const ids = orderedRentables.map(rentable => rentable.id);
+    const from = ids.indexOf(draggingId);
+    const to = ids.indexOf(targetId);
+    if (from < 0 || to < 0) return;
+
+    ids.splice(from, 1);
+    ids.splice(to, 0, draggingId);
+    reorderMutation.mutate({
+      idordermap: Object.fromEntries(ids.map((id, index) => [id, index])),
+    });
   };
 
   const handleDeleteConfirm = () => {
@@ -275,107 +233,94 @@ export const PropertyRentablesManagementPage: React.FC = () => {
 
     deleteMutation.mutate(rentableToDelete.id, {
       onSuccess: () => {
-        setPendingOrderIds((currentOrderIds) =>
-          currentOrderIds?.filter((id) => id !== rentableToDelete.id) ?? null
-        );
         setRentableToDelete(null);
       },
     });
   };
 
   return (
-    <div className={styles.div12}>
-      <div className={styles.div13}>
-        <div>
-          <h1 className={styles.h1}>Property Rentables</h1>
-          <p className={styles.p3}>
-            Manage rentable units available at your villa.
-          </p>
-        </div>
-        <div className={styles.div14}>
-          {hasOrderChanged && (
-            <Button
-              onClick={handleSaveOrder}
-              disabled={reorderMutation.isPending}
-              className={styles.button3}
-            >
-              <Save className={styles.trash2} />
-              {reorderMutation.isPending ? 'Saving...' : 'Save order'}
-            </Button>
-          )}
-          <Button onClick={() => router.push('/property-rentables/create')} className={styles.button4}>
-            <Plus className={styles.trash2} />
-            Add Rentable
-          </Button>
-        </div>
-      </div>
-
-      {reorderMutation.isError && (
-        <div className={styles.div15}>
-          Failed to save the rentable order. Please try again.
-        </div>
-      )}
-
-      {deleteMutation.isError && (
-        <div className={styles.div15}>
-          Failed to delete the property rentable. Please try again.
-        </div>
-      )}
-
-      {isLoading && (
-        <div className={styles.div16}>
-          <Loader2 className={styles.loader2} />
-        </div>
-      )}
-
-      {isError && (
-        <Card>
-          <CardContent className={styles.cardContent2}>
-            <AlertCircle className={styles.alertCircle} />
-            <p className={styles.span}>
-              Failed to load property rentables.{' '}
-              {error instanceof Error ? error.message : 'Please try again later.'}
-            </p>
-          </CardContent>
-        </Card>
-      )}
-
-      {!isLoading && !isError && orderedRentables.length === 0 && (
-        <Card>
-          <CardContent className={styles.cardContent3}>
-            <Building2 className={styles.building22} />
-            <p className={styles.p4}>No rentables found</p>
-            <p className={styles.span}>There are no rentable units configured for this villa yet.</p>
-          </CardContent>
-        </Card>
-      )}
-
-      {!isLoading && !isError && orderedRentables.length > 0 && (
-        <>
-          <div className={styles.div17}>
-            {orderedRentables.length} rentable{orderedRentables.length !== 1 ? 's' : ''} available
+    <>
+      <SearchToolbar itemsLabel="rentables" placeholder="Search by name or description…"
+        query={searchQuery} onQueryChange={setSearchQuery}>
+        <Button onClick={() => router.push('/property-rentables/create')} className={styles.button4}>
+          <Plus className={styles.trash2} />
+          Add Rentable
+        </Button>
+      </SearchToolbar>
+      <div className={styles.content}>
+        {reorderMutation.isError && (
+          <div role="alert" className={styles.div15}>
+            Failed to save the rentable order. Please try again.
           </div>
-          <ol className={styles.ol}>
-            {orderedRentables.map((rentable, index) => (
-              <RentableCard
-                key={rentable.id}
-                rentable={rentable}
-                displayOrder={index}
-                onEdit={() => router.push(`/property-rentables/${rentable.id}/edit`)}
-                onManageGallery={() => router.push(`/property-rentables/${rentable.id}/edit#gallery`)}
-                onDelete={() => setRentableToDelete(rentable)}
-                isDragging={draggingId === rentable.id}
-                isDragOver={dragOverId === rentable.id}
-                onDragStart={(event) => handleDragStart(event, rentable.id)}
-                onDragOver={(event) => handleDragOver(event, rentable.id)}
-                onDragLeave={() => setDragOverId(null)}
-                onDrop={(event) => handleDrop(event, rentable.id)}
-                onDragEnd={handleDragEnd}
-              />
-            ))}
-          </ol>
-        </>
-      )}
+        )}
+
+        {deleteMutation.isError && (
+          <div className={styles.div15}>
+            Failed to delete the property rentable. Please try again.
+          </div>
+        )}
+
+        {isLoading && (
+          <div className={styles.div16}>
+            <Loader2 className={styles.loader2} />
+          </div>
+        )}
+
+        {isError && (
+          <Card>
+            <CardContent className={styles.cardContent2}>
+              <AlertCircle className={styles.alertCircle} />
+              <p className={styles.span}>
+                Failed to load property rentables.{' '}
+                {error instanceof Error ? error.message : 'Please try again later.'}
+              </p>
+            </CardContent>
+          </Card>
+        )}
+
+        {!isLoading && !isError && orderedRentables.length === 0 && (
+          <Card>
+            <CardContent className={styles.cardContent3}>
+              <Building2 className={styles.building22} />
+              <p className={styles.p4}>No rentables found</p>
+              <p className={styles.span}>There are no rentable units configured for this villa yet.</p>
+            </CardContent>
+          </Card>
+        )}
+
+        {!isLoading && !isError && orderedRentables.length > 0 && visibleRentables.length === 0 && (
+          <div className={styles.cardContent3}>
+            <p role="status">No rentables match your search.</p>
+            <Button variant="outline" onClick={() => setSearchQuery('')}>Clear search</Button>
+          </div>
+        )}
+
+        {!isLoading && !isError && visibleRentables.length > 0 && (
+          <>
+            <div className={styles.div17}>
+              {visibleRentables.length} rentable{visibleRentables.length !== 1 ? 's' : ''} available
+            </div>
+            <ol className={styles.ol}>
+              {visibleRentables.map(({ rentable, displayOrder }) => (
+                <RentableCard
+                  key={rentable.id}
+                  rentable={rentable}
+                  displayOrder={displayOrder}
+                  onDelete={() => setRentableToDelete(rentable)}
+                  busy={busy}
+                  isDragging={draggingId === rentable.id}
+                  isDragOver={dragOverId === rentable.id}
+                  onDragStart={(event) => handleDragStart(event, rentable.id)}
+                  onDragOver={(event) => handleDragOver(event, rentable.id)}
+                  onDragLeave={() => setDragOverId(null)}
+                  onDrop={(event) => handleDrop(event, rentable.id)}
+                  onDragEnd={handleDragEnd}
+                />
+              ))}
+            </ol>
+          </>
+        )}
+      </div>
 
       {rentableToDelete && (
         <div className={styles.div18}>
@@ -409,7 +354,6 @@ export const PropertyRentablesManagementPage: React.FC = () => {
           </div>
         </div>
       )}
-
-    </div>
+    </>
   );
 };

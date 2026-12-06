@@ -5,7 +5,7 @@ import { useVillaFacilityItems, useVillaNearbyServices, useDeleteVillaNearbyServ
 import { SimpleVillaFacilityItemView, VillaNearbyService } from '@/types';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui';
 import { Button } from '@/components/ui/Button';
-import { Plus, Sparkles, AlertTriangle, MapPin, Trash2 } from 'lucide-react';
+import { Plus, Sparkles, AlertTriangle, MapPin, Globe, Trash2 } from 'lucide-react';
 import { CreateVillaFacilityModal } from './CreateVillaFacilityModal';
 import { CreateVillaNearbyServiceModal } from './CreateVillaNearbyServiceModal';
 import styles from './VillaFacilitiesManagementPage.module.css';
@@ -122,7 +122,10 @@ export const VillaFacilitiesManagementPage: React.FC = () => {
       <Card>
         <CardHeader>
           <div className={styles.div12}>
-            <CardTitle>Current Facilities</CardTitle>
+            <CardTitle className={styles.cardTitle}>
+              <Sparkles className={styles.mapPin} />
+              Current Facilities
+            </CardTitle>
             <Button
               onClick={() => setIsCreateModalOpen(true)}
               className={styles.button}
@@ -265,8 +268,8 @@ export const VillaFacilitiesManagementPage: React.FC = () => {
                         </button>
                       </div>
                       <div className={styles.div23}>
-                        <p>📍 Distance: {service.distance}</p>
-                        <p>🌍 Location: {service.location.latitude.toFixed(6)}, {service.location.longitude.toFixed(6)}</p>
+                        <p><MapPin size={14} /> Distance: {service.distance}</p>
+                        <p><Globe size={14} /> Location: {service.location.latitude.toFixed(6)}, {service.location.longitude.toFixed(6)}</p>
                       </div>
                     </>
                   )}

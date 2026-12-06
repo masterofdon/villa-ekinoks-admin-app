@@ -361,9 +361,9 @@ export const BookingDetailsPage: React.FC<BookingDetailsPageProps> = ({
         <div className={styles.div9}>
           <div className={styles.cardTitle}>
             <div>
-              <h1 className={styles.h1}>
+              <h2 className={styles.h1}>
                 Booking Details
-              </h1>
+              </h2>
               <p className={styles.p3}>
                 {booking.inquiror.personalinfo.firstname} {booking.inquiror.personalinfo.lastname} • {formatDisplayDate(booking.startdate)} - {formatDisplayDate(booking.enddate)}
               </p>
@@ -374,7 +374,7 @@ export const BookingDetailsPage: React.FC<BookingDetailsPageProps> = ({
       </div>
 
       {/* Content */}
-      <div className={styles.div20}>
+      <div>
         <div className={styles.div21}>
           {/* Left Section - Main Content */}
           <div className={styles.div22}>

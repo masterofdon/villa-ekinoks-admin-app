@@ -1,27 +1,26 @@
 'use client';
 
-import React, { useRef, useState, useCallback, useEffect } from 'react';
+import React, { useRef, useState } from 'react';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import { usePropertyGalleries, useUploadGalleryImages, useDeleteGalleryImage } from '@/hooks/api';
-import { PropertyImage, UploadJob, UploadProgress, UploadJobStatus, UploadProgressEvent } from '@/types';
+import { usePageBreadcrumbLabel } from '@/components/layout/BreadcrumbContext';
+import { usePropertyGalleries, useReorderGalleryImages, useUploadGalleryImages, useDeleteGalleryImage } from '@/hooks/api';
+import { PropertyImage, UploadJob } from '@/types';
 import { Card, CardHeader, CardTitle, CardContent, Input, Label } from '@/components/ui';
 import { Button } from '@/components/ui/Button';
 import { AuthImage } from '@/components/ui/AuthImage';
 import { UploadProgressBox } from './UploadProgressBox';
-import { 
-  createUploadProgressSSE, 
-  generateUploadId, 
-  getStageMessage,
-  UploadProgressSSE 
-} from '@/lib/upload-progress-sse';
+import { generateUploadId } from '@/lib/upload-progress-sse';
 import {
   AlertTriangle,
   ArrowLeft,
+  ArrowRight,
+  GripVertical,
   ImageIcon,
   Trash2,
   Upload,
   X,
-  Images,
+  CheckSquare,
   Check,
   Loader2,
 } from 'lucide-react';
@@ -31,42 +30,7 @@ interface PropertyGalleryDetailPageProps {
   galleryId: string;
 }
 
-interface PendingFile {
-  file: File;
-  preview: string;
-  description: string;
-}
-
-// Generate unique ID for upload jobs
-const generateJobId = () => `job-${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
-
-// SSE connection manager
-class UploadSSEManager {
-  private readonly connections: Map<string, UploadProgressSSE> = new Map();
-
-  createConnection(uploadId: string): UploadProgressSSE {
-    if (this.connections.has(uploadId)) {
-      return this.connections.get(uploadId)!;
-    }
-    
-    const sse = createUploadProgressSSE(uploadId);
-    this.connections.set(uploadId, sse);
-    return sse;
-  }
-
-  cleanup(): void {
-    this.connections.forEach(sse => sse.disconnect());
-    this.connections.clear();
-  }
-
-  cleanupConnection(uploadId: string): void {
-    const sse = this.connections.get(uploadId);
-    if (sse) {
-      sse.disconnect();
-      this.connections.delete(uploadId);
-    }
-  }
-}
+type GalleryUpload = UploadJob & { preview: string };
 
 const ImageCard: React.FC<{
   image: PropertyImage;
@@ -109,11 +73,9 @@ const ImageCard: React.FC<{
 
   return (
     <div
-      className={`${styles.button} ${styles.group} ${
-        isBulkDeleteMode ? styles.button2 : ''
-      } ${
-        isSelected ? styles.button3 : styles.button4
-      } ${isBulkDeleteMode ? styles.button5 : ''}`}
+      className={`${styles.button} ${styles.group} ${isBulkDeleteMode ? styles.button2 : ''
+        } ${isSelected ? styles.button3 : styles.button4
+        } ${isBulkDeleteMode ? styles.button5 : ''}`}
     >
       {/* Loading overlay */}
       {isIndividualDeleting && (
@@ -121,23 +83,22 @@ const ImageCard: React.FC<{
           <Loader2 className={styles.loader2} />
         </div>
       )}
-      
+
       {/* Selection checkbox */}
       {isBulkDeleteMode && (
         <button
           type="button"
           onClick={handleSelectClick}
           aria-label={getAriaLabel()}
-          className={`${styles.button6} ${
-            isSelected 
-              ? styles.button7 
+          className={`${styles.button6} ${isSelected
+              ? styles.button7
               : styles.button8
-          }`}
+            }`}
         >
           {isSelected && <Check className={styles.check} />}
         </button>
       )}
-      
+
       <button
         type="button"
         className={styles.cardSurface}
@@ -160,7 +121,7 @@ const ImageCard: React.FC<{
           )}
         </div>
       </button>
-      
+
       {/* Individual delete button - hidden in bulk mode */}
       {!isBulkDeleteMode && (
         <button
@@ -181,239 +142,83 @@ export const PropertyGalleryDetailPage: React.FC<PropertyGalleryDetailPageProps>
   galleryId,
 }) => {
   const router = useRouter();
+  const [isFileDrag, setIsFileDrag] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [pendingFiles, setPendingFiles] = useState<PendingFile[]>([]);
-  const [uploadJobs, setUploadJobs] = useState<UploadJob[]>([]);
-  const [showProgress, setShowProgress] = useState(false);
+  const [uploads, setUploads] = useState<GalleryUpload[]>([]);
+  const previews = useRef(new Set<string>());
+
+  React.useEffect(() => {
+    const urls = previews.current;
+    return () => urls.forEach(url => URL.revokeObjectURL(url));
+  }, []);
+
   const [selectedImages, setSelectedImages] = useState<Set<string>>(new Set());
   const [isBulkDeleteMode, setIsBulkDeleteMode] = useState(false);
   const [deletingImages, setDeletingImages] = useState<Set<string>>(new Set());
   const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false);
-  const sseManagerRef = useRef<UploadSSEManager>(new UploadSSEManager());
 
   // Fetch all galleries and find this one by ID
   const { data: galleriesData, isLoading, error, refetch } = usePropertyGalleries();
   const uploadMutation = useUploadGalleryImages();
   const deleteMutation = useDeleteGalleryImage();
-
-  // Cleanup SSE connections on unmount
-  useEffect(() => {
-    const sseManager = sseManagerRef.current;
-    return () => {
-      sseManager.cleanup();
-    };
-  }, []);
+  const reorder = useReorderGalleryImages(galleryId);
+  const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [targetId, setTargetId] = useState<string | null>(null);
 
   const gallery = galleriesData?.galleries?.find((g) => g.id === galleryId);
 
-  // Calculate upload progress
-  const uploadProgress: UploadProgress = React.useMemo(() => {
-    const totalJobs = uploadJobs.length;
-    const completedJobs = uploadJobs.filter(job => job.status === 'completed').length;
-    const failedJobs = uploadJobs.filter(job => job.status === 'failed').length;
-    const isAllCompleted = totalJobs > 0 && (completedJobs + failedJobs) === totalJobs;
+  usePageBreadcrumbLabel(gallery?.name);
 
-    return {
-      jobs: uploadJobs,
-      totalJobs,
-      completedJobs,
-      failedJobs,
-      isAllCompleted,
-    };
-  }, [uploadJobs]);
+  const isUploading = uploadMutation.isPending;
+  const hasStarted = !uploadMutation.isIdle;
+  const completed = uploads.filter(job => job.status === 'completed').length;
+  const failed = uploads.filter(job => job.status === 'failed').length;
 
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files ?? []);
-    const newPending: PendingFile[] = files.map((file) => ({
-      file,
-      preview: URL.createObjectURL(file),
-      description: '',
-    }));
-    setPendingFiles((prev) => [...prev, ...newPending]);
-    if (fileInputRef.current) fileInputRef.current.value = '';
+  const clearUploads = () => {
+    previews.current.forEach(url => URL.revokeObjectURL(url));
+    previews.current.clear();
+    setUploads([]);
+    uploadMutation.reset();
   };
 
-  const removePending = (index: number) => {
-    setPendingFiles((prev) => {
-      URL.revokeObjectURL(prev[index].preview);
-      return prev.filter((_, i) => i !== index);
+  const queueImages = (selection: FileList | null) => {
+    const files = Array.from(selection ?? []).filter(file => file.type.startsWith('image/'));
+    if (!files.length || hasStarted) return;
+
+    const additions = files.map((file): GalleryUpload => {
+      const preview = URL.createObjectURL(file);
+      previews.current.add(preview);
+      return { id: generateUploadId(), file, preview, description: '', status: 'pending', progress: 0 };
     });
+    setUploads(current => [...current, ...additions]);
   };
 
-  const updateDescription = (index: number, description: string) => {
-    setPendingFiles((prev) =>
-      prev.map((p, i) => (i === index ? { ...p, description } : p))
-    );
+  const removePending = (job: GalleryUpload) => {
+    URL.revokeObjectURL(job.preview);
+    previews.current.delete(job.preview);
+    setUploads(current => current.filter(item => item.id !== job.id));
   };
 
-  // Create upload jobs from pending files
-  const createUploadJobs = (files: PendingFile[]): UploadJob[] => {
-    return files.map(file => ({
-      id: generateJobId(),
-      uploadId: generateUploadId(),
-      file: file.file,
-      description: file.description,
-      status: 'pending' as UploadJobStatus,
-      progress: 0,
-    }));
+  const updateJob = (id: string, changes: Partial<UploadJob>) => {
+    setUploads(current => current.map(job => job.id === id ? { ...job, ...changes } : job));
   };
 
-  // Update job status
-  const updateJobStatus = useCallback((jobId: string, updates: Partial<UploadJob>) => {
-    console.log(`updateJobStatus called for job ${jobId}:`, updates);
-    
-    setUploadJobs(prev => {
-      const newJobs = prev.map(job => {
-        if (job.id === jobId) {
-          const updatedJob = { ...job, ...updates };
-          console.log(`Job ${jobId} updated from:`, job, 'to:', updatedJob);
-          return updatedJob;
-        }
-        return job;
-      });
-      console.log('All jobs after update:', newJobs);
-      return newJobs;
+  const handleUpload = () => {
+    if (isUploading || reorder.isPending) return;
+
+    const next = uploads.map((job): GalleryUpload => {
+      if (job.status !== 'failed') return job;
+      const { file, preview, description } = job;
+      return { id: generateUploadId(), file, preview, description, status: 'pending', progress: 0 };
     });
-  }, []);
+    const jobs = next.filter(job => job.status === 'pending');
+    if (!jobs.length) return;
 
-  // Handle SSE progress events
-  const handleProgressEvent = useCallback((jobId: string) => 
-    (event: UploadProgressEvent) => {
-      console.log(`SSE progress event for job ${jobId}:`, event);
-      
-      const updates: Partial<UploadJob> = {
-        progress: event.percentage || 0,
-        stage: event.stage,
-        stageMessage: event.message || getStageMessage(event.stage),
-        ...(event.stage === 'complete' && { 
-          status: 'completed',
-        }),
-        ...(event.stage === 'error' && { 
-          status: 'failed', 
-          error: event.error || 'Upload failed' 
-        })
-      };
-      
-      console.log(`Updating job ${jobId} with:`, updates);
-      updateJobStatus(jobId, updates);
-
-      // Cleanup SSE connection when complete or failed
-      if (event.stage === 'complete' || event.stage === 'error') {
-        console.log(`Cleaning up SSE connection for job ${jobId} due to stage: ${event.stage}`);
-        const job = uploadJobs.find(j => j.id === jobId);
-        if (job?.uploadId) {
-          sseManagerRef.current.cleanupConnection(job.uploadId);
-        }
-      }
-    }, [updateJobStatus, uploadJobs]);
-
-  // Upload single job with SSE progress tracking
-  const uploadSingleJob = async (job: UploadJob) => {
-    if (!job.uploadId) {
-      updateJobStatus(job.id, { 
-        status: 'failed', 
-        error: 'Missing upload ID' 
-      });
-      return;
-    }
-
-    try {
-      console.log(`Starting upload for job ${job.id} with uploadId ${job.uploadId}`);
-      updateJobStatus(job.id, { status: 'uploading', progress: 0 });
-
-      // Start upload and SSE connection in parallel
-      console.log(`Initiating upload request for ${job.file.name} to gallery ${galleryId}`);
-      const uploadPromise = uploadMutation.mutateAsync({
-        galleryId,
-        file: job.file,
-        description: job.description,
-        uploadId: job.uploadId,
-      });
-
-      // Connect to SSE for progress tracking (with slight delay to ensure upload starts first)
-      const connectSSE = async () => {
-        try {
-          // Brief delay to let upload request reach backend first
-          await new Promise(resolve => setTimeout(resolve, 50));
-          
-          console.log(`Connecting to SSE for uploadId ${job.uploadId}`);
-          const sse = sseManagerRef.current.createConnection(job.uploadId!);
-          sse.addListener(handleProgressEvent(job.id));
-          await sse.connect();
-          console.log(`SSE connected successfully for uploadId ${job.uploadId}`);
-        } catch (sseError) {
-          console.warn('SSE connection failed for job', job.id, ':', sseError);
-          // Upload continues without real-time progress
-        }
-      };
-
-      // Start SSE connection (don't await - let it run in parallel)
-      connectSSE();
-
-      // Wait for upload to complete
-      console.log(`Waiting for upload to complete for ${job.file.name}`);
-      const result = await uploadPromise;
-      console.log(`Upload completed successfully for ${job.file.name}:`, result);
-
-      // If SSE didn't provide completion status, mark as completed
-      const currentJob = uploadJobs.find(j => j.id === job.id);
-      if (currentJob?.status === 'uploading') {
-        updateJobStatus(job.id, { 
-          status: 'completed', 
-          progress: 100, 
-          result,
-          stage: 'complete',
-          stageMessage: 'Upload complete!'
-        });
-      }
-
-    } catch (error) {
-      console.error(`Upload failed for ${job.file.name}:`, error);
-      updateJobStatus(job.id, { 
-        status: 'failed', 
-        progress: 0, 
-        error: error instanceof Error ? error.message : 'Upload failed',
-        stage: 'error'
-      });
-      
-      // Cleanup SSE connection on error
-      if (job.uploadId) {
-        sseManagerRef.current.cleanupConnection(job.uploadId);
-      }
-    }
-  };
-
-  // Start upload process
-  const handleUpload = async () => {
-    if (pendingFiles.length === 0) {
-      console.log('No pending files to upload');
-      return;
-    }
-
-    console.log(`Starting upload process for ${pendingFiles.length} files`);
-
-    // Create jobs from pending files
-    const newJobs = createUploadJobs(pendingFiles);
-    console.log('Created upload jobs:', newJobs.map(job => ({ id: job.id, uploadId: job.uploadId, fileName: job.file.name })));
-    
-    setUploadJobs(newJobs);
-    setShowProgress(true);
-
-    // Clean up pending files
-    pendingFiles.forEach((p) => URL.revokeObjectURL(p.preview));
-    setPendingFiles([]);
-
-    // Start all uploads in parallel
-    console.log('Starting all uploads in parallel...');
-    const uploadPromises = newJobs.map(job => {
-      console.log(`Queuing upload for job ${job.id} (${job.file.name})`);
-      return uploadSingleJob(job);
-    });
-    
-    // Wait for all to complete and refresh gallery
-    Promise.allSettled(uploadPromises).then((results) => {
-      console.log('All uploads completed:', results);
-      refetch();
+    setUploads(next);
+    uploadMutation.mutate({ galleryId, jobs, updateJob }, {
+      onSuccess: ({ failedCount }) => {
+        if (failedCount === 0) clearUploads();
+      },
     });
   };
 
@@ -440,7 +245,7 @@ export const PropertyGalleryDetailPage: React.FC<PropertyGalleryDetailPageProps>
 
   const handleSelectAll = () => {
     if (!gallery?.images) return;
-    
+
     const allImageIds = new Set(gallery.images.map(img => img.id));
     setSelectedImages(allImageIds);
   };
@@ -469,11 +274,11 @@ export const PropertyGalleryDetailPage: React.FC<PropertyGalleryDetailPageProps>
     try {
       // Execute all deletions in parallel
       await Promise.all(
-        imagesToDelete.map(imageId => 
+        imagesToDelete.map(imageId =>
           deleteMutation.mutateAsync({ galleryId, imageId })
         )
       );
-      
+
       // Clear selections and exit bulk mode
       setSelectedImages(new Set());
       setIsBulkDeleteMode(false);
@@ -485,256 +290,319 @@ export const PropertyGalleryDetailPage: React.FC<PropertyGalleryDetailPageProps>
     }
   };
 
-  const handleCloseProgress = () => {
-    if (uploadProgress.isAllCompleted) {
-      setShowProgress(false);
-      setUploadJobs([]);
-      // Cleanup all SSE connections
-      sseManagerRef.current.cleanup();
-    }
+  const canReorder = !isBulkDeleteMode && !deleteMutation.isPending && !reorder.isPending && !isUploading;
+  const images = gallery?.images ?? [];
+  const pendingOrder = reorder.isPending ? reorder.variables.idordermap : null;
+  const displayedImages = pendingOrder
+    ? [...images].sort((a, b) => pendingOrder[a.id] - pendingOrder[b.id])
+    : images;
+
+  const moveImage = (from: number, to: number) => {
+    if (!canReorder || from < 0 || to < 0 || to >= images.length || from === to) return;
+    const next = [...images];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    reorder.mutate({ idordermap: Object.fromEntries(next.map((image, index) => [image.id, index])) });
   };
 
-  const fileSuffix = pendingFiles.length === 1 ? '' : 's';
-  const isUploading = uploadJobs.some(job => job.status === 'uploading' || job.status === 'pending');
+  const clearDrag = () => {
+    setDraggedId(null);
+    setTargetId(null);
+  };
 
   if (isLoading) {
     return (
-      <div className={styles.div4}>
-        <div className={styles.div5}>
-          <div className={styles.div6}></div>
-          <div className={styles.div7}></div>
-        </div>
-      </div>
+      <Card className={styles.page}>
+        <CardContent>
+          <div className={styles.loading} />
+        </CardContent>
+      </Card>
     );
   }
 
-  if (error || !gallery) {
+  if (!gallery) {
     return (
-      <div className={styles.div4}>
-        <Card>
-          <CardContent className={styles.div4}>
-            <div className={styles.div8}>
-              <AlertTriangle className={styles.alertTriangle} />
-              <h3 className={styles.h3}>
-                Gallery Not Found
-              </h3>
-              <p className={styles.p3}>
-                {error instanceof Error ? error.message : 'The gallery you are looking for does not exist.'}
-              </p>
-              <Button onClick={() => router.push('/property-galleries')}>
-                <ArrowLeft className={styles.arrowLeft} />
-                Back to Galleries
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      <Card className={styles.page}>
+        <CardContent>
+          <div className={styles.div8}>
+            <AlertTriangle className={styles.alertTriangle} />
+            <h3 className={styles.h3}>
+              Gallery Not Found
+            </h3>
+            <p className={styles.p3}>
+              {error instanceof Error ? error.message : 'The gallery you are looking for does not exist.'}
+            </p>
+            <Button onClick={() => router.push('/property-galleries')}>
+              <ArrowLeft className={styles.arrowLeft} />
+              Back to Galleries
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
     );
   }
 
   return (
-    <div className={styles.div9}>
-      {/* Header */}
-      <div className={styles.div10}>
-        <button
-          onClick={() => router.push('/property-galleries')}
-          className={styles.button10}
-        >
-          <ArrowLeft className={styles.arrowLeft2} />
-          Back to Galleries
-        </button>
-        <h1 className={styles.h1}>
-          <Images className={styles.images} />
-          {gallery.name}
-        </h1>
-        {gallery.description && (
-          <p className={styles.p4}>{gallery.description}</p>
-        )}
-      </div>
-
-      {/* Existing Images */}
-      <Card className={styles.div10}>
-        <CardHeader>
-          <div className={styles.div11}>
-            <CardTitle className={styles.cardTitle}>
-              Images ({gallery.images?.length ?? 0})
-              {isBulkDeleteMode && selectedImages.size > 0 && (
-                <Button
-                  onClick={() => setShowDeleteConfirmation(true)}
-                  className={styles.button11}
-                  disabled={deletingImages.size > 0}
-                >
-                  <Trash2 className={styles.trash22} />
-                  Delete Selected ({selectedImages.size})
-                </Button>
-              )}
-            </CardTitle>
-            {gallery.images && gallery.images.length > 0 && (
-              <div className={styles.div12}>
-                {isBulkDeleteMode ? (
-                  <>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={selectedImages.size === gallery.images.length ? handleDeselectAll : handleSelectAll}
-                      className={styles.button12}
-                    >
-                      {selectedImages.size === gallery.images.length ? 'Deselect All' : 'Select All'}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={toggleBulkDeleteMode}
-                      className={styles.button12}
-                    >
-                      Cancel
-                    </Button>
-                  </>
-                ) : (
+    <div className={styles.page}>
+      <Card className={styles.gallery}>
+        <div className={styles.toolbar}>
+          <span className={styles.imageCount}>
+            {images.length} {images.length === 1 ? 'image' : 'images'}
+          </span>
+          <div className={styles.actions}>
+            {isBulkDeleteMode ? (
+              <>
+                {selectedImages.size > 0 && (
                   <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={toggleBulkDeleteMode}
-                    className={styles.button12}
+                    variant="destructive"
+                    onClick={() => setShowDeleteConfirmation(true)}
+                    disabled={deletingImages.size > 0}
                   >
-                    Select Multiple
+                    <Trash2 size={16} aria-hidden="true" />
+                    Delete Selected ({selectedImages.size})
                   </Button>
                 )}
-              </div>
+                <Button
+                  variant="outline"
+                  onClick={selectedImages.size === images.length ? handleDeselectAll : handleSelectAll}
+                >
+                  {selectedImages.size === images.length ? 'Deselect All' : 'Select All'}
+                </Button>
+                <Button variant="outline" onClick={toggleBulkDeleteMode}>
+                  Cancel
+                </Button>
+              </>
+            ) : (
+              <Button
+                variant="outline"
+                onClick={toggleBulkDeleteMode}
+                disabled={!images.length || reorder.isPending}
+              >
+                <CheckSquare size={16} aria-hidden="true" />
+                Select Multiple
+              </Button>
             )}
+            <Button
+              onClick={() => fileInputRef.current?.click()}
+              className={styles.uploadButton}
+              disabled={hasStarted}
+            >
+              <Upload size={16} aria-hidden="true" />
+              Upload Photos
+            </Button>
           </div>
-        </CardHeader>
-        <CardContent>
+        </div>
+        <section
+          aria-label="Gallery images"
+          className={styles.dropZone}
+          data-dragging-files={isFileDrag}
+          onDragOver={(event) => {
+            if (!event.dataTransfer.types.includes('Files')) return;
+            event.preventDefault();
+            event.dataTransfer.dropEffect = hasStarted ? 'none' : 'copy';
+            setIsFileDrag(!hasStarted);
+          }}
+          onDragLeave={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+              setIsFileDrag(false);
+            }
+          }}
+          onDrop={(event) => {
+            if (!event.dataTransfer.types.includes('Files')) return;
+            event.preventDefault();
+            setIsFileDrag(false);
+            queueImages(event.dataTransfer.files);
+          }}
+        >
+          {error && (
+            <div role="alert" className={styles.orderError}>
+              Could not refresh the gallery.{' '}
+              <Button variant="outline" size="sm" onClick={() => refetch()}>Refresh</Button>
+            </div>
+          )}
+          {gallery.description && (
+            <p className={styles.description}>{gallery.description}</p>
+          )}
           {!gallery.images || gallery.images.length === 0 ? (
             <div className={styles.div13}>
               <ImageIcon className={styles.imageIcon} />
-              <p className={styles.p5}>No images in this gallery yet.</p>
+              <p className={styles.p5}>Drop photos here or use Upload Photos to add images.</p>
             </div>
           ) : (
-            <div className={styles.div14}>
-              {gallery.images.map((image) => (
-                <ImageCard
-                  key={image.id}
-                  image={image}
-                  onDelete={handleDelete}
-                  isDeleting={deleteMutation.isPending && !isBulkDeleteMode}
-                  isSelected={selectedImages.has(image.id)}
-                  onSelect={handleImageSelect}
-                  isBulkDeleteMode={isBulkDeleteMode}
-                  isIndividualDeleting={deletingImages.has(image.id)}
-                />
-              ))}
-            </div>
+            <>
+              {reorder.isError && (
+                <p role="alert" className={styles.orderError}>Could not save image order. Please try again.</p>
+              )}
+              <div className={styles.div14}>
+                {displayedImages.map((image, index) => (
+                  <div
+                    key={image.id}
+                    className={styles.imageTile}
+                    draggable={canReorder && images.length > 1}
+                    data-dragging={draggedId === image.id}
+                    data-target={targetId === image.id && draggedId !== image.id}
+                    onDragStart={(event) => {
+                      event.dataTransfer.effectAllowed = 'move';
+                      event.dataTransfer.setData('text/plain', image.id);
+                      setDraggedId(image.id);
+                    }}
+                    onDragOver={(event) => {
+                      if (!draggedId || !canReorder) return;
+                      event.preventDefault();
+                      event.dataTransfer.dropEffect = 'move';
+                      setTargetId(image.id);
+                    }}
+                    onDragLeave={(event) => {
+                      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setTargetId(null);
+                    }}
+                    onDrop={(event) => {
+                      if (!draggedId || !canReorder || event.dataTransfer.types.includes('Files')) return;
+                      event.preventDefault();
+                      moveImage(images.findIndex((item) => item.id === draggedId), index);
+                      clearDrag();
+                    }}
+                    onDragEnd={clearDrag}
+                  >
+                    <ImageCard
+                      image={image}
+                      onDelete={handleDelete}
+                      isDeleting={deleteMutation.isPending || reorder.isPending}
+                      isSelected={selectedImages.has(image.id)}
+                      onSelect={handleImageSelect}
+                      isBulkDeleteMode={isBulkDeleteMode}
+                      isIndividualDeleting={deletingImages.has(image.id)}
+                    />
+                    {!isBulkDeleteMode && (
+                      <div className={styles.orderBar}>
+                        <span><GripVertical size={16} aria-hidden />{index + 1}</span>
+                        <button type="button" disabled={!canReorder || index === 0}
+                          aria-label={`Move ${image.name} earlier`} onClick={() => moveImage(index, index - 1)}>
+                          <ArrowLeft size={16} />
+                        </button>
+                        <button type="button" disabled={!canReorder || index === images.length - 1}
+                          aria-label={`Move ${image.name} later`} onClick={() => moveImage(index, index + 1)}>
+                          <ArrowRight size={16} />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </>
           )}
-        </CardContent>
-      </Card>
-
-      {/* Upload New Images */}
-      <Card>
-        <CardHeader>
-          <div className={styles.div11}>
-            <CardTitle>Upload Photos</CardTitle>
-            <Button
-              onClick={() => fileInputRef.current?.click()}
-              className={styles.button13}
-              disabled={isUploading}
-            >
-              <Upload className={styles.arrowLeft} />
-              Select Files
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent>
           <input
             ref={fileInputRef}
             type="file"
             multiple
             accept="image/*"
             className={styles.input}
-            onChange={handleFileSelect}
+            onChange={(event) => {
+              queueImages(event.currentTarget.files);
+              event.currentTarget.value = '';
+            }}
           />
-
-          {pendingFiles.length === 0 ? (
-            <button
-              type="button"
-              className={styles.button14}
-              onClick={() => fileInputRef.current?.click()}
-              disabled={isUploading}
-            >
-              <Upload className={styles.upload} />
-              <p className={styles.p6}>
-                Click to select images or drag &amp; drop
-              </p>
-            </button>
-          ) : (
-            <div className={styles.div15}>
-              <div className={styles.div16}>
-                {pendingFiles.map((pf, index) => (
-                  <div
-                    key={pf.file.name + pf.file.lastModified}
-                    className={styles.div17}
-                  >
-                    <img
-                      src={pf.preview}
-                      alt="preview"
-                      className={styles.img}
-                    />
-                    <div className={styles.div18}>
-                      <p className={styles.p7}>
-                        {pf.file.name}
-                      </p>
-                      <Label htmlFor={`desc-${index}`} className={styles.button12}>
-                        Description (Optional)
-                      </Label>
-                      <Input
-                        id={`desc-${index}`}
-                        value={pf.description}
-                        onChange={(e) => updateDescription(index, e.target.value)}
-                        placeholder="Optional description"
-                        className={styles.input2}
-                      />
-                    </div>
+        </section>
+        {uploads.length > 0 && (
+          <aside
+            className={styles.uploadPanel}
+            aria-labelledby="upload-panel-title"
+            onDragOver={(event) => {
+              if (event.dataTransfer.types.includes('Files')) event.preventDefault();
+            }}
+            onDrop={(event) => {
+              event.preventDefault();
+              queueImages(event.dataTransfer.files);
+            }}
+          >
+            <div className={styles.panelHeader}>
+              <h2 id="upload-panel-title" aria-live="polite">
+                {hasStarted ? 'Upload progress' : `Pending uploads (${uploads.length})`}
+              </h2>
+              {hasStarted ? (
+                <span role="status">
+                  {completed} of {uploads.length} uploaded{failed > 0 && `, ${failed} failed`}
+                </span>
+              ) : (
+                <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()}>
+                  Add Photos
+                </Button>
+              )}
+            </div>
+            <div className={styles.previewList}>
+              {uploads.map(job => (
+                <div key={job.id} className={styles.div17}>
+                  <Image
+                    src={job.preview}
+                    alt={job.file.name}
+                    width={80}
+                    height={80}
+                    unoptimized
+                    className={styles.img}
+                  />
+                  <div className={styles.div18}>
+                    <p className={styles.p7} title={job.file.name}>{job.file.name}</p>
+                    {hasStarted ? (
+                      <UploadProgressBox job={job} />
+                    ) : (
+                      <>
+                        <Label htmlFor={`desc-${job.id}`} className={styles.button12}>
+                          Description (Optional)
+                        </Label>
+                        <Input
+                          id={`desc-${job.id}`}
+                          value={job.description}
+                          onChange={(e) => updateJob(job.id, { description: e.target.value })}
+                          placeholder="Optional description"
+                          className={styles.input2}
+                        />
+                      </>
+                    )}
+                  </div>
+                  {!hasStarted && (
                     <button
-                      onClick={() => removePending(index)}
+                      type="button"
+                      aria-label={`Remove ${job.file.name}`}
+                      onClick={() => removePending(job)}
                       className={styles.button15}
                     >
                       <X className={styles.arrowLeft2} />
                     </button>
-                  </div>
-                ))}
-              </div>
-
-              <div className={styles.div19}>
-                <Button
-                  onClick={() => {
-                    pendingFiles.forEach((p) => URL.revokeObjectURL(p.preview));
-                    setPendingFiles([]);
-                  }}
-                  className={styles.button16}
-                  disabled={isUploading}
-                >
-                  Clear All
-                </Button>
-                <Button
-                  onClick={handleUpload}
-                  disabled={isUploading}
-                  className={styles.button13}
-                >
-                  {isUploading ? 'Processing...' : `Upload ${pendingFiles.length} File${fileSuffix}`}
-                </Button>
-              </div>
+                  )}
+                </div>
+              ))}
             </div>
-          )}
-        </CardContent>
+            <div className={styles.previewActions}>
+              {hasStarted ? (
+                <>
+                  <Button variant="outline" onClick={clearUploads} disabled={isUploading}>
+                    {isUploading ? 'Uploading…' : 'Close'}
+                  </Button>
+                  {!isUploading && failed > 0 && (
+                    <Button
+                      onClick={handleUpload}
+                      disabled={reorder.isPending}
+                      className={styles.uploadButton}
+                    >
+                      Retry Failed ({failed})
+                    </Button>
+                  )}
+                </>
+              ) : (
+                <>
+                  <Button variant="outline" onClick={clearUploads}>Cancel</Button>
+                  <Button
+                    onClick={handleUpload}
+                    disabled={reorder.isPending}
+                    className={styles.uploadButton}
+                  >
+                    Upload {uploads.length} {uploads.length === 1 ? 'File' : 'Files'}
+                  </Button>
+                </>
+              )}
+            </div>
+          </aside>
+        )}
       </Card>
-
-      {/* Upload Progress Box */}
-      {showProgress && (
-        <UploadProgressBox 
-          progress={uploadProgress} 
-          onClose={handleCloseProgress} 
-        />
-      )}
 
       {/* Delete Confirmation Dialog */}
       {showDeleteConfirmation && (
@@ -748,7 +616,7 @@ export const PropertyGalleryDetailPage: React.FC<PropertyGalleryDetailPageProps>
             </CardHeader>
             <CardContent className={styles.div15}>
               <p className={styles.p8}>
-                Are you sure you want to delete {selectedImages.size} selected image{selectedImages.size === 1 ? '' : 's'}? 
+                Are you sure you want to delete {selectedImages.size} selected image{selectedImages.size === 1 ? '' : 's'}?
                 This action cannot be undone.
               </p>
               <div className={styles.div21}>

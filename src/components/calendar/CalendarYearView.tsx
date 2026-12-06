@@ -65,7 +65,7 @@ const MiniMonth = React.memo(function MiniMonth({
   return (
     <div
       className={styles.miniMonth}
-      data-scroll-key={month % 3 === 0 ? monthKey(year, month) : undefined}
+      data-scroll-key={monthKey(year, month)}
     >
       <button
         type="button"

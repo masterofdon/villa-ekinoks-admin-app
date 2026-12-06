@@ -1,0 +1,44 @@
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: white;
+  border-radius: var(--curve);
+  border: 1px solid var(--line);
+  box-shadow: var(--panel-shadow);
+  padding: 15px var(--panel-padding);
+  margin-bottom: var(--gap);
+}
+
+.search {
+  position: relative;
+  flex: 1 1 260px;
+  min-width: 0;
+  max-width: 480px;
+}
+.search svg {
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--subtle);
+  pointer-events: none;
+}
+.search input {
+  padding-left: 39px;
+  background: var(--canvas);
+  border-color: var(--line);
+  font-size: 13px;
+}
+.search input:focus { background: white; }
+.actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-left: auto; }
+.actions button { gap: 7px; }
+.actions button svg { flex-shrink: 0; margin-right: 0; }
+@media (max-width: 600px) {
+  .toolbar { padding: 12px; gap: 10px; }
+  .search { flex-basis: 100%; max-width: none; }
+  .actions { width: 100%; }
+  .actions button { flex: 1 1 auto; padding-inline: 10px; }
+}
