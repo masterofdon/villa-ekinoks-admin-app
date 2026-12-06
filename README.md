@@ -1,13 +1,14 @@
 # Villa Ekinoks Admin Dashboard
 
-A Next.js 14 admin dashboard for villa management with TypeScript, SSR, React Query, and Axios.
+Staff use this Next.js dashboard to manage Villa Ekinoks, a rental villa in Kalkan, Kaş, Antalya, Türkiye. The dashboard and guest website share a Spring Boot API. The long-term goal is to manage all guest relations and villa operations in one system.
 
+See [AGENTS.md](AGENTS.md) for coding conventions.
 ## Features
 
 - **Authentication**: Login page with form validation
 - **Dashboard**: Overview with stats and recent bookings
 - **Villa Management**: CRUD operations for villa listings
-- **Server-Side Rendering**: All pages are server-side rendered
+- **Server-Side Rendering**: Uses the App Router with server and client components
 - **React Query**: Efficient data fetching and caching
 - **TypeScript**: Type-safe development
 - **CSS Modules**: Component-scoped, responsive UI
@@ -22,7 +23,7 @@ A Next.js 14 admin dashboard for villa management with TypeScript, SSR, React Qu
 
 ## Tech Stack
 
-- **Framework**: Next.js 14 with App Router
+- **Framework**: Next.js with App Router
 - **Language**: TypeScript
 - **Styling**: CSS Modules (`*.module.css` next to each component; global reset and design tokens in `src/app/globals.css`)
 - **State Management**: React Query (@tanstack/react-query)
@@ -60,13 +61,13 @@ NEXT_PUBLIC_API_URL=http://localhost:3001/api
 npm run dev
 ```
 
-4. Open [http://localhost:3000](http://localhost:3000) in your browser.
+4. Open [http://localhost:5001](http://localhost:5001) in your browser.
 
 ## Project Structure
 
 ```
 src/
-├── app/                      # Next.js 14 App Router pages
+├── app/                      # Next.js App Router pages
 │   ├── dashboard/           # Dashboard page
 │   ├── login/              # Login page
 │   ├── villas/             # Villas listing page
@@ -157,7 +158,7 @@ The app is configured to work with a backend API. You'll need to implement the f
 - Forms use React Hook Form with Zod validation
 - TypeScript ensures type safety throughout the application
 - Styling uses CSS Modules colocated with each component
-- The app follows Next.js 14 App Router conventions
+- The app follows Next.js App Router conventions
 
 ## Contributing
 
