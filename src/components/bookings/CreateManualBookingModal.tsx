@@ -136,7 +136,7 @@ export const CreateManualBookingModal: React.FC<CreateManualBookingModalProps> =
         inquiroremail: formData.inquiroremail.trim(),
         inquirorname: formData.inquirorname.trim(),
         inquirorlastname: formData.inquirorlastname.trim(),
-        inquirorlocale: formData.inquirorlocale.trim(),
+        inquirorlocale: formData.inquirorlocale.trim().toUpperCase(),
         inquirorcurrency: formData.inquirorcurrency.trim().toUpperCase(),
         startdate: htmlDateToYYYYMMDD(formData.startdate),
         enddate: htmlDateToYYYYMMDD(formData.enddate),
