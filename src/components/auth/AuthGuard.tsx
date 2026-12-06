@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthState } from '@/hooks/api';
-import { ensureValidSession } from '@/lib/auth-session';
+import { ensureValidSession, loginPath } from '@/lib/auth-session';
 import styles from './AuthGuard.module.css';
 
 interface AuthGuardProps {
@@ -13,20 +13,16 @@ interface AuthGuardProps {
 
 export function AuthGuard({ children, fallback }: AuthGuardProps) {
   const router = useRouter();
-  const { isAuthenticated, user } = useAuthState();
-  const [isClient, setIsClient] = useState(false);
+  const { isAuthenticated } = useAuthState();
   const [isChecking, setIsChecking] = useState(true);
 
   useEffect(() => {
-    // Mark that we're now on the client side
-    setIsClient(true);
-    
     let cancelled = false;
 
     // Small delay to prevent hydration mismatches
     const checkAuth = async () => {
       if (!isAuthenticated) {
-        router.push('/login');
+        router.replace(loginPath());
         return;
       }
       // Skips the mirror call while the access token is valid; forces logout if renewal fails
@@ -45,7 +41,7 @@ export function AuthGuard({ children, fallback }: AuthGuardProps) {
   }, [isAuthenticated, router]);
 
   // Show consistent loading state during SSR and initial client render
-  if (!isClient || isChecking || !isAuthenticated) {
+  if (isChecking || !isAuthenticated) {
     return fallback || (
       <div className={styles.div}>
         <div className={styles.div2}>

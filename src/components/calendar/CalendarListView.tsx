@@ -5,13 +5,14 @@ import {
   arePropsEqualForMonth,
   CalendarIndex,
   getDaysInMonth,
-  getGuestName,
+  getDayTitle,
   isDateInSelection,
   isDatePast,
   isSameDay,
   MONTH_NAMES,
   monthKey
 } from '@/lib/calendar-utils';
+import { BookingTag } from './BookingTag';
 import type { CalendarViewProps } from './calendarViewTypes';
 import { useMonthScroll } from './useMonthScroll';
 import styles from './CalendarViews.module.css';
@@ -53,30 +54,20 @@ const ListMonthSection = React.memo(function ListMonthSection({
       {days.map(date => {
         const info = index.getDayInfo(date);
         const isSelected = isDateInSelection(date, selectedStartDate, selectedEndDate);
-        const isCheckout = !info.isBooked && !!info.bannerBooking;
+        const stay = info.booking ?? info.checkout;
         const dayName = WEEKDAY_SHORT[date.getDay()];
         const isPast = isDatePast(date);
         const isUnselectable = isPast || info.isBooked;
         const isWeekend = date.getDay() === 0 || date.getDay() === 6;
 
-        let status: React.ReactNode;
-        let statusClass = styles.listStatusAvailable;
-        if (info.isClosed) {
-          status = 'Closed';
-          statusClass = styles.listStatusClosed;
-        } else if (info.isBooked) {
-          status = `Booked · ${getGuestName(info.booking)}`;
-          statusClass = styles.listStatusBooked;
-        } else if (isCheckout) {
-          status = `Checkout · ${getGuestName(info.bannerBooking)}`;
-          statusClass = styles.listStatusBooked;
-        } else {
-          status = 'Available';
-        }
+        const status = info.isBooked ? 'Booked' : info.isClosed ? 'Closed' : stay ? 'Checkout' : 'Available';
+        const statusClass = info.isClosed ? styles.listStatusClosed :
+          stay ? styles.listStatusBooked : styles.listStatusAvailable;
 
         return (
           <div
             key={date.getDate()}
+            title={getDayTitle(info)}
             className={[
               styles.listRow,
               isSelected ? styles.selected : '',
@@ -95,7 +86,10 @@ const ListMonthSection = React.memo(function ListMonthSection({
                 {date.getDate()}
               </span>
             </div>
-            <div className={`${styles.listStatus} ${statusClass}`}>{status}</div>
+            <div className={`${styles.listStatus} ${statusClass}`}>
+              {status}
+              {stay && <div className={styles.listTag}><BookingTag booking={stay} /></div>}
+            </div>
             <div className={styles.listPrice}>
               {!info.isClosed && !info.isBooked && info.price
                 ? `${info.price.amount} ${info.price.currency}`

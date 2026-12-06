@@ -9,6 +9,9 @@ export const api = axios.create({
   },
 });
 
+// Invitation links can be opened while a different account has a session in this browser.
+export const publicApi = axios.create({ baseURL: API_BASE_URL, timeout: 30000 });
+
 // Request interceptor to add auth token
 api.interceptors.request.use(
   async (config) => {

@@ -45,9 +45,9 @@ const TopBar = ({ collapsed, toggleSidebar, openNavigation }: TopBarProps) => {
         .filter(Boolean)
         .join(' ')
     : '';
-  const displayName = fullName || user?.username || 'User';
+  const displayName = fullName || user?.username || user?.personalinfo.email || 'User';
   const initials = user
-    ? `${user.personalinfo.firstname?.[0] || ''}${user.personalinfo.lastname?.[0] || ''}`.toUpperCase() || 'U'
+    ? `${user.personalinfo.firstname?.[0] || ''}${user.personalinfo.lastname?.[0] || ''}`.toUpperCase() || displayName[0].toUpperCase()
     : 'U';
   // The user model has no picture field yet; pick it up if the API starts returning one.
   const pictureUrl = (user as { profilepicture?: { url?: string } } | undefined)?.profilepicture?.url;

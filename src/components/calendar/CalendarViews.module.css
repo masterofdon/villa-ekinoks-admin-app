@@ -98,12 +98,21 @@
 }
 
 .listStatus {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   min-width: 0;
   flex: 1 1 0%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 0.875rem;
+}
+
+.listTag {
+  container-type: inline-size;
+  flex: 1;
+  min-width: 0;
 }
 
 .listStatusAvailable {

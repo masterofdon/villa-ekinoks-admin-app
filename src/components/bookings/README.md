@@ -35,6 +35,9 @@ A comprehensive view of a single booking with detailed information about the gue
 
 ## Features
 
+### Booking origin entry
+When creating a manual booking or editing its origin in Booking Details, open the field to choose a saved origin for the current villa or type a new one. Typing narrows the suggestions. Saving a new origin makes it available in future dropdowns. Clear the field and save to remove an origin.
+
 ### 📋 Booking List
 - Display all bookings in a card-based layout
 - Show guest information, dates, status, and payment details
@@ -45,6 +48,7 @@ A comprehensive view of a single booking with detailed information about the gue
 - **Villa ID**: Automatically set to current user's villa (required)
 - **Start Date**: Filter bookings by check-in date (optional, YYYYMMDD format)
 - **End Date**: Filter bookings by check-out date (optional, YYYYMMDD format)
+- **Booking origin** lists saved origins for the current villa, ignoring capitalization and blank entries. Selecting one matches the full origin alongside the date and guest filters. Choose **All origins** to remove only this filter.
 - **Search Query**: Free text search across guest names, emails, and booking IDs (optional)
 - **Pagination**: Configurable page size (5, 10, 20, 50 items per page)
 
@@ -69,11 +73,14 @@ A comprehensive view of a single booking with detailed information about the gue
 ### Endpoint
 `GET /villa-bookings`
 
+The dropdown loads its choices from `GET /villa-bookings/origins?villaid=…`. The response contains an alphabetical array of origins in `object`, independent of pagination and other filters.
+
 ### Parameters
 - `villaid` (required): Villa ID
 - `startdate` (optional): Start date in YYYYMMDD format
 - `enddate` (optional): End date in YYYYMMDD format
 - `query` (optional): Free text search
+- `origin` (optional) filters by booking origin before pagination. The dropdown sends `originexact=true` for a case-insensitive full match. Other callers can omit this flag for a partial match.
 - `page` (required): Page number
 - `size` (required): Page size
 

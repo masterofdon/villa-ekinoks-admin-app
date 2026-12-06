@@ -1,4 +1,4 @@
-import api from '@/lib/api';
+import api, { publicApi } from '@/lib/api';
 import type {
   ChatConversation,
   ChatMessage,
@@ -8,6 +8,8 @@ import type {
   TokenizedUser,
   AppUser,
   VillaAdminUser,
+  VillaAdminSummary,
+  SetFirstPassword,
   GenericApiResponse,
   Reset_VillaAdminUserPassword_WC_MLS_XAction,
   Reset_VillaAdminUserPassword_WC_MLS_XAction_Response,
@@ -69,6 +71,36 @@ import type {
 } from '@/types';
 import { imageCacheService } from './image-cache';
 import { clearSession, storeSession } from './auth-session';
+
+export const villaAdminsApi = {
+  list: async (villaid: string) => {
+    const response = await api.get<GenericApiResponse<VillaAdminSummary[]>>('/villa-admin-users', {
+      params: { villaid },
+    });
+    return response.data.object;
+  },
+
+  invite: async (villaid: string, email: string) => {
+    const response = await api.post<GenericApiResponse<VillaAdminSummary>>(
+      '/villa-admin-users', { email }, { params: { villaid } }
+    );
+    return response.data.object;
+  },
+
+  resend: async (villaid: string, id: string) => {
+    const response = await api.post<GenericApiResponse<VillaAdminSummary>>(
+      `/villa-admin-users/${id}/resend-invitation`, null, { params: { villaid } }
+    );
+    return response.data.object;
+  },
+
+  setFirstPassword: async (data: SetFirstPassword) => {
+    const response = await publicApi.post<GenericApiResponse<{ id: string }>>(
+      '/user-registrations/villa-admin-users/set-password-first-time', data
+    );
+    return response.data.object;
+  },
+};
 
 export const authApi = {
   // Step 1: Initial login request
@@ -248,6 +280,13 @@ export const villaStatsApi = {
 };
 
 export const villaBookingsApi = {
+  getOrigins: async (villaid: string): Promise<string[]> => {
+    const response = await api.get<GenericApiResponse<string[]>>('/villa-bookings/origins', {
+      params: { villaid },
+    });
+    return response.data.object;
+  },
+
   getVillaBookings: async (filter: VillaBookingsFilter): Promise<Page<VillaBookingSummaryView>> => {
     const params: Record<string, string | number> = {
       villaid: filter.villaid,
@@ -263,6 +302,10 @@ export const villaBookingsApi = {
     }
     if (filter.query) {
       params.query = filter.query;
+    }
+    if (filter.origin) {
+      params.origin = filter.origin;
+      params.originexact = 'true';
     }
 
     const response = await api.get<GenericApiResponse<Page<VillaBookingSummaryView>>>('/villa-bookings', {
@@ -286,6 +329,13 @@ export const villaBookingsApi = {
 
   deleteBooking: async (id: string): Promise<void> => {
     await api.delete(`/villa-bookings/${id}`);
+  },
+
+  updateOrigin: async (id: string, origin: string | null): Promise<VillaBookingSummaryView> => {
+    const response = await api.patch<GenericApiResponse<VillaBookingSummaryView>>(
+      `/villa-bookings/${id}/origin`, { origin }
+    );
+    return response.data.object;
   },
 
   createManualBooking: async (bookingData: Create_VillaBookingManual_WC_MLS_XAction): Promise<Create_VillaBookingManual_WC_MLS_XAction_Response> => {
@@ -877,6 +927,13 @@ export const chatApi = {
   conversations: async (villaid: string, page: number, signal: AbortSignal) => {
     const response = await api.get<GenericApiResponse<ChatConversation[]>>(chatRoot, {
       params: { villaid, page }, signal,
+    });
+    return response.data.object;
+  },
+
+  conversation: async (villaid: string, id: string, signal: AbortSignal) => {
+    const response = await api.get<GenericApiResponse<ChatConversation>>(`${chatRoot}/${id}`, {
+      params: { villaid }, signal,
     });
     return response.data.object;
   },

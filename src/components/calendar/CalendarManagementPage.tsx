@@ -18,8 +18,8 @@ import {
   CalendarViewMode,
   MONTH_NAMES
 } from '@/lib/calendar-utils';
-import { VillaPricingWithVillaBooking } from '@/types';
-import { useCurrentVillaPricing, useAuthState } from '@/hooks/api';
+import type { VillaAdminUser, VillaPricingWithVillaBooking } from '@/types';
+import { useAllVillaBookings, useCurrentVillaPricing, useAuthState } from '@/hooks/api';
 import { notification } from 'antd';
 import Link from 'next/link';
 import { ArrowUpRight, BookOpen, Calculator, CalendarRange } from 'lucide-react';
@@ -133,16 +133,16 @@ export const CalendarManagementPage: React.FC<CalendarManagementPageProps> = ({
   // Fetch pricing data from API
   const { data: pricingData, isLoading, error } = useCurrentVillaPricing();
 
-  // Get authenticated user
   const { user } = useAuthState();
+  const villaId = (user as VillaAdminUser | null)?.villa?.id;
+  const { data: bookings } = useAllVillaBookings(villaId);
 
-  // Query client for invalidating queries
-  const queryClient = useQueryClient();  // Use initialPricing prop or API data, fallback to mock data
-
+  const queryClient = useQueryClient();
   const pricing = initialPricing || pricingData;
-
-  // Selection handler
-  const calendarIndex = useMemo(() => (pricing ? buildCalendarIndex(pricing) : null), [pricing]);
+  const calendarIndex = useMemo(
+    () => pricing ? buildCalendarIndex(pricing, bookings) : null,
+    [pricing, bookings]
+  );
 
   const setOrderedRange = (a: Date, b: Date) => {
     const [start, end] = a <= b ? [a, b] : [b, a];
@@ -226,8 +226,6 @@ export const CalendarManagementPage: React.FC<CalendarManagementPageProps> = ({
       return;
     }
 
-    // Get villa ID from authenticated user
-    const villaId = (user as any).villa?.id;
     if (!villaId) {
       notification.error({ message: 'No villa associated with this user' });
       return;

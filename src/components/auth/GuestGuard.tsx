@@ -3,6 +3,7 @@
 import React, { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthState } from '@/hooks/api';
+import { afterLoginPath } from '@/lib/auth-session';
 
 interface GuestGuardProps {
   children: React.ReactNode;
@@ -15,7 +16,7 @@ export function GuestGuard({ children }: GuestGuardProps) {
 
   useEffect(() => {
     if (isAuthenticated) {
-      router.replace('/dashboard');
+      router.replace(afterLoginPath());
     }
   }, [isAuthenticated, router]);
 

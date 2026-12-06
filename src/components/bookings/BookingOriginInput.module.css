@@ -1,0 +1,14 @@
+.input {
+  width: 100%;
+}
+
+.message {
+  margin-top: 0.25rem;
+  color: var(--subtle);
+  font-size: 0.8125rem;
+}
+
+.message button {
+  color: var(--olive);
+  text-decoration: underline;
+}

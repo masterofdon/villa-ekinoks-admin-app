@@ -7,7 +7,7 @@ import { App } from 'antd';
 import { CalendarDays, MapPin, Plus, RefreshCw, TriangleAlert } from 'lucide-react';
 import { CreateManualBookingModal } from '@/components/bookings/CreateManualBookingModal';
 import { Button } from '@/components/ui/Button';
-import { useCurrentUser, useDashboardBookings } from '@/hooks/api';
+import { useCurrentUser, useAllVillaBookings } from '@/hooks/api';
 import type { VillaAdminUser, VillaBookingSummaryView as Stay } from '@/types';
 import villaPhoto from '../../../assets/animation/home-login.jpg';
 import { villaTimeZone } from '@/lib/date-utils';
@@ -38,7 +38,7 @@ function partySize(stay: Stay) {
 export function VillaDashboard() {
   const { data: user } = useCurrentUser();
   const villa = (user as VillaAdminUser | undefined)?.villa;
-  const { data, isFetching, isError, refetch } = useDashboardBookings(villa?.id);
+  const { data, isFetching, isError, refetch } = useAllVillaBookings(villa?.id);
   const { message } = App.useApp();
   const [creating, setCreating] = useState(false);
   const [now, setNow] = useState(() => new Date());

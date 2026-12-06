@@ -1,11 +1,13 @@
 import { useEffect } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { chatApi, authApi, dashboardApi, villasApi, villaPricingApi, villaStatsApi, villaBookingsApi, guestbookApi, discountCodesApi, servicableItemsApi, villaFacilitiesApi, villaNearbyServicesApi, propertyGalleriesApi, villaRatePlansApi, parityRatesApi, propertyRentablesApi } from '@/lib/services';
+import { chatApi, villaAdminsApi, authApi, dashboardApi, villasApi, villaPricingApi, villaStatsApi, villaBookingsApi, guestbookApi, discountCodesApi, servicableItemsApi, villaFacilitiesApi, villaNearbyServicesApi, propertyGalleriesApi, villaRatePlansApi, parityRatesApi, propertyRentablesApi } from '@/lib/services';
 import { createUploadProgressSSE, getStageMessage } from '@/lib/upload-progress-sse';
 import type {
   UploadJob,
   UpdateVillaRequest,
+  Page,
   VillaBookingsFilter,
+  VillaBookingSummaryView,
   Create_GuestbookEntry_WC_MLS_XAction,
   Create_DiscountCode_WC_MLS_XAction,
   Update_DiscountCodeStatus_WC_MLS_XAction,
@@ -28,6 +30,22 @@ import type {
   Update_PropertyRentableOrders_WC_API_XAction,
   Update_PropertyRentableGalleryImageOrders_WC_API_XAction,
 } from '@/types';
+
+export const useVillaAdmins = (villaid: string) => useQuery({
+  queryKey: ['villa-admins', villaid],
+  queryFn: () => villaAdminsApi.list(villaid),
+  enabled: !!villaid && authApi.isAuthenticated(),
+  refetchOnWindowFocus: 'always',
+});
+
+export const useAdminInvitation = (villaid: string) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (request: { email: string } | { id: string }) =>
+      'email' in request ? villaAdminsApi.invite(villaid, request.email) : villaAdminsApi.resend(villaid, request.id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['villa-admins', villaid] }),
+  });
+};
 
 // Auth hooks
 export const useLogin = () => {
@@ -191,8 +209,9 @@ export const useVillaPricing = (villaId: string) => {
 };
 
 export const useCurrentVillaPricing = () => {
+  const villaId = authApi.getCurrentVillaAdminUser()?.villa.id;
   return useQuery({
-    queryKey: ['current-villa-pricing'],
+    queryKey: ['current-villa-pricing', villaId],
     queryFn: villaPricingApi.getCurrentVillaPricing,
     retry: false, // Don't retry if user doesn't have villa data
   });
@@ -216,9 +235,9 @@ export const useVillaStats = () => {
 };
 
 // Both date filters require a stay to fit entirely inside the window. Read every
-// page so cross-year stays and checkouts are included in the dashboard.
-export const useDashboardBookings = (villaId?: string) => useQuery({
-  queryKey: ['villa-bookings', villaId, 'dashboard'],
+// page so cross-year stays and checkouts are included in the dashboard and calendar.
+export const useAllVillaBookings = (villaId?: string) => useQuery({
+  queryKey: ['villa-bookings', villaId, 'all'],
   enabled: !!villaId && authApi.isAuthenticated(),
   queryFn: async ({ signal }) => {
     if (!villaId) throw new Error('No villa selected');
@@ -237,18 +256,47 @@ export const useDashboardBookings = (villaId?: string) => useQuery({
 });
 
 // Villa Bookings hooks
-export const useVillaBookings = (filter: Omit<VillaBookingsFilter, 'villaid'>) => {
+export const useBookingOrigins = () => {
+  const villaId = authApi.getCurrentVillaAdminUser()?.villa.id;
   return useQuery({
-    queryKey: ['villa-bookings', filter],
+    queryKey: ['villa-bookings', villaId, 'origins'],
+    enabled: !!villaId && authApi.isAuthenticated(),
+    queryFn: () => {
+      if (!villaId) throw new Error('No villa selected');
+      return villaBookingsApi.getOrigins(villaId);
+    },
+    staleTime: 60_000,
+    retry: false,
+  });
+};
+
+export const useVillaBookings = (filter: Omit<VillaBookingsFilter, 'villaid'>) => {
+  const villaId = authApi.getCurrentVillaAdminUser()?.villa.id;
+  return useQuery({
+    queryKey: ['villa-bookings', villaId, 'list', filter],
     queryFn: () => villaBookingsApi.getCurrentVillaBookings(filter),
-    enabled: (() => {
-      // Only enable if user is authenticated and has villa data
-      if (!authApi.isAuthenticated()) return false;
-      const villaAdminUser = authApi.getCurrentVillaAdminUser();
-      return !!(villaAdminUser && villaAdminUser.villa && villaAdminUser.villa.id);
-    })(),
+    enabled: !!villaId && authApi.isAuthenticated(),
     retry: false, // Don't retry if user doesn't have villa data
     staleTime: 1 * 60 * 1000, // 1 minute stale time
+  });
+};
+
+export const useUpdateBookingOrigin = (bookingId: string) => {
+  const queryClient = useQueryClient();
+  const villaId = authApi.getCurrentVillaAdminUser()?.villa.id;
+
+  return useMutation({
+    mutationFn: (origin: string | null) => villaBookingsApi.updateOrigin(bookingId, origin),
+    onSuccess: (updated) => {
+      queryClient.setQueriesData<Page<VillaBookingSummaryView>>(
+        { queryKey: ['villa-bookings', villaId, 'list'] },
+        (page) => page && ({
+          ...page,
+          content: page.content.map(booking => booking.id === updated.id ? updated : booking),
+        })
+      );
+      queryClient.invalidateQueries({ queryKey: ['villa-bookings', villaId] });
+    },
   });
 };
 
@@ -868,6 +916,16 @@ export function useChatInbox(villaid: string) {
     initialPageParam: 0,
     queryFn: ({ pageParam, signal }) => chatApi.conversations(villaid, pageParam, signal),
     getNextPageParam: nextChatPage,
+    retry: false,
+    refetchInterval: 20000,
+  });
+}
+
+export function useChatConversation(villaid: string, id: string) {
+  return useQuery({
+    queryKey: [...chatKey(villaid), 'conversation', id],
+    enabled: !!villaid && !!id,
+    queryFn: ({ signal }) => chatApi.conversation(villaid, id, signal),
     retry: false,
     refetchInterval: 20000,
   });

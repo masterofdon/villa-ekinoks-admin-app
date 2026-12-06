@@ -30,8 +30,8 @@ export const addMonths = (focus: CalendarFocus, delta: number): CalendarFocus =>
 export type DayInfo = {
   // Booking occupying the night (check-in inclusive, checkout day exclusive)
   booking?: SimpleVillaBooking;
-  // Booking to draw a banner for (includes the checkout day)
-  bannerBooking?: SimpleVillaBooking;
+  // A departure and a new arrival can share the same date.
+  checkout?: SimpleVillaBooking;
   price?: Price;
   isBooked: boolean;
   isClosed: boolean;
@@ -58,18 +58,22 @@ const forEachDay = (
 };
 
 // Day lookups are indexed once per pricing payload; the first matching booking/range wins
-export const buildCalendarIndex = (pricing: VillaPricingWithVillaBooking): CalendarIndex => {
+export const buildCalendarIndex = (
+  pricing: VillaPricingWithVillaBooking,
+  summaries: Pick<SimpleVillaBooking, 'id' | 'origin'>[] = []
+): CalendarIndex => {
+  // Only the villa's authenticated booking summaries include the origin.
+  const origins = new Map(summaries.map(stay => [stay.id, stay.origin]));
   const booked = new Map<string, SimpleVillaBooking>();
-  const banners = new Map<string, SimpleVillaBooking>();
+  const checkouts = new Map<string, SimpleVillaBooking>();
   const prices = new Map<string, Price>();
 
-  for (const booking of pricing.bookings) {
+  for (const stay of pricing.bookings) {
+    const booking = origins.has(stay.id) ? { ...stay, origin: origins.get(stay.id) } : stay;
     forEachDay(booking.startdate, booking.enddate, false, key => {
       if (!booked.has(key)) booked.set(key, booking);
     });
-    forEachDay(booking.startdate, booking.enddate, true, key => {
-      if (!banners.has(key)) banners.set(key, booking);
-    });
+    if (!checkouts.has(booking.enddate)) checkouts.set(booking.enddate, booking);
   }
 
   for (const range of pricing.pricing.pricingranges) {
@@ -90,7 +94,7 @@ export const buildCalendarIndex = (pricing: VillaPricingWithVillaBooking): Calen
         const price = prices.get(key);
         info = {
           booking,
-          bannerBooking: banners.get(key),
+          checkout: checkouts.get(key),
           price,
           isBooked: !!booking,
           isClosed: !booking && !price
@@ -102,10 +106,22 @@ export const buildCalendarIndex = (pricing: VillaPricingWithVillaBooking): Calen
   };
 };
 
-export const getGuestName = (booking?: SimpleVillaBooking) =>
-  booking
-    ? `${booking.inquiror.personalinfo.firstname} ${booking.inquiror.personalinfo.lastname}`
-    : '';
+export const getGuestName = (booking: SimpleVillaBooking) => {
+  const person = booking.inquiror?.personalinfo;
+  return [person?.firstname?.trim(), person?.lastname?.trim()].filter(Boolean).join(' ') || 'Guest';
+};
+
+export const getBookingLabel = (booking: SimpleVillaBooking) =>
+  [getGuestName(booking), booking.origin?.trim()].filter(Boolean).join(' · ');
+
+export const getDayTitle = ({ booking, checkout, isClosed, price }: DayInfo) => {
+  const details = [];
+  if (checkout) details.push(`Checkout · ${getBookingLabel(checkout)}`);
+  if (booking) details.push(`Booked · ${getBookingLabel(booking)}`);
+  else if (isClosed) details.push('Closed');
+  else if (price) details.push(`${price.amount} ${price.currency}`);
+  return details.join('\n');
+};
 
 const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
 

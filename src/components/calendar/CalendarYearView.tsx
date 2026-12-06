@@ -6,13 +6,14 @@ import {
   CalendarIndex,
   getDaysInMonth,
   getFirstWeekdayOffset,
-  getGuestName,
+  getDayTitle,
   isDateInSelection,
   isDatePast,
   isSameDay,
   MONTH_NAMES,
   monthKey
 } from '@/lib/calendar-utils';
+import { BookingTag } from './BookingTag';
 import type { CalendarViewProps } from './calendarViewTypes';
 import { useMonthScroll } from './useMonthScroll';
 import styles from './CalendarViews.module.css';
@@ -37,13 +38,6 @@ const formatCompactPrice = (amount: string) => {
   const value = Number(amount.replace(',', '.'));
   if (Number.isNaN(value)) return amount;
   return Number.isInteger(value) ? value.toString() : value.toFixed(2);
-};
-
-const getDayTitle = (info: ReturnType<CalendarIndex['getDayInfo']>) => {
-  if (info.isClosed) return 'Closed';
-  if (info.isBooked) return `Booked by ${getGuestName(info.booking)}`;
-  const checkout = info.bannerBooking ? `Checkout by ${getGuestName(info.bannerBooking)}. ` : '';
-  return info.price ? `${checkout}${info.price.amount} ${info.price.currency}` : checkout;
 };
 
 const MiniMonth = React.memo(function MiniMonth({
@@ -106,6 +100,7 @@ const MiniMonth = React.memo(function MiniMonth({
               onMouseUp={onMouseUp}
             >
               <span>{i + 1}</span>
+              {info.booking && <BookingTag booking={info.booking} compact />}
               {!info.isClosed && !info.isBooked && info.price && (
                 <span className={styles.miniDayPrice}>{formatCompactPrice(info.price.amount)}</span>
               )}

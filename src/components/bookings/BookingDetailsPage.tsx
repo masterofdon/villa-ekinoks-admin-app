@@ -4,9 +4,9 @@ import React, { useState } from 'react';
 import { VillaBookingSummaryView, VillaBookingStatus } from '@/types';
 import { formatDisplayDate, formatDateTime } from '@/lib/date-utils';
 import { getBookingStatusColor, formatCurrency, calculateBookingNights } from '@/lib/booking-utils';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui';
+import { Card, CardHeader, CardTitle, CardContent, Label } from '@/components/ui';
 import { Button } from '@/components/ui/Button';
-import { useDeleteBooking } from '@/hooks/api';
+import { useDeleteBooking, useUpdateBookingOrigin } from '@/hooks/api';
 import {
   ArrowLeft,
   User,
@@ -24,6 +24,7 @@ import {
   Moon,
   Trash2
 } from 'lucide-react';
+import { BookingOriginInput } from './BookingOriginInput';
 import styles from './BookingDetailsPage.module.css';
 
 interface BookingDetailsPageProps {
@@ -259,6 +260,61 @@ const ConfirmDialog: React.FC<{
   </div>
 );
 
+function BookingOriginEditor({ booking }: { booking: VillaBookingSummaryView }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const updateOrigin = useUpdateBookingOrigin(booking.id);
+
+  if (draft === null) {
+    return (
+      <div className={styles.origin}>
+        <div className={styles.div17}>
+          <span className={styles.p3}>Booking Origin</span>
+          <Button type="button" variant="outline" size="sm" onClick={() => setDraft(booking.origin ?? '')}>
+            {booking.origin ? 'Edit origin' : 'Add origin'}
+          </Button>
+        </div>
+        {booking.origin && <p>{booking.origin}</p>}
+      </div>
+    );
+  }
+
+  const origin = draft.trim() || null;
+  const canSave = !updateOrigin.isPending && origin !== (booking.origin ?? null);
+  const save = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (canSave) updateOrigin.mutate(origin, { onSuccess: () => setDraft(null) });
+  };
+
+  const cancel = () => {
+    updateOrigin.reset();
+    setDraft(null);
+  };
+
+  return (
+    <form className={styles.origin} onSubmit={save}>
+      <Label htmlFor="booking-origin">Booking Origin</Label>
+      <BookingOriginInput
+        id="booking-origin"
+        autoFocus
+        value={draft}
+        onChange={setDraft}
+        disabled={updateOrigin.isPending}
+      />
+      {updateOrigin.isError && (
+        <p role="alert" className={styles.originError}>Couldn’t save the booking origin. Please try again.</p>
+      )}
+      <div className={styles.div15}>
+        <Button type="button" variant="outline" size="sm" disabled={updateOrigin.isPending} onClick={cancel}>
+          Cancel
+        </Button>
+        <Button type="submit" size="sm" disabled={!canSave}>
+          {updateOrigin.isPending ? 'Saving…' : booking.origin && !origin ? 'Clear origin' : 'Save'}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
 const BookingOperationsSection: React.FC<{
   booking: VillaBookingSummaryView;
   onStatusChange?: (bookingId: string, newStatus: VillaBookingStatus) => void;
@@ -314,6 +370,7 @@ const BookingOperationsSection: React.FC<{
                   <span className={styles.p3}>Booking ID</span>
                   <span className={styles.span7}>{booking.id}</span>
                 </div>
+                <BookingOriginEditor key={booking.id} booking={booking} />
                 <div className={styles.div17}>
                   <span className={styles.p3}>Created</span>
                   <span>{formatDateTime(booking.timestamps.creationdate)}</span>

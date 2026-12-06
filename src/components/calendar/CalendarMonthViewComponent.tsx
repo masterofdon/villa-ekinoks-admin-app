@@ -1,8 +1,13 @@
 'use client';
 
 import React from 'react';
-import { getBookingPosition } from '@/lib/date-utils';
-import { arePropsEqualForMonth, CalendarIndex, isDatePast, isSameDay } from '@/lib/calendar-utils';
+import { Tooltip } from 'antd';
+import { LogOut } from 'lucide-react';
+import {
+  arePropsEqualForMonth, CalendarIndex, getBookingLabel, getDayTitle, getDaysInMonth, getFirstWeekdayOffset,
+  getGuestName, isDateInSelection, isDatePast, isSameDay, WEEKDAY_NAMES
+} from '@/lib/calendar-utils';
+import { BookingTag } from './BookingTag';
 import styles from './CalendarMonthViewComponent.module.css';
 
 interface CalendarMonthViewComponentProps {
@@ -36,103 +41,28 @@ const CalendarMonthView: React.FC<CalendarMonthViewComponentProps> = ({
   const month = parseInt(period.substring(0, 2)) - 1; // Month is 0-indexed
   const year = parseInt(period.substring(2, 6));
 
-  // Get the first day of the month and how many days in the month
   const today = new Date();
-  const firstDayOfMonth = new Date(year, month, 1);
-  const lastDayOfMonth = new Date(year, month + 1, 0);
-  const daysInMonth = lastDayOfMonth.getDate();
-
-  // Get the day of week for the first day (0 = Sunday, 1 = Monday, etc.)
-  // We want Monday to be the first day, so adjust accordingly
-  const firstDayWeekday = (firstDayOfMonth.getDay() + 6) % 7; // Convert to Monday = 0
-
-  // Days of the week starting with Monday
-  const daysOfWeek = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
-  // Helper function to check if a date is in the selected range
-  const isDateSelected = (date: Date) => {
-    if (!selectedStartDate) return false;
-
-    const normalizedDate = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-    const normalizedStart = new Date(selectedStartDate.getFullYear(), selectedStartDate.getMonth(), selectedStartDate.getDate());
-
-    if (!selectedEndDate) {
-      // Only start date selected
-      return normalizedDate.getTime() === normalizedStart.getTime();
-    }
-
-    const normalizedEnd = new Date(selectedEndDate.getFullYear(), selectedEndDate.getMonth(), selectedEndDate.getDate());
-
-    // Full range selected
-    return normalizedDate >= normalizedStart && normalizedDate <= normalizedEnd;
-  };
-
-  // Helper function to check if a date is the start of selection
-  const isSelectionStart = (date: Date) => {
-    if (!selectedStartDate) return false;
-    const normalizedDate = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-    const normalizedStart = new Date(selectedStartDate.getFullYear(), selectedStartDate.getMonth(), selectedStartDate.getDate());
-    return normalizedDate.getTime() === normalizedStart.getTime();
-  };
-
-  // Helper function to check if a date is the end of selection
-  const isSelectionEnd = (date: Date) => {
-    if (!selectedEndDate) return false;
-    const normalizedDate = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-    const normalizedEnd = new Date(selectedEndDate.getFullYear(), selectedEndDate.getMonth(), selectedEndDate.getDate());
-    return normalizedDate.getTime() === normalizedEnd.getTime();
-  };
-
-  // Generate calendar days
-  const calendarDays = [];
-
-  // Add empty cells for days before the first day of the month
-  for (let i = 0; i < firstDayWeekday; i++) {
-    calendarDays.push(null);
-  }
-
-  // Add days of the month
-  for (let day = 1; day <= daysInMonth; day++) {
-    const date = new Date(year, month, day);
-    const { booking, bannerBooking, price, isBooked, isClosed } = index.getDayInfo(date); // booking excludes checkout day, bannerBooking includes it
-    const showBanner = !!bannerBooking; // Banner display status
-    const isSelected = isDateSelected(date); // Check if date is in selected range
-    const isSelectStart = isSelectionStart(date); // Check if date is start of selection
-    const isSelectEnd = isSelectionEnd(date); // Check if date is end of selection
-
-    // Check if next day is an end date for showing name
-    const nextDay = day < daysInMonth ? new Date(year, month, day + 1) : null;
-    const nextDayBannerBooking = nextDay ? index.getDayInfo(nextDay).bannerBooking : undefined;
-    const nextDayPositionInfo = nextDay && nextDayBannerBooking ? getBookingPosition(nextDay, nextDayBannerBooking.startdate, nextDayBannerBooking.enddate) : null;
-    const isBeforeEndDate = nextDayPositionInfo?.isEnd && !nextDayPositionInfo?.isStart;
-
-    // Use banner booking for position info since we want visual continuity including checkout day
-    const positionInfo = bannerBooking ? getBookingPosition(date, bannerBooking.startdate, bannerBooking.enddate) : { isStart: false, isEnd: false, isMiddle: false };
-
-    calendarDays.push({
-      day,
+  const offset = getFirstWeekdayOffset(year, month);
+  const days = Array.from({ length: getDaysInMonth(year, month) }, (_, i) => {
+    const date = new Date(year, month, i + 1);
+    const info = index.getDayInfo(date);
+    return {
       date,
-      isBooked, // Availability (excludes checkout day)
-      showBanner, // Banner visibility (includes checkout day)
-      booking: bannerBooking, // Use banner booking for guest info
-      price,
-      bookingPosition: positionInfo,
-      isBeforeEndDate, // True if next day is end date
-      nextDayBooking: nextDayBannerBooking, // Booking info for next day
-      isClosed, // True if day is closed (no booking and no price)
-      isSelected, // True if date is in selected range
-      isSelectStart, // True if date is start of selection
-      isSelectEnd, // True if date is end of selection
-      isUnselectable: isBooked || isDatePast(date), // Past and booked days can't be selected
-      isPast: isDatePast(date)
-    });
-  }
+      info,
+      row: Math.floor((offset + i) / 7) + 1,
+      column: (offset + i) % 7 + 1,
+      isPast: isDatePast(date),
+      isSelected: isDateInSelection(date, selectedStartDate, selectedEndDate),
+      isSelectStart: selectedStartDate && isSameDay(date, selectedStartDate),
+      isSelectEnd: selectedEndDate && isSameDay(date, selectedEndDate)
+    };
+  });
 
   return (
     <div className={`${styles.div} ${isDragging ? styles.div2 : ''}`}>
       {/* Days of week header */}
       <div className={styles.div3}>
-        {daysOfWeek.map(day => (
+        {WEEKDAY_NAMES.map(day => (
           <div key={day} className={styles.div4}>
             {day}
           </div>
@@ -141,88 +71,48 @@ const CalendarMonthView: React.FC<CalendarMonthViewComponentProps> = ({
 
       {/* Calendar grid */}
       <div className={styles.div5}>
-        {calendarDays.map((dayData, index) => (
-          <div key={index} className={styles.div6}>
-            {dayData ? (
+        {days.map(({ date, info, row, column, isPast, isSelected, isSelectStart, isSelectEnd }, i) => {
+          const { booking, checkout, isBooked, isClosed, price } = info;
+          // A single label spans the occupied nights in this row, restarting after a week or month break.
+          let span = 0;
+          if (booking && (column === 1 || days[i - 1]?.info.booking !== booking)) {
+            while (column + span <= 7 && days[i + span]?.info.booking === booking) span++;
+          }
+
+          return (
+            <React.Fragment key={i}>
               <div
-                className={`${styles.div7} ${dayData.isSelected ? styles.selected :
-                  dayData.isClosed ? styles.div9 : dayData.isBooked ? styles.div10 : styles.div11
-                } ${styles.div8} ${dayData.isUnselectable ? styles.unselectable : ''} ${dayData.isPast ? styles.past : ''}`}
-                aria-current={isSameDay(dayData.date, today) ? 'date' : undefined}
-                title={
-                  dayData.booking && dayData.isClosed
-                    ? `${dayData.isBooked ? 'Booked' : 'Checkout'} by ${dayData.booking.inquiror.personalinfo.firstname} ${dayData.booking.inquiror.personalinfo.lastname} - Day is closed`
-                    : dayData.isClosed
-                      ? 'Day is closed'
-                      : dayData.booking
-                        ? `${dayData.isBooked ? 'Booked' : 'Checkout'} by ${dayData.booking.inquiror.personalinfo.firstname} ${dayData.booking.inquiror.personalinfo.lastname}`
-                        : undefined
-                }
-                onClick={() => !isDragging && onDateSelect?.(dayData.date)}
-                onMouseDown={() => onMouseDown?.(dayData.date)}
-                onMouseEnter={() => onMouseEnter?.(dayData.date)}
+                style={{ gridRow: row, gridColumn: column }}
+                className={`${styles.div7} ${isSelected ? styles.selected :
+                  isClosed ? styles.div9 : isBooked ? styles.div10 : styles.div11
+                } ${styles.div8} ${isBooked || isPast ? styles.unselectable : ''} ${isPast ? styles.past : ''}`}
+                aria-current={isSameDay(date, today) ? 'date' : undefined}
+                title={getDayTitle(info)}
+                onClick={() => !isDragging && onDateSelect?.(date)}
+                onMouseDown={() => onMouseDown?.(date)}
+                onMouseEnter={() => onMouseEnter?.(date)}
                 onMouseUp={() => onMouseUp?.()}
               >
-                {/* Day number */}
-                <div className={`${styles.div12} ${dayData.isClosed ? styles.div13 :
-                  dayData.isBooked ? styles.div14 :
-                    dayData.showBanner ? styles.div15 :
-                      styles.div15
-                  }`}>
-                  {dayData.day}
+                <div className={`${styles.div12} ${isClosed ? styles.div13 : isBooked ? styles.div14 : styles.div15}`}>
+                  {i + 1}
                 </div>
 
-                {/* Booking banner */}
-                {dayData.showBanner && (
-                  <div className={styles.div16}>
-                    <div
-                      className={` ${styles.div17} ${dayData.bookingPosition.isStart && dayData.bookingPosition.isEnd
-                          ? styles.div18 // Same day check-in/out - start from center, end at 30% width
-                          : ''
-                        }
-                        ${dayData.bookingPosition.isStart && !dayData.bookingPosition.isEnd
-                          ? styles.div18 // Check-in day - banner starts from center of cell
-                          : ''
-                        }
-                        ${dayData.bookingPosition.isEnd && !dayData.bookingPosition.isStart
-                          ? styles.div19 // Check-out day - banner is 30% width from left with explicit height matching py-0.5
-                          : ''
-                        }
-                        ${dayData.bookingPosition.isMiddle
-                          ? '' // Middle days - full width banner (entire day occupied)
-                          : ''
-                        }
-                      `}
-                      style={{
-                        ...(dayData.bookingPosition.isStart && dayData.bookingPosition.isEnd
-                          ? { width: '30%', marginLeft: '1.5rem' }
-                          : {}
-                        )
-                      }}
-                    >
-                      <div className={styles.div20}>
-                        {dayData.bookingPosition.isStart
-                          ? `${dayData.booking?.inquiror.personalinfo.firstname} ${dayData.booking?.inquiror.personalinfo.lastname}`
-                          : dayData.isBeforeEndDate
-                            ? `${dayData.nextDayBooking?.inquiror.personalinfo.firstname} ${dayData.nextDayBooking?.inquiror.personalinfo.lastname}`
-                            : dayData.bookingPosition.isEnd
-                              ? '' // Empty content for enddate cell
-                              : '●' // Middle days show bullet
-                        }
-                      </div>
-                    </div>
+                {checkout && !booking && (
+                  <div className={styles.checkout}>
+                    <LogOut size={13} aria-label="Checkout" />
+                    <span>{getGuestName(checkout)}</span>
                   </div>
                 )}
 
                 {/* Selection Handlers */}
-                {dayData.isSelectStart && (
+                {isSelectStart && (
                   <div className={styles.div21}>
                     <div
                       className={styles.div22}
                       title="Click to adjust start date"
                       onClick={(e) => {
                         e.stopPropagation();
-                        onStartDateAdjust?.(dayData.date);
+                        onStartDateAdjust?.(date);
                       }}
                     >
                       <div className={styles.div23}>
@@ -232,14 +122,14 @@ const CalendarMonthView: React.FC<CalendarMonthViewComponentProps> = ({
                   </div>
                 )}
 
-                {dayData.isSelectEnd && (
+                {isSelectEnd && (
                   <div className={styles.div25}>
                     <div
                       className={styles.div26}
                       title="Click to adjust end date"
                       onClick={(e) => {
                         e.stopPropagation();
-                        onEndDateAdjust?.(dayData.date);
+                        onEndDateAdjust?.(date);
                       }}
                     >
                       <div className={styles.div23}>
@@ -251,28 +141,38 @@ const CalendarMonthView: React.FC<CalendarMonthViewComponentProps> = ({
 
                 {/* Price display */}
                 <div className={styles.div27}>
-                  {dayData.isClosed ? (
+                  {isClosed ? (
                     <div className={styles.div28}>
                       Closed
                     </div>
-                  ) : dayData.isBooked ? (
+                  ) : isBooked ? (
                     <div className={styles.div29}>
                       Booked
                     </div>
-                  ) : dayData.price ? (
+                  ) : price ? (
                     <div className={styles.div30}>
                       <div className={styles.div31}>
-                        {dayData.price.amount} {dayData.price.currency}
+                        {price.amount} {price.currency}
                       </div>
                     </div>
                   ) : null}
                 </div>
               </div>
-            ) : (
-              <div className={styles.div32}></div>
-            )}
-          </div>
-        ))}
+              {booking && span > 0 && (
+                <Tooltip title={getBookingLabel(booking)} trigger={['hover', 'click']}>
+                  <button
+                    type="button"
+                    aria-label={getBookingLabel(booking)}
+                    className={styles.banner}
+                    style={{ gridRow: row, gridColumn: `${column} / span ${span}` }}
+                  >
+                    <BookingTag booking={booking} />
+                  </button>
+                </Tooltip>
+              )}
+            </React.Fragment>
+          );
+        })}
       </div>
     </div>
   );

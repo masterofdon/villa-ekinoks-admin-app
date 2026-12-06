@@ -1,0 +1,71 @@
+.tag, .compact {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  gap: 6px;
+  color: var(--olive-dark);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.origin {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 1 auto;
+  max-width: 52%;
+  min-width: 0;
+  gap: 4px;
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: var(--wash);
+  color: var(--ink);
+  font-size: 11px;
+}
+
+.origin[data-brand="bookingdotcom"] { background: #e7efff; color: #003580; }
+.origin[data-brand="airbnb"] { background: #ffeaed; color: #be1b45; }
+.origin[data-brand="airbnb"] svg { color: #ff385c; }
+.origin[data-brand="expedia"] { background: #ffdf4f; color: #191e3b; }
+.origin[data-brand="hotelsdotcom"] { background: #ffe8ed; color: #cc0033; }
+.origin[data-brand="tripadvisor"] { background: #b9f7df; color: #003c2a; }
+.origin[data-brand="whatsapp"] { background: #daf7e5; color: #056640; }
+.origin[data-brand="instagram"] { background: #ffeaf6; color: #af236c; }
+
+.origin svg { flex: none; }
+.name, .source { overflow: hidden; text-overflow: ellipsis; }
+.initials { display: none; }
+
+/* The containing column may be a whole week or a single night. */
+@container (max-width: 185px) {
+  .tag .origin[data-brand] .source { position: absolute; clip-path: inset(50%); width: 1px; }
+  .tag .origin { padding-inline: 3px; }
+  .tag { gap: 4px; font-size: 11px; }
+}
+
+@container (max-width: 83px) {
+  .tag { justify-content: center; gap: 2px; font-size: 10px; }
+  .tag .name { position: absolute; clip-path: inset(50%); width: 1px; }
+  .tag .initials { display: inline; }
+  .tag .origin { padding: 1px 2px; font-size: 10px; }
+  .tag .origin svg { width: 12px; height: 12px; }
+}
+
+@container (max-width: 35px) {
+  .tag { flex-direction: column; line-height: 12px; }
+  .tag .origin { max-width: 100%; }
+}
+
+.compact {
+  justify-content: center;
+  font-size: 9px;
+  line-height: 12px;
+  gap: 2px;
+}
+
+.compact .name, .compact .origin[data-brand] .source { position: absolute; clip-path: inset(50%); width: 1px; }
+.compact .initials { display: inline; }
+.compact .origin { padding: 1px; font-size: 9px; }
+.compact .origin svg { width: 11px; height: 11px; }

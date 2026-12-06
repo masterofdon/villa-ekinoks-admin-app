@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { chatConversationId, liveChatPath } from '@/lib/chat-links';
 import type { GenericApiResponse, TokenizedUser } from '@/types';
 
 export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'https://api.villaekinoks.com/api/v1';
@@ -74,12 +75,23 @@ export const clearSession = (): void => {
   Object.values(KEYS).forEach((key) => localStorage.removeItem(key));
 };
 
+// Carry only a validated conversation ID through sign-in.
+export function loginPath() {
+  const id = window.location.pathname === '/live-chat' && chatConversationId(new URLSearchParams(window.location.search));
+  return id ? `/login?conversationid=${id}` : '/login';
+}
+
+export function afterLoginPath() {
+  const id = window.location.pathname === '/login' && chatConversationId(new URLSearchParams(window.location.search));
+  return id ? liveChatPath(id) : '/dashboard';
+}
+
 // Clears the stored session and sends the user back to the login page
 export const forceLogout = (): void => {
   if (!isBrowser()) return;
   clearSession();
   if (globalThis.location.pathname !== '/login') {
-    globalThis.location.href = '/login';
+    globalThis.location.replace(loginPath());
   }
 };
 

@@ -2,10 +2,11 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Tooltip } from 'antd';
-import { addMonths, getDaysInMonth, getFirstWeekdayOffset, MONTH_NAMES, WEEKDAY_NAMES } from '@/lib/calendar-utils';
+import { BookingTag } from '@/components/calendar/BookingTag';
+import { addMonths, getBookingLabel, getDaysInMonth, getFirstWeekdayOffset, MONTH_NAMES, WEEKDAY_NAMES } from '@/lib/calendar-utils';
 import { formatToYYYYMMDD } from '@/lib/date-utils';
 import type { VillaBookingSummaryView as Stay } from '@/types';
-import { displayDate, guestName, isBooked, staysByNight } from './overview';
+import { displayDate, isBooked, staysByNight } from './overview';
 import ui from './Dashboard.module.css';
 import styles from './StayCalendar.module.css';
 
@@ -30,13 +31,16 @@ export function StayCalendar({ stays, today }: { stays: Stay[]; today: string })
           const day = i + 1;
           const key = formatToYYYYMMDD(new Date(year, month, day));
           const stay = nights.get(key);
-          const label = stay && `${guestName(stay)} · ${isBooked(stay) ? 'Booked' : 'Pending'}`;
+          const label = stay && `${getBookingLabel(stay)} · ${isBooked(stay) ? 'Booked' : 'Pending'}`;
           return (
             <div key={key} style={i === 0 ? { gridColumnStart: start + 1 } : undefined} className={styles.day}
               data-state={stay && (isBooked(stay) ? 'booked' : 'pending')} aria-current={key === today ? 'date' : undefined}>
               {stay ? (
                 <Tooltip title={label}>
-                  <Link href={`/bookings/${stay.id}`} aria-label={`${displayDate(key)}, ${label}`}>{day}</Link>
+                  <Link href={`/bookings/${stay.id}`} aria-label={`${displayDate(key)}, ${label}`}>
+                    {day}
+                    <BookingTag booking={stay} compact />
+                  </Link>
                 </Tooltip>
               ) : <span>{day}</span>}
             </div>

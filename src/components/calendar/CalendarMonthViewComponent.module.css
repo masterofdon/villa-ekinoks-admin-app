@@ -3,7 +3,7 @@
 .div3, .div5 { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .div3 { margin-bottom: 8px; }
 .div4 { font-size: 12px; font-weight: 500; color: var(--subtle); text-align: center; }
-.div6 { height: clamp(78px, 11cqi, 110px); }
+.div5 { grid-auto-rows: clamp(78px, 11cqi, 110px); }
 .div7 {
   position: relative;
   display: flex;
@@ -27,40 +27,33 @@
 .div14 { color: var(--olive-dark); }
 .div15 { color: var(--ink); }
 
-.div16 {
+.banner {
+  container-type: inline-size;
+  align-self: center;
+  min-width: 0;
+  margin-inline: 4px;
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: #ffffffed;
+  box-shadow: 0 1px 2px #303d2214;
+  z-index: 1;
+}
+.banner:focus-visible { outline: 2px solid var(--olive); }
+.div2 .banner { pointer-events: none; }
+
+.checkout {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   position: absolute;
-  left: 0px;
-  right: 0px;
-  top: 29px;
+  inset-inline: 7px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--olive-dark);
+  font-size: 11px;
 }
-
-.div17 {
-  background: var(--olive);
-  padding-top: 0.125rem;
-  padding-bottom: 0.125rem;
-  text-align: center;
-  font-size: 0.75rem;
-  line-height: 1rem;
-  font-weight: 500;
-  color: rgb(255 255 255 / 1);
-}
-
-.div18 {
-  margin-left: 1.5rem;
-}
-
-.div19 {
-  height: 1.25rem;
-  width: 30%;
-}
-
-.div20 {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  padding-left: 0.25rem;
-  padding-right: 0.25rem;
-}
+.checkout svg { flex: none; }
+.checkout span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .div21 {
   position: absolute;
@@ -154,15 +147,15 @@
   color: #535c4f;
 }
 
-.div32 { height: 100%; }
 @container (max-width: 620px) {
   .div3, .div5 { gap: 2px; }
-  .div6 { height: 80px; }
+  .div5 { grid-auto-rows: 80px; }
   .div7 { padding: 4px 2px; }
   .div12 { text-align: center; }
-  .div16 { top: 24px; }
-  .div17, .div28, .div29, .div31 { font-size: clamp(9px, 2.7cqi, 11px); line-height: 14px; }
+  .banner { margin-inline: 2px; padding: 2px 3px; }
+  .checkout { justify-content: center; top: 42%; }
+  .checkout span { display: none; }
+  .div28, .div29, .div31 { font-size: clamp(9px, 2.7cqi, 11px); line-height: 14px; }
   .div30 { justify-content: center; }
   .div31 { overflow-wrap: anywhere; text-align: center; }
-  .div18 { margin-left: 5px; }
 }

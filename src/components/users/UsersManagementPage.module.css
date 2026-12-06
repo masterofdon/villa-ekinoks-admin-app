@@ -1,0 +1,41 @@
+.description, .identity small, .empty { font-size: 13px; color: var(--subtle); font-weight: 400; }
+.empty { padding: 32px var(--panel-padding); text-align: center; }
+.list { list-style: none; }
+.row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 96px 146px;
+  gap: 14px;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  padding: 17px var(--panel-padding);
+}
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  color: var(--olive);
+  background: var(--sage);
+}
+.identity { font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
+.identity p { margin-top: 3px; }
+.badge { justify-self: start; padding: 4px 10px; font-size: 12px; font-weight: 550; border-radius: 20px; }
+.ACTIVE { background: var(--success-soft); color: var(--success); }
+.PENDING { background: var(--sand); color: var(--gold); }
+.EXPIRED { background: var(--danger-soft); color: var(--danger); }
+.INACTIVE { background: var(--wash); color: var(--subtle); }
+.resend { justify-self: end; }
+.form { display: grid; gap: 20px; margin-top: 12px; }
+.form label { display: block; margin-bottom: 9px; }
+.error { color: var(--danger); }
+.actions { display: flex; justify-content: flex-end; gap: 10px; }
+@media (max-width: 700px) {
+  .row { grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; }
+  .resend { grid-column: 2 / -1; justify-self: start; }
+}
+@media (max-width: 440px) {
+  .avatar { display: none; }
+  .row { grid-template-columns: minmax(0, 1fr) auto; }
+  .resend { grid-column: 1 / -1; }
+}

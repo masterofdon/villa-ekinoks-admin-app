@@ -265,6 +265,15 @@
   line-height: 1.25rem;
 }
 
+.origin {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+}
+
+.originError {
+  color: var(--danger);
+}
 
 .span7 {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;

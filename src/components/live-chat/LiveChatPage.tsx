@@ -1,9 +1,11 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { ArrowLeft, MessageCircle, Send } from 'lucide-react';
 import { Input } from '@/components/ui';
-import { useChatInbox, useChatThread } from '@/hooks/api';
+import { useChatConversation, useChatInbox, useChatThread } from '@/hooks/api';
+import { chatConversationId, liveChatPath } from '@/lib/chat-links';
 import { authApi } from '@/lib/services';
 import type { ChatConversation } from '@/types';
 import styles from './LiveChatPage.module.css';
@@ -79,23 +81,30 @@ function Thread({ villaid, conversation, back }: {
 
 export function LiveChatPage() {
   const villaid = authApi.getCurrentVillaAdminUser()?.villa.id ?? '';
+  const selected = chatConversationId(useSearchParams());
   const inbox = useChatInbox(villaid);
-  const [selected, setSelected] = useState<string>();
   const threads = inbox.data?.pages.flat() ?? [];
-  const current = threads.find(item => item.id === selected);
+  const listed = threads.find(item => item.id === selected);
+  const linked = useChatConversation(villaid, listed || inbox.isPending ? '' : selected);
+  const current = listed ?? linked.data;
+  const visibleThreads = current && !listed ? [current, ...threads] : threads;
+
+  function select(id?: string) {
+    window.history.replaceState(null, '', liveChatPath(id));
+  }
 
   if (!villaid) return <p className={styles.empty}>Sign in as a villa admin to view guest conversations.</p>;
 
   return (
-    <div className={styles.layout} data-selected={!!current}>
+    <div className={styles.layout} data-selected={!!selected}>
       <section className={styles.inbox} aria-label="Guest conversations">
         <div className={styles.heading}><h2>Guest conversations</h2></div>
         <div className={styles.list}>
           {inbox.isPending && <p className={styles.empty}>Loading conversations…</p>}
           {inbox.isError && <button className={styles.more} onClick={() => void inbox.refetch()}>Couldn’t load chats. Retry</button>}
-          {inbox.isSuccess && !threads.length && <p className={styles.empty}>New guest messages will appear here.</p>}
-          {threads.map(item => (
-            <button key={item.id} className={styles.row} aria-pressed={item.id === selected} onClick={() => setSelected(item.id)}>
+          {inbox.isSuccess && !visibleThreads.length && <p className={styles.empty}>New guest messages will appear here.</p>}
+          {visibleThreads.map(item => (
+            <button key={item.id} className={styles.row} aria-pressed={item.id === selected} onClick={() => select(item.id)}>
               <strong>{item.email ?? 'Guest'}</strong>
               <time>{timestamp(item.lastmessagedate)}</time>
               <span>{!item.fromguest && 'Team · '}{item.lastmessage}</span>
@@ -106,9 +115,17 @@ export function LiveChatPage() {
             onClick={() => void inbox.fetchNextPage()}>More conversations</button>}
         </div>
       </section>
-      {current
-        ? <Thread key={current.id} villaid={villaid} conversation={current} back={() => setSelected(undefined)} />
-        : <div className={styles.placeholder}><MessageCircle size={36} strokeWidth={1.4} />Select a conversation to reply</div>}
+      {current && <Thread key={current.id} villaid={villaid} conversation={current} back={() => select()} />}
+      {selected && !current && (
+        <section className={styles.thread} aria-label="Conversation">
+          <div className={styles.heading}>
+            <button className={styles.back} onClick={() => select()} aria-label="Back to conversations"><ArrowLeft size={20} /></button>
+            <strong>{linked.isError ? 'Conversation unavailable' : 'Loading conversation…'}</strong>
+          </div>
+          {linked.isError && <button className={styles.more} onClick={() => void linked.refetch()}>Try again</button>}
+        </section>
+      )}
+      {!selected && <div className={styles.placeholder}><MessageCircle size={36} strokeWidth={1.4} />Select a conversation to reply</div>}
     </div>
   );
 }

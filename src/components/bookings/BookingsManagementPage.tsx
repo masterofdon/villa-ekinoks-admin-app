@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useVillaBookings } from '@/hooks/api';
+import { useBookingOrigins, useVillaBookings } from '@/hooks/api';
 import { VillaBookingsFilter, VillaBookingSummaryView, VillaBookingStatus } from '@/types';
 import { formatDisplayDate, formatDateTime, htmlDateToYYYYMMDD, yyyymmddToHtmlDate } from '@/lib/date-utils';
 import { getBookingStatusColor, formatCurrency, calculateBookingNights } from '@/lib/booking-utils';
@@ -69,6 +69,7 @@ function BookingCard({ booking, onClick }: {
       )}
       <div className={styles.metadata}>
         <span><Clock size={13} />Created {formatDateTime(booking.timestamps.creationdate)}</span>
+        {booking.origin && <span>Origin {booking.origin}</span>}
         <span>Booking ID {booking.id}</span>
       </div>
     </Card>
@@ -77,64 +78,83 @@ function BookingCard({ booking, onClick }: {
 
 type BookingsFilterState = Omit<VillaBookingsFilter, 'villaid'>;
 
+function useDebouncedTextFilter(value?: string) {
+  const text = value?.trim() || undefined;
+  const [applied, setApplied] = useState(text);
+
+  useEffect(() => {
+    if (text === applied) return;
+    const timer = setTimeout(() => setApplied(text), 300);
+    return () => clearTimeout(timer);
+  }, [text, applied]);
+
+  // Clear immediately so resetting dates and text sends one unfiltered request.
+  return text ? applied : undefined;
+}
+
+function BookingOriginFilter({ value, onChange }: {
+  value?: string;
+  onChange: (value: string) => void;
+}) {
+  const { data: origins = [], isLoading, isError, refetch } = useBookingOrigins();
+  const selected = origins.find(origin => origin.toLowerCase() === value?.toLowerCase());
+
+  return (
+    <div className={styles.originFilter}>
+      <Label htmlFor="booking-origin-filter">Booking origin</Label>
+      <select id="booking-origin-filter" value={selected ?? value ?? ''}
+        disabled={!value && !origins.length} onChange={event => onChange(event.target.value)}>
+        <option value="">{isLoading ? 'Loading origins…' : 'All origins'}</option>
+        {value && !selected && <option disabled value={value}>{value}</option>}
+        {origins.map(origin => <option key={origin} value={origin}>{origin}</option>)}
+      </select>
+      {isError && (
+        <p role="alert">Couldn’t load origins. <button type="button" onClick={() => refetch()}>Retry</button></p>
+      )}
+    </div>
+  );
+}
+
 const BookingsToolbar: React.FC<{
   filter: BookingsFilterState;
   onFilterChange: React.Dispatch<React.SetStateAction<BookingsFilterState>>;
   onNewBooking: () => void;
 }> = ({ filter, onFilterChange, onNewBooking }) => {
-  const [localQuery, setLocalQuery] = useState(filter.query || '');
-  const [filtersOpen, setFiltersOpen] = useState(Boolean(filter.startdate || filter.enddate));
+  const activeFilters = [filter.startdate, filter.enddate, filter.origin].filter(Boolean).length;
+  const [filtersOpen, setFiltersOpen] = useState(activeFilters > 0);
 
-  // Keep the input in sync when the filter is reset from outside (e.g. empty-state button)
-  const [prevFilterQuery, setPrevFilterQuery] = useState(filter.query);
-  if (filter.query !== prevFilterQuery) {
-    setPrevFilterQuery(filter.query);
-    if ((filter.query || '') !== localQuery.trim()) setLocalQuery(filter.query || '');
-  }
-
-  // Debounce search input before applying it to the filter
-  useEffect(() => {
-    const trimmed = localQuery.trim();
-    if (trimmed === (filter.query || '')) return;
-    const timer = setTimeout(() => {
-      onFilterChange(prev => ({ ...prev, query: trimmed || undefined, page: 0 }));
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [localQuery, filter.query, onFilterChange]);
-
-  const activeDateFilters = (filter.startdate ? 1 : 0) + (filter.enddate ? 1 : 0);
-
-  const handleDateChange = (key: 'startdate' | 'enddate', value: string) => {
-    onFilterChange(prev => ({ ...prev, [key]: htmlDateToYYYYMMDD(value) || undefined, page: 0 }));
+  const changeFilter = (key: 'startdate' | 'enddate' | 'origin' | 'query', value: string) => {
+    onFilterChange(prev => ({ ...prev, [key]: value || undefined, page: 0 }));
   };
 
-  const handleClearDates = () => {
-    onFilterChange(prev => ({ ...prev, startdate: undefined, enddate: undefined, page: 0 }));
+  const clearFilters = () => {
+    onFilterChange(prev => ({ ...prev, startdate: undefined, enddate: undefined, origin: undefined, page: 0 }));
   };
 
   return (
     <SearchToolbar itemsLabel="bookings" placeholder="Search by guest, email or booking ID…"
-      query={localQuery} onQueryChange={setLocalQuery}
+      query={filter.query ?? ''} onQueryChange={value => changeFilter('query', value)}
       filters={filtersOpen && (
         <div className={styles.filters}>
           <div>
             <Label htmlFor="startdate">Start date</Label>
             <Input id="startdate" type="date" value={yyyymmddToHtmlDate(filter.startdate || '')}
-              onChange={event => handleDateChange('startdate', event.target.value)} />
+              onChange={event => changeFilter('startdate', htmlDateToYYYYMMDD(event.target.value))} />
           </div>
           <div>
             <Label htmlFor="enddate">End date</Label>
             <Input id="enddate" type="date" value={yyyymmddToHtmlDate(filter.enddate || '')}
-              onChange={event => handleDateChange('enddate', event.target.value)} />
+              onChange={event => changeFilter('enddate', htmlDateToYYYYMMDD(event.target.value))} />
           </div>
-          <Button variant="outline" onClick={handleClearDates} disabled={!activeDateFilters}>
-            Clear dates
+          <BookingOriginFilter value={filter.origin} onChange={value => changeFilter('origin', value)} />
+          <Button variant="outline" onClick={clearFilters} disabled={!activeFilters}>
+            Clear filters
           </Button>
         </div>
       )}>
       <Button variant={filtersOpen ? 'secondary' : 'outline'} onClick={() => setFiltersOpen(open => !open)}
         aria-expanded={filtersOpen}>
-        <Filter size={16} /> Filters {activeDateFilters > 0 && <span>({activeDateFilters})</span>}
+        <Filter size={16} /> Filters {activeFilters > 0 && <span>({activeFilters})</span>}
       </Button>
       <Button onClick={onNewBooking}><Plus size={16} /> New Booking</Button>
     </SearchToolbar>
@@ -145,26 +165,28 @@ export const BookingsManagementPage: React.FC<{
   mode?: 'modal' | 'navigation';
 }> = ({ mode = 'navigation' }) => {
   const router = useRouter();
-  const [filter, setFilter] = useState<Omit<VillaBookingsFilter, 'villaid'>>({
+  const [filter, setFilter] = useState<BookingsFilterState>({
     page: 0,
     size: 10000,
   });
 
-  const [selectedBooking, setSelectedBooking] = useState<VillaBookingSummaryView | null>(null);
+  const [selectedBookingId, setSelectedBookingId] = useState<string | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
 
-  const { data: bookingsData, isLoading, error } = useVillaBookings(filter);
+  const query = useDebouncedTextFilter(filter.query);
+  const { data: bookingsData, isLoading, error } = useVillaBookings({ ...filter, query });
+  const selectedBooking = selectedBookingId && bookingsData?.content.find(booking => booking.id === selectedBookingId);
 
   const handleBookingClick = (booking: VillaBookingSummaryView) => {
     if (mode === 'navigation') {
       router.push(`/bookings/${booking.id}`);
     } else {
-      setSelectedBooking(booking);
+      setSelectedBookingId(booking.id);
     }
   };
 
   const handleBackToList = () => {
-    setSelectedBooking(null);
+    setSelectedBookingId(null);
   };
 
   const handleStatusChange = async (bookingId: string, newStatus: VillaBookingStatus) => {
@@ -172,20 +194,7 @@ export const BookingsManagementPage: React.FC<{
     console.log('Updating booking status:', bookingId, newStatus);
 
     if (newStatus === 'CANCELLED') {
-      setSelectedBooking(null);
-      return;
-    }
-
-    // Update the selected booking if it's the one being changed
-    if (selectedBooking && selectedBooking.id === bookingId) {
-      setSelectedBooking({
-        ...selectedBooking,
-        status: newStatus,
-        timestamps: {
-          ...selectedBooking.timestamps,
-          lastupdate: Date.now()
-        }
-      });
+      setSelectedBookingId(null);
     }
   };
 
@@ -195,7 +204,7 @@ export const BookingsManagementPage: React.FC<{
   };
 
   const handleDeleteBooking = (bookingId: string) => {
-    setSelectedBooking(null);
+    setSelectedBookingId(null);
   };
 
   // If a booking is selected and we're in modal mode, show the details page
@@ -211,7 +220,7 @@ export const BookingsManagementPage: React.FC<{
     );
   }
 
-  const hasFilters = filter.query || filter.startdate || filter.enddate;
+  const hasFilters = query || filter.origin || filter.startdate || filter.enddate;
   return (
     <>
       <BookingsToolbar filter={filter} onFilterChange={setFilter} onNewBooking={() => setIsCreateModalOpen(true)} />

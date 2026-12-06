@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useLogin, useVerifyLogin } from '@/hooks/api';
+import { afterLoginPath } from '@/lib/auth-session';
 import { Button } from '@/components/ui/Button';
 import { Input, Label } from '@/components/ui';
 import { AuthSplitLayout } from '@/components/auth/AuthSplitLayout';
@@ -47,7 +48,7 @@ export default function LoginPage() {
     try {
       const response = await loginMutation.mutateAsync({
         login: login.trim(),
-        password: password.trim()
+        password
       });
       console.log('Login response:', response);
       setRequestId(response.requestid);
@@ -73,7 +74,7 @@ export default function LoginPage() {
         requestid: requestId,
         code,
       });
-      router.push('/dashboard');
+      router.replace(afterLoginPath());
     } catch (error) {
       console.error('Verification failed:', error);
       setErrors({ general: 'Verification failed. Please check your code.' });

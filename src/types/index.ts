@@ -42,6 +42,19 @@ export type VillaAdminUser = AppUser & {
   villa: Villa;
 };
 
+export type VillaAdminSummary = {
+  id: string;
+  email: string;
+  status: 'ACTIVE' | 'INACTIVE' | 'PENDING' | 'EXPIRED';
+  expirationdate: number | null;
+};
+
+export type SetFirstPassword = {
+  passwordsetrequestid: string;
+  newpassword: string;
+  confirmpassword: string;
+};
+
 export type TokenizedUser = {
   accesstoken: string;
   refreshtoken: string;
@@ -201,6 +214,7 @@ export type Sort = {
 // Calendar Management Types
 export type SimpleVillaBooking = {
   id: string;
+  origin?: string | null;
   bookingcode: string;
   startdate: string;
   enddate: string;
@@ -281,6 +295,7 @@ export type VillaBookingAdditionalService = {
 export type VillaBookingSummaryView = {
   id: string;
   bookingcode: string;
+  origin?: string | null;
   timestamps: VillaBookingTimestamps;
   startdate: string; // YYYYMMDD format
   enddate: string; // YYYYMMDD format
@@ -298,6 +313,7 @@ export type VillaBookingsFilter = {
   startdate?: string; // optional YYYYMMDD format
   enddate?: string; // optional YYYYMMDD format
   query?: string; // optional free text search
+  origin?: string;
   page: number;
   size: number;
 };
@@ -713,6 +729,7 @@ export type Create_VillaBookingManual_WC_MLS_XAction = {
   enddate: string;
   numberofguests: number;
   numberofchildren: number;
+  origin?: string;
   totalamount: string;
   totalamountcurrency: string;
   additionalservices: Create_VillaBookingAdditionalService_WC_MLS_XAction[];

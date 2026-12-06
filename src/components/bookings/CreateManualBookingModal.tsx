@@ -10,6 +10,7 @@ import { Card, CardHeader, CardTitle, CardContent, Input, Label } from '@/compon
 import { Button } from '@/components/ui/Button';
 import { X, Plus, Trash2 } from 'lucide-react';
 import { htmlDateToYYYYMMDD } from '@/lib/date-utils';
+import { BookingOriginInput } from './BookingOriginInput';
 import styles from './CreateManualBookingModal.module.css';
 
 interface CreateManualBookingModalProps {
@@ -39,6 +40,7 @@ export const CreateManualBookingModal: React.FC<CreateManualBookingModalProps> =
     enddate: '',
     numberofguests: 1,
     numberofchildren: 0,
+    origin: '',
     totalamount: '',
     totalamountcurrency: 'EUR',
   });
@@ -142,6 +144,7 @@ export const CreateManualBookingModal: React.FC<CreateManualBookingModalProps> =
         enddate: htmlDateToYYYYMMDD(formData.enddate),
         numberofguests: formData.numberofguests,
         numberofchildren: formData.numberofchildren,
+        origin: formData.origin.trim() || undefined,
         totalamount: formData.totalamount.trim(),
         totalamountcurrency: formData.totalamountcurrency.trim().toUpperCase(),
         additionalservices: services,
@@ -160,6 +163,7 @@ export const CreateManualBookingModal: React.FC<CreateManualBookingModalProps> =
         enddate: '',
         numberofguests: 1,
         numberofchildren: 0,
+        origin: '',
         totalamount: '',
         totalamountcurrency: 'EUR',
       });
@@ -371,6 +375,17 @@ export const CreateManualBookingModal: React.FC<CreateManualBookingModalProps> =
                     {errors.numberofchildren && (
                       <p className={styles.p}>{errors.numberofchildren}</p>
                     )}
+                  </div>
+
+                  <div className={styles.div4}>
+                    <Label htmlFor="origin">Booking Origin (optional)</Label>
+                    <BookingOriginInput
+                      id="origin"
+                      value={formData.origin}
+                      onChange={value => handleChange('origin', value)}
+                      disabled={createManualBookingMutation.isPending}
+                      className={styles.input}
+                    />
                   </div>
                 </div>
               </div>
