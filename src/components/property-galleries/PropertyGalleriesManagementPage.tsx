@@ -8,7 +8,7 @@ import { Card, CardContent } from '@/components/ui';
 import { SearchToolbar } from '@/components/ui/SearchToolbar';
 import { Button } from '@/components/ui/Button';
 import { Plus, Images, AlertTriangle, ChevronRight, ImageIcon, GripVertical, Save, Trash2 } from 'lucide-react';
-import { CreatePropertyGalleryModal } from './CreatePropertyGalleryModal';
+import { CreatePropertyGalleryDrawer } from './CreatePropertyGalleryDrawer';
 import { AuthImage } from '@/components/ui/AuthImage';
 import styles from './PropertyGalleriesManagementPage.module.css';
 
@@ -81,7 +81,7 @@ const GalleryCard: React.FC<{
 export const PropertyGalleriesManagementPage: React.FC = () => {
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState('');
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [isCreateDrawerOpen, setIsCreateDrawerOpen] = useState(false);
   const [orderedGalleries, setOrderedGalleries] = useState<PropertyGallery[]>([]);
   const [hasOrderChanged, setHasOrderChanged] = useState(false);
   const [draggingId, setDraggingId] = useState<string | null>(null);
@@ -100,9 +100,9 @@ export const PropertyGalleriesManagementPage: React.FC = () => {
     setHasOrderChanged(false);
   }, [data]);
 
-  const handleModalSuccess = () => {
+  const handleDrawerSuccess = () => {
     setSearchQuery('');
-    setIsCreateModalOpen(false);
+    setIsCreateDrawerOpen(false);
     refetch();
   };
 
@@ -238,7 +238,7 @@ export const PropertyGalleriesManagementPage: React.FC = () => {
           </Button>
         )}
         <Button
-          onClick={() => setIsCreateModalOpen(true)}
+          onClick={() => setIsCreateDrawerOpen(true)}
           className={styles.newGallery}
         >
           <Plus className={styles.plus} />
@@ -254,7 +254,7 @@ export const PropertyGalleriesManagementPage: React.FC = () => {
               Create your first gallery to start showcasing your villa.
             </p>
             <Button
-              onClick={() => setIsCreateModalOpen(true)}
+              onClick={() => setIsCreateDrawerOpen(true)}
               className={styles.newGallery}
             >
               <Plus className={styles.plus} />
@@ -286,10 +286,10 @@ export const PropertyGalleriesManagementPage: React.FC = () => {
           </ol>
         )}
       </div>
-      <CreatePropertyGalleryModal
-        isOpen={isCreateModalOpen}
-        onClose={() => setIsCreateModalOpen(false)}
-        onSuccess={handleModalSuccess}
+      <CreatePropertyGalleryDrawer
+        isOpen={isCreateDrawerOpen}
+        onClose={() => setIsCreateDrawerOpen(false)}
+        onSuccess={handleDrawerSuccess}
       />
 
       {confirmDeleteId && (

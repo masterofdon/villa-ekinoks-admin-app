@@ -11,7 +11,8 @@ import { ChevronRight, Calendar, Users, CreditCard, Clock, Filter, Moon, Plus } 
 import { Button } from '@/components/ui/Button';
 import { SearchToolbar } from '@/components/ui/SearchToolbar';
 import { BookingDetailsPage } from './BookingDetailsPage';
-import { CreateManualBookingModal } from './CreateManualBookingModal';
+import { BookingPeriodFilter, bookingYearRange } from './BookingPeriodFilter';
+import { CreateManualBookingDrawer } from './CreateManualBookingDrawer';
 import styles from './BookingsManagementPage.module.css';
 
 function BookingCard({ booking, onClick }: {
@@ -59,9 +60,9 @@ function BookingCard({ booking, onClick }: {
           <h3>Additional services</h3>
           {booking.services.map((service, index) => (
             <p key={index}>
-              <span>{service.item.name} × {service.quantity}</span>
+              <span>{service.item.name === 'special_discount' ? 'Stay campaign discount' : `${service.item.name} × ${service.quantity}`}</span>
               <span>{service.payment
-                ? formatCurrency((Number(service.item.price.amount) * service.quantity).toString(), service.payment.currency)
+                ? formatCurrency((Number(service.item.price.amount) * service.quantity).toString(), service.item.price.currency)
                 : '—'}</span>
             </p>
           ))}
@@ -120,7 +121,7 @@ const BookingsToolbar: React.FC<{
   onFilterChange: React.Dispatch<React.SetStateAction<BookingsFilterState>>;
   onNewBooking: () => void;
 }> = ({ filter, onFilterChange, onNewBooking }) => {
-  const activeFilters = [filter.startdate, filter.enddate, filter.origin].filter(Boolean).length;
+  const activeFilters = [filter.startdate || filter.enddate, filter.origin].filter(Boolean).length;
   const [filtersOpen, setFiltersOpen] = useState(activeFilters > 0);
 
   const changeFilter = (key: 'startdate' | 'enddate' | 'origin' | 'query', value: string) => {
@@ -136,6 +137,8 @@ const BookingsToolbar: React.FC<{
       query={filter.query ?? ''} onQueryChange={value => changeFilter('query', value)}
       filters={filtersOpen && (
         <div className={styles.filters}>
+          <BookingPeriodFilter startdate={filter.startdate} enddate={filter.enddate}
+            onChange={(startdate, enddate) => onFilterChange(prev => ({ ...prev, startdate, enddate, page: 0 }))} />
           <div>
             <Label htmlFor="startdate">Start date</Label>
             <Input id="startdate" type="date" value={yyyymmddToHtmlDate(filter.startdate || '')}
@@ -165,13 +168,14 @@ export const BookingsManagementPage: React.FC<{
   mode?: 'modal' | 'navigation';
 }> = ({ mode = 'navigation' }) => {
   const router = useRouter();
-  const [filter, setFilter] = useState<BookingsFilterState>({
+  const [filter, setFilter] = useState<BookingsFilterState>(() => ({
+    ...bookingYearRange(),
     page: 0,
     size: 10000,
-  });
+  }));
 
   const [selectedBookingId, setSelectedBookingId] = useState<string | null>(null);
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [isCreateDrawerOpen, setIsCreateDrawerOpen] = useState(false);
 
   const query = useDebouncedTextFilter(filter.query);
   const { data: bookingsData, isLoading, error } = useVillaBookings({ ...filter, query });
@@ -223,7 +227,7 @@ export const BookingsManagementPage: React.FC<{
   const hasFilters = query || filter.origin || filter.startdate || filter.enddate;
   return (
     <>
-      <BookingsToolbar filter={filter} onFilterChange={setFilter} onNewBooking={() => setIsCreateModalOpen(true)} />
+      <BookingsToolbar filter={filter} onFilterChange={setFilter} onNewBooking={() => setIsCreateDrawerOpen(true)} />
       {error ? (
         <Card><CardContent className={styles.empty}>
           <h2 role="alert">Could not load bookings</h2>
@@ -245,8 +249,8 @@ export const BookingsManagementPage: React.FC<{
           {hasFilters && <Button variant="outline" onClick={() => setFilter({ page: 0, size: filter.size })}>Clear filters</Button>}
         </CardContent></Card>
       )}
-      <CreateManualBookingModal isOpen={isCreateModalOpen}
-        onClose={() => setIsCreateModalOpen(false)} onSuccess={() => setIsCreateModalOpen(false)} />
+      <CreateManualBookingDrawer isOpen={isCreateDrawerOpen} preserveDraft
+        onClose={() => setIsCreateDrawerOpen(false)} onSuccess={() => setIsCreateDrawerOpen(false)} />
     </>
   );
 };

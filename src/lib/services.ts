@@ -8,6 +8,7 @@ import type {
   TokenizedUser,
   AppUser,
   VillaAdminUser,
+  VillaAdminAction,
   VillaAdminSummary,
   SetFirstPassword,
   GenericApiResponse,
@@ -26,6 +27,8 @@ import type {
   VillaBookingsFilter,
   Create_GuestbookEntry_WC_MLS_XAction,
   Get_GuestbookEntries_WC_MLS_XAction_Response,
+  SpecialDiscount,
+  Save_SpecialDiscount_WC_MLS_XAction,
   Get_DiscountCode_WC_MLS_XAction_Response,
   Create_DiscountCode_WC_MLS_XAction,
   Create_DiscountCode_WC_MLS_XAction_Response,
@@ -92,6 +95,12 @@ export const villaAdminsApi = {
       `/villa-admin-users/${id}/resend-invitation`, null, { params: { villaid } }
     );
     return response.data.object;
+  },
+
+  manage: async (villaid: string, id: string, action: VillaAdminAction) => {
+    await api.post<GenericApiResponse<VillaAdminSummary | null>>(
+      `/villa-admin-users/${id}/${action}`, null, { params: { villaid } }
+    );
   },
 
   setFirstPassword: async (data: SetFirstPassword) => {
@@ -292,6 +301,7 @@ export const villaBookingsApi = {
       villaid: filter.villaid,
       page: filter.page,
       size: filter.size,
+      sort: 'startdate,enddate,id,asc',
     };
 
     if (filter.startdate) {
@@ -366,6 +376,24 @@ export const guestbookApi = {
   },
   create: async (entry: Create_GuestbookEntry_WC_MLS_XAction) => {
     const response = await api.post<GenericApiResponse<{ id: string }>>('/guestbook-entries', entry);
+    return response.data.object;
+  },
+};
+
+export const specialDiscountsApi = {
+  list: async (villaid: string) => {
+    const response = await api.get<GenericApiResponse<{ discounts: SpecialDiscount[] }>>(
+      '/special-discounts', { params: { villaid } },
+    );
+    return response.data.object.discounts;
+  },
+
+  save: async (request: Save_SpecialDiscount_WC_MLS_XAction, id?: string) => {
+    const response = await api.request<GenericApiResponse<{ id: string }>>({
+      method: id ? 'PUT' : 'POST',
+      url: id ? `/special-discounts/${id}` : '/special-discounts',
+      data: request,
+    });
     return response.data.object;
   },
 };

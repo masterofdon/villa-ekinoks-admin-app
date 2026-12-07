@@ -8,7 +8,6 @@
 .nextStay { margin-left: 8px; color: var(--olive); font-size: 13px; font-weight: 550; }
 .nextStay:hover { text-decoration: underline; }
 .select {
-  position: relative;
   margin-left: 8px;
   color: #404738;
   background: white;
@@ -16,16 +15,14 @@
   border: 1px solid #dfe2d9;
 }
 .select select {
-  appearance: none;
-  background: transparent;
+  background-color: transparent;
   cursor: pointer;
   font-size: 13px;
   font-weight: 550;
   height: 32px;
-  padding: 0 32px 0 12px;
+  padding-left: 12px;
   border-radius: inherit;
 }
-.select svg { position: absolute; right: 9px; top: 9px; pointer-events: none; }
 .help { width: min(310px, 75vw); color: #545c50; font-size: 13px; }
 .cards, .details { display: grid; gap: var(--gap); }
 .cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -160,8 +157,7 @@
   .toolbar h2 { font-size: 16px; }
   .nextStay { order: 1; width: 100%; margin: 0; text-align: right; }
   .select { margin-left: 4px; }
-  .select select { padding: 0 22px 0 7px; font-size: 12px; }
-  .select svg { right: 5px; }
+  .select select { padding-left: 7px; font-size: 12px; }
   .cards { gap: 10px; }
   .label { font-size: 12px; gap: 6px; }
   .label > span { width: 26px; height: 26px; }

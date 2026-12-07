@@ -1,61 +1,6 @@
-.div {
-  position: fixed;
-  inset: 0px;
-  z-index: 50;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background-color: rgb(23 29 18 / .48);
-  padding: 1rem;
-}
-
-.div2 {
-  max-height: 90dvh;
-  width: 100%;
-  max-width: 28rem;
-  overflow-y: auto;
-  border-radius: var(--curve);
-  background-color: rgb(255 255 255 / 1);
-  box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
-}
-
-.card {
-  border-width: 0px;
-  box-shadow: none;
-}
-
-.cardHeader {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  padding-bottom: 1rem;
-}
-.cardHeader > :not([hidden]) ~ :not([hidden]) {
-  margin-top: 0;
-  margin-bottom: 0;
-}
-
-.cardTitle {
-  font-size: 1.25rem;
-  line-height: 1.75rem;
-  font-weight: 600;
-}
-
-.button {
-  height: 2rem;
-  width: 2rem;
-  padding: 0px;
-}
-
 .x {
   height: 1rem;
   width: 1rem;
-}
-
-.cardContent > :not([hidden]) ~ :not([hidden]) {
-  margin-top: 1.5rem;
-  margin-bottom: 0;
 }
 
 .form > :not([hidden]) ~ :not([hidden]) {
@@ -160,17 +105,6 @@
   color: var(--subtle);
 }
 
-.calendar {
-  pointer-events: none;
-  position: absolute;
-  right: 0.75rem;
-  top: 50%;
-  height: 1rem;
-  width: 1rem;
-  transform: translate(0, -50%) rotate(0) skewX(0) skewY(0) scaleX(1) scaleY(1);
-  color: #858e7f;
-}
-
 .p2 {
   font-size: 0.75rem;
   line-height: 1rem;
@@ -183,35 +117,4 @@
   border-color: #efd1ca;
   background-color: var(--danger-soft);
   padding: 0.75rem;
-}
-
-.div8 {
-  display: flex;
-  gap: 0.75rem;
-  padding-top: 1rem;
-}
-
-.button7 {
-  flex: 1 1 0%;
-}
-
-.div9 {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.div10 {
-  height: 1rem;
-  width: 1rem;
-  animation: spin 1s linear infinite;
-  border-radius: 9999px;
-  border-bottom-width: 2px;
-  border-color: rgb(255 255 255 / 1);
-}
-
-@keyframes spin {
-  to {
-  transform: rotate(360deg)
-  }
 }

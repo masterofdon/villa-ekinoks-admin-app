@@ -5,8 +5,8 @@ import { useDiscountCodes, useUpdateDiscountCodeStatus } from '@/hooks/api';
 import { DiscountCode, DiscountType, DiscountCodeStatus, DiscountCodeUsageType } from '@/types';
 import { Card, CardContent } from '@/components/ui';
 import { ManagementPanel } from '@/components/ui/ManagementPanel';
-import { Percent, DollarSign, Clock, Users, CheckCircle, XCircle, ChevronDown } from 'lucide-react';
-import { CreateDiscountCodeModal } from './CreateDiscountCodeModal';
+import { Percent, DollarSign, Clock, Users, CheckCircle, XCircle } from 'lucide-react';
+import { CreateDiscountCodeDrawer } from './CreateDiscountCodeDrawer';
 import { notification } from 'antd';
 import styles from './DiscountCodesManagementPage.module.css';
 
@@ -94,7 +94,7 @@ const StatusDropdown: React.FC<{
         className={styles.button}
       >
         <DiscountStatusBadge status={discountCode.status} />
-        <ChevronDown className={styles.checkCircle} />
+        <span className="dropdown-arrow" aria-hidden />
       </button>
       
       {isOpen && (
@@ -211,13 +211,13 @@ const DiscountCodeCard: React.FC<{
 
 export const DiscountCodesManagementPage: React.FC = () => {
   const [query, setQuery] = useState('');
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [isCreateDrawerOpen, setIsCreateDrawerOpen] = useState(false);
   const { data: discountCodesResponse, isLoading, error, refetch } = useDiscountCodes();
   const updateStatusMutation = useUpdateDiscountCodeStatus();
 
   const handleCreateSuccess = () => {
     setQuery('');
-    setIsCreateModalOpen(false);
+    setIsCreateDrawerOpen(false);
     refetch(); // Refetch the discount codes list
   };
 
@@ -248,7 +248,7 @@ export const DiscountCodesManagementPage: React.FC = () => {
         query={query}
         onQueryChange={setQuery}
         createLabel="Create Discount Code"
-        onCreate={() => setIsCreateModalOpen(true)}
+        onCreate={() => setIsCreateDrawerOpen(true)}
         isLoading={isLoading}
         error={error}
         onRetry={() => refetch()}
@@ -269,9 +269,9 @@ export const DiscountCodesManagementPage: React.FC = () => {
         )}
       </ManagementPanel>
 
-      <CreateDiscountCodeModal
-        isOpen={isCreateModalOpen}
-        onClose={() => setIsCreateModalOpen(false)}
+      <CreateDiscountCodeDrawer
+        isOpen={isCreateDrawerOpen}
+        onClose={() => setIsCreateDrawerOpen(false)}
         onSuccess={handleCreateSuccess}
       />
     </>

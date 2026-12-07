@@ -20,7 +20,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 **Do not add or modify test code unless the user explicitly requests it.**
 
-Staff manage bookings, pricing and villa operations here. The guest website uses React and Vite, with a future move to Next.js planned. Both clients share the Spring Boot service in `villa-ekinoks-api`.
+Staff manage bookings, pricing and villa operations here. The production guest website is the Next.js app in `villa-ekinoks-webapp-v2`. Both clients share the Spring Boot service in `villa-ekinoks-api`.
 
 - Keep App Router routes in `src/app` and feature UI in `src/components`. Follow `src/components/discount-codes` for typed props, named exports and colocated CSS Modules.
 - Use `'use client'` where hooks, browser APIs or interactivity require it. Reuse controls from `src/components/ui` and design tokens from `src/app/globals.css`.

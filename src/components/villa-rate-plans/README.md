@@ -10,8 +10,8 @@ This directory contains components for managing villa rate plans, which allow dy
 - Shows rate plan cards with condition and application details
 - Handles loading and error states
 
-### CreateVillaRatePlanModal
-- Modal form for creating new villa rate plans
+### CreateVillaRatePlanDrawer
+- Right-side drawer for creating new villa rate plans
 - Validates form inputs including date ranges and numeric values
 - Supports different condition types (guest count, stay duration)
 - Allows various application methods (per guest, per day, etc.)

@@ -12,8 +12,8 @@ Main management page that displays a list of all serviceable items with features
 - **Statistics**: Shows total items, active/inactive counts
 - **Responsive Design**: Works on desktop and mobile devices
 
-### CreateServicableItemModal
-Modal component for creating new serviceable items with form validation:
+### CreateServicableItemDrawer
+Right-side drawer for creating new serviceable items with form validation:
 - **Name**: Service name (required)
 - **Description**: Detailed service description (required) 
 - **Icon URL**: Optional icon/image URL for the service

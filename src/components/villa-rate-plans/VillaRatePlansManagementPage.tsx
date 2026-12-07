@@ -11,7 +11,7 @@ import {
 } from '@/types';
 import { Button } from '@/components/ui/Button';
 import { Plus, Calculator, Trash2, Calendar, Users, Clock, DollarSign, Percent } from 'lucide-react';
-import { CreateVillaRatePlanModal } from './CreateVillaRatePlanModal';
+import { CreateVillaRatePlanDrawer } from './CreateVillaRatePlanDrawer';
 import { notification, App } from 'antd';
 import styles from './VillaRatePlansManagementPage.module.css';
 
@@ -190,7 +190,7 @@ const VillaRatePlanListItem: React.FC<{
 };
 
 const VillaRatePlansManagementPage: React.FC = () => {
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [isCreateDrawerOpen, setIsCreateDrawerOpen] = useState(false);
   const [selectedItems, setSelectedItems] = useState<string[]>([]);
   const [isBulkDeleting, setIsBulkDeleting] = useState(false);
   const { modal } = App.useApp();
@@ -280,7 +280,7 @@ const VillaRatePlansManagementPage: React.FC = () => {
   };
 
   const handleCreateSuccess = () => {
-    setIsCreateModalOpen(false);
+    setIsCreateDrawerOpen(false);
     notification.success({
       message: 'Rate Plan Created',
       description: 'New rate plan has been created successfully.',
@@ -301,7 +301,7 @@ const VillaRatePlansManagementPage: React.FC = () => {
       <div className={styles.toolbar}>
         <p className={styles.p2}>Adjust prices by guest count or length of stay.</p>
         <Button
-          onClick={() => setIsCreateModalOpen(true)}
+          onClick={() => setIsCreateDrawerOpen(true)}
         >
           <Plus className={styles.plus} />
           Create Rate Plan
@@ -412,7 +412,7 @@ const VillaRatePlansManagementPage: React.FC = () => {
           </p>
           <div className={styles.div28}>
             <Button 
-              onClick={() => setIsCreateModalOpen(true)}
+              onClick={() => setIsCreateDrawerOpen(true)}
                 >
               <Plus className={styles.plus} />
               Create Rate Plan
@@ -421,10 +421,10 @@ const VillaRatePlansManagementPage: React.FC = () => {
         </div>
       )}
 
-      {/* Create Rate Plan Modal */}
-      <CreateVillaRatePlanModal
-        open={isCreateModalOpen}
-        onCancel={() => setIsCreateModalOpen(false)}
+      {/* Create Rate Plan Drawer */}
+      <CreateVillaRatePlanDrawer
+        open={isCreateDrawerOpen}
+        onCancel={() => setIsCreateDrawerOpen(false)}
         onSuccess={handleCreateSuccess}
       />
     </div>

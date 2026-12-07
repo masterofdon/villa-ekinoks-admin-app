@@ -42,10 +42,14 @@ export type VillaAdminUser = AppUser & {
   villa: Villa;
 };
 
+export type VillaAdminAction = 'deactivate' | 'reactivate' | 'cancel-invitation';
+
 export type VillaAdminSummary = {
   id: string;
   email: string;
+  owner: boolean;
   status: 'ACTIVE' | 'INACTIVE' | 'PENDING' | 'EXPIRED';
+  canreactivate: boolean;
   expirationdate: number | null;
 };
 
@@ -422,6 +426,35 @@ export type DiscountCodeTimestamps = {
 }
 
 export type DiscountType = "PERCENTAGE" | "FIXED_AMOUNT";
+
+export type CampaignText = {
+  name?: string | null;
+  description?: string | null;
+};
+
+type CampaignContent = CampaignText & {
+  translations?: Record<string, CampaignText>;
+  coverimageid?: string | null;
+};
+
+export type SpecialDiscount = CampaignContent & {
+  id: string;
+  coverimageurl?: string | null;
+  startperiod: string;
+  endperiod: string;
+  discounttype: DiscountType;
+  value: string;
+  active: boolean;
+};
+
+export type Save_SpecialDiscount_WC_MLS_XAction = CampaignContent & {
+  villaid: string;
+  startperiod: string;
+  endperiod: string;
+  type: DiscountType;
+  value: string;
+  active: boolean;
+};
 
 export type DiscountCodeStatus = "ACTIVE" | "INACTIVE" | "EXPIRED";
 

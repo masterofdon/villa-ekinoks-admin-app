@@ -20,8 +20,8 @@ The main management page that displays:
 - Add new parity rate functionality
 - Empty state when no parity rates exist
 
-### CreateParityRateModal
-Modal component for creating new parity rates:
+### CreateParityRateDrawer
+Right-side drawer for creating new parity rates:
 - Dropdown selection for source and target currencies
 - Numeric input for exchange rate (up to 4 decimal places)
 - Validation to prevent same currency pairs

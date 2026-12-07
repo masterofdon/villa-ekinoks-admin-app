@@ -1,14 +1,16 @@
 import { useEffect } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { chatApi, villaAdminsApi, authApi, dashboardApi, villasApi, villaPricingApi, villaStatsApi, villaBookingsApi, guestbookApi, discountCodesApi, servicableItemsApi, villaFacilitiesApi, villaNearbyServicesApi, propertyGalleriesApi, villaRatePlansApi, parityRatesApi, propertyRentablesApi } from '@/lib/services';
+import { chatApi, villaAdminsApi, authApi, dashboardApi, villasApi, villaPricingApi, villaStatsApi, villaBookingsApi, guestbookApi, specialDiscountsApi, discountCodesApi, servicableItemsApi, villaFacilitiesApi, villaNearbyServicesApi, propertyGalleriesApi, villaRatePlansApi, parityRatesApi, propertyRentablesApi } from '@/lib/services';
 import { createUploadProgressSSE, getStageMessage } from '@/lib/upload-progress-sse';
 import type {
   UploadJob,
+  VillaAdminAction,
   UpdateVillaRequest,
   Page,
   VillaBookingsFilter,
   VillaBookingSummaryView,
   Create_GuestbookEntry_WC_MLS_XAction,
+  Save_SpecialDiscount_WC_MLS_XAction,
   Create_DiscountCode_WC_MLS_XAction,
   Update_DiscountCodeStatus_WC_MLS_XAction,
   Create_ServiceableItem_WC_MLS_XAction,
@@ -44,6 +46,15 @@ export const useAdminInvitation = (villaid: string) => {
     mutationFn: (request: { email: string } | { id: string }) =>
       'email' in request ? villaAdminsApi.invite(villaid, request.email) : villaAdminsApi.resend(villaid, request.id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['villa-admins', villaid] }),
+  });
+};
+
+export const useManageVillaAdmin = (villaid: string) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, action }: { id: string; action: VillaAdminAction }) =>
+      villaAdminsApi.manage(villaid, id, action),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['villa-admins', villaid] }),
   });
 };
 
@@ -344,6 +355,21 @@ export function useCreateGuestbookEntry(villaid: string) {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: guestbookKey(villaid) }),
   });
 }
+
+export const useSpecialDiscounts = (villaid: string) => useQuery({
+  queryKey: ['special-discounts', villaid],
+  queryFn: () => specialDiscountsApi.list(villaid),
+  enabled: !!villaid && authApi.isAuthenticated(),
+});
+
+export const useSaveSpecialDiscount = (villaid: string) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...fields }: Omit<Save_SpecialDiscount_WC_MLS_XAction, 'villaid'> & { id?: string }) =>
+      specialDiscountsApi.save({ ...fields, villaid }, id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['special-discounts', villaid] }),
+  });
+};
 
 // Discount Codes hooks
 export const useDiscountCodes = () => {

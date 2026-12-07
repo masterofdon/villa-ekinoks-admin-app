@@ -1,10 +1,6 @@
 import { getDaysInMonth } from '@/lib/calendar-utils';
-import { formatToYYYYMMDD, parseYYYYMMDD, villaTimeZone } from '@/lib/date-utils';
+import { formatToYYYYMMDD, parseYYYYMMDD } from '@/lib/date-utils';
 import type { VillaBookingSummaryView as Stay } from '@/types';
-
-export function villaToday(now: Date) {
-  return new Intl.DateTimeFormat('sv-SE', { timeZone: villaTimeZone }).format(now).replace(/-/g, '');
-}
 
 export function displayDate(value: string) {
   return parseYYYYMMDD(value).toLocaleDateString('en-GB', {

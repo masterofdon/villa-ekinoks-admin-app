@@ -4,7 +4,7 @@ import React from 'react';
 import { useRouter } from 'next/navigation';
 import { Avatar, Badge, Dropdown } from 'antd';
 import type { MenuProps } from 'antd';
-import { CalendarDays, ChevronDown, LogOut, Menu, MessageSquare, PanelLeft, Settings } from 'lucide-react';
+import { CalendarDays, LogOut, Menu, MessageSquare, PanelLeft, Settings } from 'lucide-react';
 import { authApi } from '@/lib/services';
 import { useChatEvents, useChatUnreadCount, useCurrentUser, useLogout } from '@/hooks/api';
 import { villaTimeZone } from '@/lib/date-utils';
@@ -109,7 +109,7 @@ const TopBar = ({ collapsed, toggleSidebar, openNavigation }: TopBarProps) => {
             {initials}
           </Avatar>
           <span className={styles.name}>{displayName}</span>
-          <ChevronDown className={styles.chevronDown} />
+          <span className="dropdown-arrow" aria-hidden />
         </button>
       </Dropdown>
     </header>

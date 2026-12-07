@@ -1,3 +1,3 @@
 export { VillaFacilitiesManagementPage } from './VillaFacilitiesManagementPage';
-export { CreateVillaFacilityModal } from './CreateVillaFacilityModal';
-export { CreateVillaNearbyServiceModal } from './CreateVillaNearbyServiceModal';
+export { CreateVillaFacilityDrawer } from './CreateVillaFacilityDrawer';
+export { CreateVillaNearbyServiceDrawer } from './CreateVillaNearbyServiceDrawer';

@@ -7,8 +7,8 @@ import { ServicableItem, ServicableItemStatus } from '@/types';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui';
 import { SearchToolbar } from '@/components/ui/SearchToolbar';
 import { Button } from '@/components/ui/Button';
-import { Plus, Package, Wallet, Hash, CheckCircle, XCircle, ChevronDown, Trash2, Settings, AlertTriangle } from 'lucide-react';
-import { CreateServicableItemModal } from './CreateServicableItemModal';
+import { Plus, Package, Wallet, Hash, CheckCircle, XCircle, Trash2, Settings, AlertTriangle } from 'lucide-react';
+import { CreateServicableItemDrawer } from './CreateServicableItemDrawer';
 import { EditServicableItemDrawer } from './EditServicableItemDrawer';
 import styles from './ServicableItemsManagementPage.module.css';
 
@@ -81,7 +81,7 @@ const StatusDropdown: React.FC<{
         className={styles.button}
       >
         <ServicableItemStatusBadge status={servicableItem.status} />
-        <ChevronDown className={styles.chevronDown} />
+        <span className="dropdown-arrow" aria-hidden />
       </button>
 
       {isOpen && (
@@ -226,7 +226,7 @@ const ServicableItemCard: React.FC<{
 export const ServicableItemsManagementPage: React.FC = () => {
   const [currentPage, setCurrentPage] = useState(0);
   const [pageSize] = useState(10);
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [isCreateDrawerOpen, setIsCreateDrawerOpen] = useState(false);
   const [itemToDelete, setItemToDelete] = useState<ServicableItem | null>(null);
   const [updatingItemId, setUpdatingItemId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -320,7 +320,7 @@ export const ServicableItemsManagementPage: React.FC = () => {
     <div>
       <SearchToolbar itemsLabel="serviceable items" placeholder="Search by name, description, or unit…"
         query={searchQuery} onQueryChange={setSearchQuery}>
-        <Button onClick={() => setIsCreateModalOpen(true)}>
+        <Button onClick={() => setIsCreateDrawerOpen(true)}>
           <Plus size={16} /> Add New Item
         </Button>
       </SearchToolbar>
@@ -339,7 +339,7 @@ export const ServicableItemsManagementPage: React.FC = () => {
                     You haven&rsquo;t created any serviceable items yet. Add your first item to get started.
                   </p>
                   <Button
-                    onClick={() => setIsCreateModalOpen(true)}
+                    onClick={() => setIsCreateDrawerOpen(true)}
                     className={styles.button7}
                   >
                     <Plus className={styles.plus} />
@@ -412,10 +412,10 @@ export const ServicableItemsManagementPage: React.FC = () => {
         </div>
       )}
 
-      {/* Create Modal */}
-      <CreateServicableItemModal
-        isOpen={isCreateModalOpen}
-        onClose={() => setIsCreateModalOpen(false)}
+      {/* Create Drawer */}
+      <CreateServicableItemDrawer
+        isOpen={isCreateDrawerOpen}
+        onClose={() => setIsCreateDrawerOpen(false)}
       />
 
       {/* Edit Drawer */}

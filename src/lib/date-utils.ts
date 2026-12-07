@@ -1,5 +1,9 @@
 export const villaTimeZone = 'Europe/Istanbul';
 
+export function villaToday(now: Date) {
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: villaTimeZone }).format(now).replace(/-/g, '');
+}
+
 /**
  * Date utilities for villa booking system
  */

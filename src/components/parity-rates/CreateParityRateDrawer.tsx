@@ -1,18 +1,23 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import { useCreateParityRate } from '@/hooks/api';
 import { Create_ParityRate_WC_MLS_XAction } from '@/types';
-import { Modal, Form, Input, Select, InputNumber } from 'antd';
-import styles from './CreateParityRateModal.module.css';
+import { FormDrawer } from '@/components/ui/FormDrawer';
+import { Form, Select, InputNumber } from 'antd';
+import styles from './CreateParityRateDrawer.module.css';
 
 const { Option } = Select;
 
-interface CreateParityRateModalProps {
+type ParityRateFields = Omit<Create_ParityRate_WC_MLS_XAction, 'rate'> & {
+  rate: number;
+};
+
+interface CreateParityRateDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess: () => void;
-  onError: (error: any) => void;
+  onError: (error: unknown) => void;
 }
 
 // Common currencies list
@@ -34,19 +39,18 @@ const COMMON_CURRENCIES = [
   { code: 'HUF', name: 'Hungarian Forint' },
 ];
 
-export const CreateParityRateModal: React.FC<CreateParityRateModalProps> = ({
+export const CreateParityRateDrawer: React.FC<CreateParityRateDrawerProps> = ({
   isOpen,
   onClose,
   onSuccess,
   onError
 }) => {
-  const [form] = Form.useForm();
+  const formId = React.useId();
+  const [form] = Form.useForm<ParityRateFields>();
   const createParityRateMutation = useCreateParityRate();
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (values: ParityRateFields) => {
     try {
-      const values = await form.validateFields();
-      
       const parityRateData: Create_ParityRate_WC_MLS_XAction = {
         fromcurrency: values.fromcurrency,
         tocurrency: values.tocurrency,
@@ -67,18 +71,20 @@ export const CreateParityRateModal: React.FC<CreateParityRateModalProps> = ({
   };
 
   return (
-    <Modal
-      title="Add New Parity Rate"
+    <FormDrawer
       open={isOpen}
-      onOk={handleSubmit}
-      onCancel={handleCancel}
-      confirmLoading={createParityRateMutation.isPending}
-      okText="Create Parity Rate"
-      cancelText="Cancel"
+      onClose={handleCancel}
+      title="Add New Parity Rate"
       width={600}
-      destroyOnHidden
+      formId={formId}
+      submitLabel="Create Parity Rate"
+      pending={createParityRateMutation.isPending}
+      maskClosable
     >
       <Form
+        id={formId}
+        onFinish={handleSubmit}
+        scrollToFirstError
         form={form}
         layout="vertical"
         className={styles.form}
@@ -179,6 +185,6 @@ export const CreateParityRateModal: React.FC<CreateParityRateModalProps> = ({
           </div>
         </div>
       </Form>
-    </Modal>
+    </FormDrawer>
   );
 };

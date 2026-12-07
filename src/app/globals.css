@@ -427,6 +427,8 @@ video {
   --panel-shadow: 0 2px 4px #333d2105;
   --hover-shadow: 0 4px 14px #333d2110;
   --serif: Georgia, 'Times New Roman', serif;
+  --dropdown-inset: 12px;
+  --dropdown-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath fill='%23687064' d='M0 0h10L5 6z'/%3E%3C/svg%3E");
 }
 
 @media (max-width: 600px) {
@@ -463,4 +465,32 @@ body {
   -webkit-font-smoothing: antialiased;
   background-color: var(--canvas);
   color: hsl(var(--foreground));
+}
+
+@media (forced-colors: none) {
+  select:not([multiple], [size]) {
+    appearance: none;
+    padding-right: 32px;
+    background-image: var(--dropdown-arrow);
+    background-position: right var(--dropdown-inset) center;
+    background-repeat: no-repeat;
+  }
+}
+
+.dropdown-arrow,
+.ant-select-arrow .anticon-down {
+  flex: none;
+  width: 10px;
+  height: 6px;
+  background: var(--dropdown-arrow) center no-repeat;
+  pointer-events: none;
+}
+
+.ant-select-arrow .anticon-down > svg {
+  display: none;
+}
+
+.ant-select.ant-select-single .ant-select-arrow,
+.ant-select.ant-select-single .ant-select-clear {
+  inset-inline-end: var(--dropdown-inset);
 }

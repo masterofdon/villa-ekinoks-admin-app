@@ -6,8 +6,8 @@ import { SimpleVillaFacilityItemView, VillaNearbyService } from '@/types';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui';
 import { Button } from '@/components/ui/Button';
 import { Plus, Sparkles, AlertTriangle, MapPin, Globe, Trash2 } from 'lucide-react';
-import { CreateVillaFacilityModal } from './CreateVillaFacilityModal';
-import { CreateVillaNearbyServiceModal } from './CreateVillaNearbyServiceModal';
+import { CreateVillaFacilityDrawer } from './CreateVillaFacilityDrawer';
+import { CreateVillaNearbyServiceDrawer } from './CreateVillaNearbyServiceDrawer';
 import styles from './VillaFacilitiesManagementPage.module.css';
 
 interface FacilityCategoryDisplayProps {
@@ -40,8 +40,8 @@ const FacilityCategoryDisplay: React.FC<FacilityCategoryDisplayProps> = ({
 };
 
 export const VillaFacilitiesManagementPage: React.FC = () => {
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-  const [isCreateNearbyServiceModalOpen, setIsCreateNearbyServiceModalOpen] = useState(false);
+  const [isCreateDrawerOpen, setIsCreateDrawerOpen] = useState(false);
+  const [isCreateNearbyServiceDrawerOpen, setIsCreateNearbyServiceDrawerOpen] = useState(false);
   const [deletingServiceId, setDeletingServiceId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
@@ -61,14 +61,14 @@ export const VillaFacilitiesManagementPage: React.FC = () => {
     refetch: refetchNearbyServices
   } = useVillaNearbyServices();
 
-  const handleModalClose = () => {
-    setIsCreateModalOpen(false);
-    refetch(); // Refresh the facilities list when modal closes
+  const handleDrawerClose = () => {
+    setIsCreateDrawerOpen(false);
+    refetch(); // Refresh the facilities list when drawer closes
   };
 
-  const handleNearbyServiceModalClose = () => {
-    setIsCreateNearbyServiceModalOpen(false);
-    refetchNearbyServices(); // Refresh the nearby services list when modal closes
+  const handleNearbyServiceDrawerClose = () => {
+    setIsCreateNearbyServiceDrawerOpen(false);
+    refetchNearbyServices(); // Refresh the nearby services list when drawer closes
   };
 
   const handleDeleteNearbyService = async (id: string) => {
@@ -127,7 +127,7 @@ export const VillaFacilitiesManagementPage: React.FC = () => {
               Current Facilities
             </CardTitle>
             <Button
-              onClick={() => setIsCreateModalOpen(true)}
+              onClick={() => setIsCreateDrawerOpen(true)}
               className={styles.button}
             >
               <Plus className={styles.plus} />
@@ -144,7 +144,7 @@ export const VillaFacilitiesManagementPage: React.FC = () => {
                 You haven&apos;t added any facilities to your villa yet. Start by adding some from our facility pool.
               </p>
               <Button
-                onClick={() => setIsCreateModalOpen(true)}
+                onClick={() => setIsCreateDrawerOpen(true)}
                 className={styles.button}
               >
                 <Plus className={styles.plus} />
@@ -179,7 +179,7 @@ export const VillaFacilitiesManagementPage: React.FC = () => {
               Villa Nearby Services
             </CardTitle>
             <Button
-              onClick={() => setIsCreateNearbyServiceModalOpen(true)}
+              onClick={() => setIsCreateNearbyServiceDrawerOpen(true)}
               className={styles.button}
             >
               <Plus className={styles.plus} />
@@ -213,7 +213,7 @@ export const VillaFacilitiesManagementPage: React.FC = () => {
                 You haven&apos;t added any nearby services yet. Help your guests discover local attractions and amenities.
               </p>
               <Button
-                onClick={() => setIsCreateNearbyServiceModalOpen(true)}
+                onClick={() => setIsCreateNearbyServiceDrawerOpen(true)}
                 className={styles.button}
               >
                 <Plus className={styles.plus} />
@@ -280,15 +280,15 @@ export const VillaFacilitiesManagementPage: React.FC = () => {
         </CardContent>
       </Card>
 
-      {/* Create Modals */}
-      <CreateVillaFacilityModal
-        isOpen={isCreateModalOpen}
-        onClose={handleModalClose}
+      {/* Create Drawers */}
+      <CreateVillaFacilityDrawer
+        isOpen={isCreateDrawerOpen}
+        onClose={handleDrawerClose}
         currentFacilities={villaFacilityItems || {}}
       />
-      <CreateVillaNearbyServiceModal
-        isOpen={isCreateNearbyServiceModalOpen}
-        onClose={handleNearbyServiceModalClose}
+      <CreateVillaNearbyServiceDrawer
+        isOpen={isCreateNearbyServiceDrawerOpen}
+        onClose={handleNearbyServiceDrawerClose}
       />
     </div>
   );

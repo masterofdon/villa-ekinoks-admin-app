@@ -200,8 +200,8 @@ const PaymentDetailsSection: React.FC<{ booking: VillaBookingSummaryView }> = ({
                   <div key={service.item.id} className={styles.div5}>
                     <div className={styles.div10}>
                       <div>
-                        <p className={styles.span3}>{service.item.name}</p>
-                        <p className={styles.span4}>{service.item.description}</p>
+                        <p className={styles.span3}>{service.item.name === 'special_discount' ? 'Stay campaign discount' : service.item.name}</p>
+                        {service.item.name !== 'special_discount' && <p className={styles.span4}>{service.item.description}</p>}
                       </div>
                       <div className={styles.div11}>
                         <p className={styles.span3}>

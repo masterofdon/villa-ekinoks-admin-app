@@ -39,13 +39,14 @@ A comprehensive view of a single booking with detailed information about the gue
 When creating a manual booking or editing its origin in Booking Details, open the field to choose a saved origin for the current villa or type a new one. Typing narrows the suggestions. Saving a new origin makes it available in future dropdowns. Clear the field and save to remove an origin.
 
 ### 📋 Booking List
-- Display all bookings in a card-based layout
+- Show bookings by earliest check-in first, then check-out and booking ID for ties. Sorting happens before pagination and applies to filtered results too.
 - Show guest information, dates, status, and payment details
 - Include additional services and their costs
 - Display booking timestamps and IDs
 
 ### 🔍 Filtering System
 - **Villa ID**: Automatically set to current user's villa (required)
+- **Period** defaults to the current calendar year in Istanbul. Choose a calendar month, another year, or the past or next 3, 6, or 12 months. Both check-in and check-out must fall within the dates. Edit either date for a custom range or choose **All dates** to keep only the other filters.
 - **Start Date**: Filter bookings by check-in date (optional, YYYYMMDD format)
 - **End Date**: Filter bookings by check-out date (optional, YYYYMMDD format)
 - **Booking origin** lists saved origins for the current villa, ignoring capitalization and blank entries. Selecting one matches the full origin alongside the date and guest filters. Choose **All origins** to remove only this filter.

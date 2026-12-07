@@ -4,20 +4,20 @@ import React, { useState } from 'react';
 import { useParityRates } from '@/hooks/api';
 import { ManagementPanel } from '@/components/ui/ManagementPanel';
 import { isAxiosError } from 'axios';
-import { CreateParityRateModal } from './CreateParityRateModal';
+import { CreateParityRateDrawer } from './CreateParityRateDrawer';
 import { notification } from 'antd';
 import styles from './ParityRatesManagementPage.module.css';
 
 const ParityRatesManagementPage: React.FC = () => {
   const [query, setQuery] = useState('');
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [isCreateDrawerOpen, setIsCreateDrawerOpen] = useState(false);
   const { data: parityRatesResponse, isLoading, error, refetch } = useParityRates();
 
   const parityRates = parityRatesResponse?.rates || {};
 
   const handleCreateSuccess = () => {
     setQuery('');
-    setIsCreateModalOpen(false);
+    setIsCreateDrawerOpen(false);
     notification.success({
       message: 'Success',
       description: 'Parity rate created successfully!',
@@ -79,7 +79,7 @@ const ParityRatesManagementPage: React.FC = () => {
         query={query}
         onQueryChange={setQuery}
         createLabel="Add Parity Rate"
-        onCreate={() => setIsCreateModalOpen(true)}
+        onCreate={() => setIsCreateDrawerOpen(true)}
         isLoading={isLoading}
         error={error}
         onRetry={() => refetch()}
@@ -140,9 +140,9 @@ const ParityRatesManagementPage: React.FC = () => {
         )}
       </ManagementPanel>
 
-      <CreateParityRateModal
-        isOpen={isCreateModalOpen}
-        onClose={() => setIsCreateModalOpen(false)}
+      <CreateParityRateDrawer
+        isOpen={isCreateDrawerOpen}
+        onClose={() => setIsCreateDrawerOpen(false)}
         onSuccess={handleCreateSuccess}
         onError={handleCreateError}
       />

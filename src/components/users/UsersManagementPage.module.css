@@ -3,7 +3,7 @@
 .list { list-style: none; }
 .row {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) 96px 146px;
+  grid-template-columns: auto minmax(0, 1fr) 88px 232px;
   gap: 14px;
   align-items: center;
   border-top: 1px solid var(--line);
@@ -25,17 +25,18 @@
 .PENDING { background: var(--sand); color: var(--gold); }
 .EXPIRED { background: var(--danger-soft); color: var(--danger); }
 .INACTIVE { background: var(--wash); color: var(--subtle); }
-.resend { justify-self: end; }
-.form { display: grid; gap: 20px; margin-top: 12px; }
+.rowActions { display: flex; justify-self: end; flex-wrap: wrap; gap: 8px; }
+.confirmation { overflow-wrap: anywhere; }
+.confirmation p { margin-top: 8px; color: var(--subtle); }
+.form { display: grid; gap: 20px; }
 .form label { display: block; margin-bottom: 9px; }
 .error { color: var(--danger); }
-.actions { display: flex; justify-content: flex-end; gap: 10px; }
-@media (max-width: 700px) {
+@media (max-width: 760px) {
   .row { grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; }
-  .resend { grid-column: 2 / -1; justify-self: start; }
+  .rowActions { grid-column: 2 / -1; justify-self: start; }
 }
 @media (max-width: 440px) {
   .avatar { display: none; }
   .row { grid-template-columns: minmax(0, 1fr) auto; }
-  .resend { grid-column: 1 / -1; }
+  .rowActions { grid-column: 1 / -1; }
 }

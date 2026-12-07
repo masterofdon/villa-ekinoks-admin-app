@@ -16,7 +16,7 @@ This component provides a complete discount codes management system for villa bo
   - Creator information
 
 ### Create New Discount Code
-- **Modal Form** with the following fields:
+- **Right-side drawer** with the following fields:
   - **Discount Type**: Percentage or Fixed Amount (visual button selection)
   - **Discount Value**: Numeric input with validation
     - Percentage: 0-100%
@@ -54,7 +54,7 @@ The discount codes page is accessible via:
 ## Components
 
 - `DiscountCodesManagementPage`: Main page component
-- `CreateDiscountCodeModal`: Modal form for creating new codes
+- `CreateDiscountCodeDrawer`: Right-side drawer for creating new codes
 - `DiscountCodeCard`: Individual code display component
 - Various badge components for status and usage type display
 

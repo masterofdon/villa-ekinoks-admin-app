@@ -5,13 +5,13 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { App } from 'antd';
 import { CalendarDays, MapPin, Plus, RefreshCw, TriangleAlert } from 'lucide-react';
-import { CreateManualBookingModal } from '@/components/bookings/CreateManualBookingModal';
+import { CreateManualBookingDrawer } from '@/components/bookings/CreateManualBookingDrawer';
 import { Button } from '@/components/ui/Button';
 import { useCurrentUser, useAllVillaBookings } from '@/hooks/api';
 import type { VillaAdminUser, VillaBookingSummaryView as Stay } from '@/types';
 import villaPhoto from '../../../assets/animation/home-login.jpg';
-import { villaTimeZone } from '@/lib/date-utils';
-import { displayDate, villaToday } from './overview';
+import { villaTimeZone, villaToday } from '@/lib/date-utils';
+import { displayDate } from './overview';
 import { Performance } from './Performance';
 import { StayCalendar } from './StayCalendar';
 import { BookingList } from './BookingList';
@@ -92,12 +92,10 @@ export function VillaDashboard() {
           <BookingList stays={data} today={today} />
         </>
       )}
-      {creating && (
-        <CreateManualBookingModal isOpen onClose={() => setCreating(false)} onSuccess={() => {
-          setCreating(false);
-          message.success('Booking created');
-        }} />
-      )}
+      <CreateManualBookingDrawer isOpen={creating} onClose={() => setCreating(false)} onSuccess={() => {
+        setCreating(false);
+        message.success('Booking created');
+      }} />
     </div>
   );
 }

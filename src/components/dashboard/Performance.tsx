@@ -1,7 +1,7 @@
 import { useId, useMemo, useState, type ReactNode } from 'react';
 import { Popover } from 'antd';
 import {
-  ArrowDownRight, ArrowUpRight, CalendarCheck2, ChevronDown, CircleHelp, Moon,
+  ArrowDownRight, ArrowUpRight, CalendarCheck2, CircleHelp, Moon,
   PieChart, RefreshCw, Wallet,
 } from 'lucide-react';
 import { MONTH_NAMES } from '@/lib/calendar-utils';
@@ -190,7 +190,6 @@ export function Performance({ stays, today, refreshing, onRefresh, children }: P
             <select aria-label="Revenue currency" value={currency} onChange={event => setCurrency(event.target.value)}>
               {currencies.map(code => <option key={code}>{code}</option>)}
             </select>
-            <ChevronDown size={14} />
           </label>
         )}
         {nextStayYear !== undefined && year !== nextStayYear && (
@@ -200,7 +199,6 @@ export function Performance({ stays, today, refreshing, onRefresh, children }: P
           <select aria-label="Performance year" value={year} onChange={event => setYear(Number(event.target.value))}>
             {[...years].sort((a, b) => b - a).map(option => <option key={option}>{option}</option>)}
           </select>
-          <ChevronDown size={14} />
         </label>
       </div>
       <div className={styles.cards}>

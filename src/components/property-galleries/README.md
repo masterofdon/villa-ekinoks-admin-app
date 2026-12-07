@@ -15,8 +15,8 @@ This folder contains components for managing property galleries and image upload
 - Multi-file upload with individual progress monitoring
 - Image management (view, delete existing images)
 
-### CreatePropertyGalleryModal
-- Modal for creating new property galleries
+### CreatePropertyGalleryDrawer
+- Right-side drawer for creating new property galleries
 - Form validation and error handling
 
 ### UploadProgressBox

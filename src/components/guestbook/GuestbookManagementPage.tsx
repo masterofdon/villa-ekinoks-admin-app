@@ -1,9 +1,10 @@
 'use client';
 
-import { useState } from 'react';
-import { App, Form, Input, InputNumber, Modal, Select } from 'antd';
+import { useId, useState } from 'react';
+import { App, Form, Input, InputNumber, Select } from 'antd';
 import { isAxiosError } from 'axios';
 import { Card, CardContent, CardTitle } from '@/components/ui';
+import { FormDrawer } from '@/components/ui/FormDrawer';
 import { ManagementPanel } from '@/components/ui/ManagementPanel';
 import { useCreateGuestbookEntry, useGuestbookEntries } from '@/hooks/api';
 import { authApi } from '@/lib/services';
@@ -26,7 +27,13 @@ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW`
 const displayDate = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'UTC' });
 type EntryFields = Omit<GuestbookEntry, 'id'>;
 
-function NewEntryModal({ villaid, today, onClose }: { villaid: string; today: string; onClose: () => void }) {
+function NewEntryDrawer({ villaid, today, open, onClose }: {
+  villaid: string;
+  today: string;
+  open: boolean;
+  onClose: () => void;
+}) {
+  const formId = useId();
   const { message } = App.useApp();
   const create = useCreateGuestbookEntry(villaid);
   const [form] = Form.useForm<EntryFields>();
@@ -44,12 +51,18 @@ function NewEntryModal({ villaid, today, onClose }: { villaid: string; today: st
   }
 
   return (
-    <Modal open title="Add guestbook entry" width={600} onOk={() => form.submit()}
-      okText={scheduled ? 'Schedule entry' : 'Publish entry'} confirmLoading={create.isPending}
-      onCancel={onClose} closable={!create.isPending} maskClosable={false}
-      keyboard={!create.isPending} cancelButtonProps={{ disabled: create.isPending }}>
-      <Form form={form} layout="vertical" onFinish={save} initialValues={{ publishdate: today }}
-        disabled={create.isPending} requiredMark="optional">
+    <FormDrawer
+      open={open}
+      onClose={() => { create.reset(); onClose(); }}
+      title="Add guestbook entry"
+      width={600}
+      formId={formId}
+      submitLabel={scheduled ? 'Schedule entry' : 'Publish entry'}
+      pendingLabel={scheduled ? 'Scheduling…' : 'Publishing…'}
+      pending={create.isPending}
+    >
+      <Form id={formId} form={form} layout="vertical" onFinish={save} initialValues={{ publishdate: today }}
+        preserve={false} scrollToFirstError disabled={create.isPending} requiredMark="optional">
         <div className={styles.fields}>
           <Form.Item name="name" label="Guest name" rules={[{ required: true, whitespace: true }]}>
             <Input maxLength={100} />
@@ -79,7 +92,7 @@ function NewEntryModal({ villaid, today, onClose }: { villaid: string; today: st
           </p>
         )}
       </Form>
-    </Modal>
+    </FormDrawer>
   );
 }
 
@@ -122,8 +135,8 @@ export function GuestbookManagementPage() {
           );
         }) : <p className={styles.empty}>{search ? 'No matching entries.' : 'No guestbook entries yet.'}</p>}
       </ManagementPanel>
-      {adding && <NewEntryModal key={villaid} villaid={villaid} today={today}
-        onClose={() => setAdding(false)} />}
+      <NewEntryDrawer open={adding} key={villaid} villaid={villaid} today={today}
+        onClose={() => setAdding(false)} />
     </>
   );
 }

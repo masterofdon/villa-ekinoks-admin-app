@@ -47,19 +47,19 @@
 .filters { width: 100%; flex-wrap: wrap; gap: 12px; align-items: flex-end; border-top: 1px solid var(--line); padding-top: 12px; }
 .filters input { margin-top: 5px; }
 .originFilter { flex: 0 1 15rem; min-width: 0; }
-.originFilter select {
+.filters select {
   display: block;
   width: 100%;
   height: 2.5rem;
   margin-top: 5px;
-  padding-inline: 0.75rem;
+  padding-inline-start: 0.75rem;
   border: 1px solid hsl(var(--input));
   border-radius: var(--radius);
-  background: white;
+  background-color: white;
   font-size: 0.875rem;
   text-overflow: ellipsis;
 }
-.originFilter select:focus-visible { outline: 2px solid var(--olive); outline-offset: 2px; }
+.filters select:focus-visible { outline: 2px solid var(--olive); outline-offset: 2px; }
 .originFilter select:disabled { color: var(--subtle); }
 .originFilter p { margin-top: 5px; color: var(--danger); font-size: 13px; }
 .originFilter button { text-decoration: underline; }
@@ -74,6 +74,7 @@
   .contact p { font-size: 12px; }
   .avatar { flex-basis: 32px; height: 32px; font-size: 12px; }
   .filters > div { flex: 1; min-width: 130px; }
+  .filters > div:first-child { flex-basis: 100%; }
   .filters input { min-width: 0; }
   .status { padding-inline: 8px; font-size: 11px; }
 }

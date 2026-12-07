@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import { AutoComplete } from 'antd';
-import { ChevronDown } from 'lucide-react';
 import { useBookingOrigins } from '@/hooks/api';
 import styles from './BookingOriginInput.module.css';
 
@@ -34,7 +33,7 @@ export function BookingOriginInput({ id, value, onChange, autoFocus, disabled, c
         allowClear
         maxLength={255}
         placeholder={origins.length ? 'Choose or type an origin' : 'Type an origin, e.g. booking.com'}
-        suffixIcon={origins.length ? <ChevronDown size={16} aria-hidden /> : null}
+        suffixIcon={origins.length ? <span className="dropdown-arrow" aria-hidden /> : null}
         value={value}
         options={options}
         filterOption={false}

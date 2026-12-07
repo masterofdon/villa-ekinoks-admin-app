@@ -1,4 +1,4 @@
-import { Users, MessageSquare, LayoutDashboard, Settings, Calendar, BookOpen, BookHeart, Percent, Package, Sparkles, Images, Calculator, ArrowLeftRight, Building2 } from 'lucide-react';
+import { Users, MessageSquare, LayoutDashboard, Settings, Calendar, BookOpen, BookHeart, Percent, CalendarRange, Package, Sparkles, Images, Calculator, ArrowLeftRight, Building2 } from 'lucide-react';
 
 export const NAVIGATION = [
   { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, group: 'Workspace' },
@@ -10,6 +10,7 @@ export const NAVIGATION = [
   { name: 'Serviceable Items', href: '/servicable-items', icon: Package, group: 'Property' },
   { name: 'Villa Rate Plans', href: '/villa-rate-plans', icon: Calculator, group: 'Pricing' },
   { name: 'Parity Rates', href: '/parity-rates', icon: ArrowLeftRight, group: 'Pricing' },
+  { name: 'Stay Campaigns', href: '/campaigns', icon: CalendarRange, group: 'Pricing' },
   { name: 'Discount Codes', href: '/discount-codes', icon: Percent, group: 'Pricing' },
   { name: 'Property Galleries', href: '/property-galleries', icon: Images, group: 'Property' },
   { name: 'Property Rentables', href: '/property-rentables', icon: Building2, group: 'Property' },

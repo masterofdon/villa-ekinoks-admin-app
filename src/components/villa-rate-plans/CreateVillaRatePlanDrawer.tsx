@@ -2,13 +2,19 @@
 
 import React from 'react';
 import { useCreateVillaRatePlan } from '@/hooks/api';
-import { 
-  Create_VillaRatePlan_WC_MLS_XAction 
-} from '@/types';
-import { Modal, Form, Input, Select, DatePicker, Row, Col, InputNumber } from 'antd';
-import dayjs from 'dayjs';
+import type { Create_VillaRatePlan_WC_MLS_XAction } from '@/types';
+import { FormDrawer } from '@/components/ui/FormDrawer';
+import { Form, Input, Select, DatePicker, Row, Col, InputNumber } from 'antd';
+import dayjs, { type Dayjs } from 'dayjs';
 
-interface CreateVillaRatePlanModalProps {
+type VillaRatePlanFields = Omit<Create_VillaRatePlan_WC_MLS_XAction,
+  'startperiod' | 'endperiod' | 'conditionvalue' | 'applicationvalue'> & {
+  dateRange: [Dayjs, Dayjs];
+  conditionvalue: number;
+  applicationvalue: number;
+};
+
+interface CreateVillaRatePlanDrawerProps {
   open: boolean;
   onCancel: () => void;
   onSuccess: () => void;
@@ -17,18 +23,17 @@ interface CreateVillaRatePlanModalProps {
 const { Option } = Select;
 const { RangePicker } = DatePicker;
 
-export const CreateVillaRatePlanModal: React.FC<CreateVillaRatePlanModalProps> = ({
+export const CreateVillaRatePlanDrawer: React.FC<CreateVillaRatePlanDrawerProps> = ({
   open,
   onCancel,
   onSuccess,
 }) => {
-  const [form] = Form.useForm();
+  const formId = React.useId();
+  const [form] = Form.useForm<VillaRatePlanFields>();
   const createRatePlanMutation = useCreateVillaRatePlan();
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (values: VillaRatePlanFields) => {
     try {
-      const values = await form.validateFields();
-      
       // Format date range to YYYYMMDD format
       const startPeriod = values.dateRange[0].format('YYYYMMDD');
       const endPeriod = values.dateRange[1].format('YYYYMMDD');
@@ -59,17 +64,20 @@ export const CreateVillaRatePlanModal: React.FC<CreateVillaRatePlanModalProps> =
   };
 
   return (
-    <Modal
-      title="Create Villa Rate Plan"
+    <FormDrawer
       open={open}
-      onCancel={handleCancel}
-      onOk={handleSubmit}
-      confirmLoading={createRatePlanMutation.isPending}
-      okText="Create Rate Plan"
-      cancelText="Cancel"
-      width={700}
+      onClose={handleCancel}
+      title="Create Villa Rate Plan"
+      width={640}
+      formId={formId}
+      submitLabel="Create Rate Plan"
+      pending={createRatePlanMutation.isPending}
+      maskClosable
     >
       <Form
+        id={formId}
+        onFinish={handleSubmit}
+        scrollToFirstError
         form={form}
         layout="vertical"
         requiredMark={false}
@@ -82,7 +90,7 @@ export const CreateVillaRatePlanModal: React.FC<CreateVillaRatePlanModalProps> =
             { min: 2, message: 'Name must be at least 2 characters' },
           ]}
         >
-          <Input 
+          <Input
             placeholder="e.g., Weekend Premium, Group Discount, Extended Stay"
             maxLength={100}
           />
@@ -103,7 +111,7 @@ export const CreateVillaRatePlanModal: React.FC<CreateVillaRatePlanModalProps> =
         </Form.Item>
 
         <Row gutter={16}>
-          <Col span={12}>
+          <Col xs={24} sm={12}>
             <Form.Item
               name="conditiontype"
               label="Condition Type"
@@ -115,7 +123,7 @@ export const CreateVillaRatePlanModal: React.FC<CreateVillaRatePlanModalProps> =
               </Select>
             </Form.Item>
           </Col>
-          <Col span={12}>
+          <Col xs={24} sm={12}>
             <Form.Item
               name="conditionoperator"
               label="Condition Operator"
@@ -147,7 +155,7 @@ export const CreateVillaRatePlanModal: React.FC<CreateVillaRatePlanModalProps> =
         </Form.Item>
 
         <Row gutter={16}>
-          <Col span={12}>
+          <Col xs={24} sm={12}>
             <Form.Item
               name="applicationvaluetype"
               label="Adjustment Type"
@@ -159,7 +167,7 @@ export const CreateVillaRatePlanModal: React.FC<CreateVillaRatePlanModalProps> =
               </Select>
             </Form.Item>
           </Col>
-          <Col span={12}>
+          <Col xs={24} sm={12}>
             <Form.Item
               name="applicationvalue"
               label="Adjustment Value"
@@ -191,6 +199,6 @@ export const CreateVillaRatePlanModal: React.FC<CreateVillaRatePlanModalProps> =
           </Select>
         </Form.Item>
       </Form>
-    </Modal>
+    </FormDrawer>
   );
 };
