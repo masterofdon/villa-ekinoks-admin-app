@@ -944,6 +944,26 @@ export type SocialInsights = {
   issue: SocialInsightIssue | null;
 };
 
+export type SocialHealthStatus = 'CONNECTED' | 'UNREADABLE' | 'INVALID' | 'EXPIRED' | 'MISMATCH'
+  | 'DENIED' | 'MISSING_PERMISSIONS' | 'LIMITED' | 'UNAVAILABLE';
+export type SocialHealthAccount = {
+  id: string;
+  version: number;
+  platform: SocialPlatform;
+  checkedat: number | null;
+  reading: { status: SocialHealthStatus; expiresat: number | null; permissionschecked: boolean; missing: string[] } | null;
+};
+export type SocialAlert = {
+  id: string;
+  platform: SocialPlatform;
+  reason: Exclude<SocialHealthStatus, 'CONNECTED'> | 'EXPIRING' | 'STALE' | 'FAILED' | 'UNKNOWN' | 'ACCOUNT_CHANGED' | 'SCHEDULE_EXPIRY' | 'SCHEDULE_ACCESS';
+  time: number;
+  postid: string | null;
+  type: SocialPostType | null;
+  read: boolean;
+};
+export type SocialHealth = { accounts: SocialHealthAccount[]; alerts: SocialAlert[] };
+
 export type SocialAccount = {
   id: string;
   version: number;
@@ -973,6 +993,40 @@ export type SocialTextTemplate = {
 
 export type SaveSocialTextTemplate = Omit<SocialTextTemplate, 'id' | 'version' | 'updatedat'> &
   ({ id: string; version: number } | { id?: never; version?: never });
+
+export type StudioKit = {
+  logo: string | null;
+  footer: string;
+  font: 'sans' | 'serif' | 'mono';
+  accent: string;
+  foreground: string;
+  background: string;
+  opacity: number;
+  showlogo: boolean;
+  showfooter: boolean;
+};
+export type StudioBrand = { version: number; kit: StudioKit };
+export type StudioSlide = {
+  imageid: string | null;
+  seconds: number;
+  overlay: { text: string; position: 'top' | 'middle' | 'bottom'; theme: 'dark' | 'light' | 'olive' | 'brand' };
+};
+export type StudioTimeline = {
+  settings: { motion: 'still' | 'zoom' | 'pan'; crossfade: boolean; logo: boolean; website: boolean; fit: boolean };
+  slides: StudioSlide[];
+  music: { id: string; start: number; end: number; volume: number } | null;
+};
+export type StudioDesign = {
+  id: string;
+  version: number;
+  updatedat: number;
+  type: 'STORY' | 'REEL';
+  template: boolean;
+  name: string;
+  timeline: StudioTimeline;
+};
+export type SaveStudioDesign = Omit<StudioDesign, 'id' | 'version' | 'updatedat'> & { id?: string; version?: number };
+export type SocialStudio = { designs: StudioDesign[]; brand: StudioBrand | null };
 
 export type SocialMusicTrack = {
   id: string;

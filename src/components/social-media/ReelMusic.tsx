@@ -28,6 +28,20 @@ function audioDuration(file: Blob, signal: AbortSignal) {
   });
 }
 
+export async function readTrack(villaid: string, id: string, signal: AbortSignal) {
+  const starter = included.find(item => item.id === id);
+  let file: Blob;
+  if (starter) {
+    const response = await fetch(starter.url, { signal });
+    if (!response.ok) throw new Error('Track unavailable.');
+    file = await response.blob();
+  } else file = await socialMusicApi.audio(villaid, id, signal);
+  signal.throwIfAborted();
+  const duration = await audioDuration(file, signal);
+  if (!Number.isFinite(duration) || duration < 1 || duration > 600) throw new Error('Invalid music duration.');
+  return { file, duration, title: starter?.title };
+}
+
 function TrackPlayer({ track }: { track: Soundtrack }) {
   const player = useRef<HTMLAudioElement>(null);
   useEffect(() => {
@@ -82,22 +96,15 @@ export function ReelMusic({ villaid, track, onChange, duration, active, setLoadi
     pending.current = controller;
     setReading(true);
     try {
-      const starter = included.find(item => item.id === id);
-      let audio: Blob;
-      if (file) audio = file;
-      else if (starter) {
-        const response = await fetch(starter.url, { signal: controller.signal });
-        if (!response.ok) throw new Error('Track unavailable.');
-        audio = await response.blob();
-      } else audio = await socialMusicApi.audio(villaid, id!, controller.signal);
-      controller.signal.throwIfAborted();
-      const length = await audioDuration(audio, controller.signal);
+      const saved = id ? await readTrack(villaid, id, controller.signal) : undefined;
+      const audio = file ?? saved!.file;
+      const length = saved?.duration ?? await audioDuration(audio, controller.signal);
       if (!Number.isFinite(length) || length < 1 || length > 600) {
         setError('Choose a track between 1 second and 10 minutes long.');
         return;
       }
       const title = file ? file.name.replace(/\.[^.]+$/, '').slice(0, 100)
-        : starter?.title ?? library.data?.find(item => item.id === id)?.title ?? 'Saved track';
+        : saved?.title ?? library.data?.find(item => item.id === id)?.title ?? 'Saved track';
       onChange({ file: audio, id, title, start: 0, end: length, duration: length, volume: 0.65, confirmed: !!id });
     } catch {
       setError('Could not play this track. Check the file or try another one.');
@@ -132,7 +139,7 @@ export function ReelMusic({ villaid, track, onChange, duration, active, setLoadi
         </optgroup>}
       </select>
       {track?.id && !included.some(item => item.id === track.id) && <Popconfirm title="Delete this track from the library?" okText="Delete" cancelText="Keep"
-        description="Previously rendered videos will keep their audio."
+        description="Saved projects and templates using this track will need replacement music. Rendered videos keep their audio."
         onConfirm={() => remove.mutate(track.id!, {
           onSuccess: () => { setError(''); onChange(); },
           onError: () => setError('Could not delete the track. Refresh the library and try again.'),

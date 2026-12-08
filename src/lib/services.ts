@@ -3,6 +3,7 @@ import { isAxiosError } from 'axios';
 import { videoThumbnail } from './social-video-thumbnail';
 import type {
   SocialAccount,
+  SocialHealth,
   SocialCaptionKey,
   CaptionRequest,
   SaveSocialAccount,
@@ -20,6 +21,11 @@ import type {
   DuplicateSocialSource,
   ScheduleChange,
   SocialMusicTrack,
+  SocialStudio,
+  StudioDesign,
+  SaveStudioDesign,
+  StudioKit,
+  StudioBrand,
   SocialTextTemplate,
   SaveSocialTextTemplate,
   ChatConversation,
@@ -1023,6 +1029,21 @@ export const chatApi = {
   },
 };
 
+export const socialHealthApi = {
+  get: async (villaid: string) => {
+    const response = await api.get<GenericApiResponse<SocialHealth>>('/social-health', { params: { villaid }, timeout: 15000 });
+    return response.data.object;
+  },
+  check: async (villaid: string) => {
+    const response = await api.post<GenericApiResponse<SocialHealth>>('/social-health/check', null,
+      { params: { villaid }, timeout: 45000 });
+    return response.data.object;
+  },
+  read: async (villaid: string, ids: string[]) => {
+    await api.post('/social-health/read', { villaid, ids });
+  },
+};
+
 export const socialAccountsApi = {
   list: async (villaid: string) => {
     const response = await api.get<GenericApiResponse<SocialAccount[]>>('/social-accounts', { params: { villaid } });
@@ -1098,6 +1119,27 @@ export const socialTemplatesApi = {
   },
   remove: async (villaid: string, { id, version }: SocialTextTemplate) => {
     await api.delete(`/social-templates/${id}`, { params: { villaid, version } });
+  },
+};
+
+export const socialStudioApi = {
+  list: async (villaid: string) => {
+    const response = await api.get<GenericApiResponse<SocialStudio>>('/social-studio', { params: { villaid }, timeout: 12000 });
+    return response.data.object;
+  },
+  save: async (villaid: string, { id, ...fields }: SaveStudioDesign) => {
+    const payload = { villaid, ...fields };
+    const response = id
+      ? await api.put<GenericApiResponse<StudioDesign>>('/social-studio/designs/' + id, payload)
+      : await api.post<GenericApiResponse<StudioDesign>>('/social-studio/designs', payload);
+    return response.data.object;
+  },
+  remove: async (villaid: string, { id, version }: StudioDesign) => {
+    await api.delete('/social-studio/designs/' + id, { params: { villaid, version } });
+  },
+  brand: async (villaid: string, fields: { kit: StudioKit; version?: number }) => {
+    const response = await api.put<GenericApiResponse<StudioBrand>>('/social-studio/brand', { villaid, ...fields });
+    return response.data.object;
   },
 };
 

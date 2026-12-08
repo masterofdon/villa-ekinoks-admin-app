@@ -1,6 +1,6 @@
 import type { MinimumNightsUpdate } from '@/lib/services';
 import { useEffect } from 'react';
-import { socialCampaignsApi, socialCaptionsApi, socialDraftsApi, socialMusicApi, socialTemplatesApi } from '@/lib/services';
+import { socialCampaignsApi, socialCaptionsApi, socialDraftsApi, socialMusicApi, socialHealthApi, socialStudioApi, socialTemplatesApi } from '@/lib/services';
 import { useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { socialAccountsApi, socialPostsApi, chatApi, villaAdminsApi, authApi, dashboardApi, villasApi, villaPricingApi, villaStatsApi, villaBookingsApi, guestbookApi, specialDiscountsApi, discountCodesApi, servicableItemsApi, villaFacilitiesApi, villaNearbyServicesApi, propertyGalleriesApi, villaRatePlansApi, parityRatesApi, propertyRentablesApi } from '@/lib/services';
 import { createUploadProgressSSE, getStageMessage } from '@/lib/upload-progress-sse';
@@ -1041,6 +1041,30 @@ export function useChatEvents(villaid: string) {
   }, [client, villaid]);
 }
 
+export function useSocialHealth(villaid: string, poll = false) {
+  const client = useQueryClient();
+  const userid = authApi.getCurrentVillaAdminUser()?.id;
+  const queryKey = ['social-health', villaid, userid];
+  const summary = useQuery({
+    queryKey, queryFn: () => socialHealthApi.get(villaid),
+    enabled: !!villaid && !!userid && authApi.isAuthenticated(),
+    retry: false, staleTime: 15000, refetchInterval: poll ? 60000 : false,
+  });
+  const check = useMutation({
+    mutationFn: () => socialHealthApi.check(villaid), retry: false,
+    onSuccess: async data => {
+      await client.cancelQueries({ queryKey });
+      client.setQueryData(queryKey, data);
+      await client.invalidateQueries({ queryKey: ['social-accounts', villaid] });
+    },
+  });
+  const read = useMutation({
+    mutationFn: (ids: string[]) => socialHealthApi.read(villaid, ids), retry: false,
+    onSettled: () => client.invalidateQueries({ queryKey }),
+  });
+  return { summary, check, read };
+}
+
 export const useSocialAccounts = (villaid: string) => useQuery({
   queryKey: ['social-accounts', villaid],
   queryFn: () => socialAccountsApi.list(villaid),
@@ -1053,6 +1077,7 @@ export const useManageSocialAccounts = (villaid: string) => {
   const refresh = async () => {
     await Promise.all([
       client.invalidateQueries({ queryKey: ['social-accounts', villaid] }),
+      client.invalidateQueries({ queryKey: ['social-health', villaid] }),
       client.invalidateQueries({ queryKey: ['social-insights', villaid] }),
       client.invalidateQueries({ queryKey: ['social-posts', villaid] }),
     ]);
@@ -1123,6 +1148,30 @@ export function useSocialTemplates(villaid: string) {
     onSettled: refresh, retry: false,
   });
   return { list, save, remove };
+}
+
+export function useSocialStudio(villaid: string, open: boolean) {
+  const client = useQueryClient();
+  const ownerid = authApi.getCurrentVillaAdminUser()?.id;
+  const queryKey = ['social-studio', villaid, ownerid];
+  const refresh = () => client.invalidateQueries({ queryKey });
+  const list = useQuery({
+    queryKey, queryFn: () => socialStudioApi.list(villaid), retry: false,
+    enabled: open && !!villaid && !!ownerid && authApi.isAuthenticated(),
+  });
+  const save = useMutation({
+    mutationFn: (design: Parameters<typeof socialStudioApi.save>[1]) => socialStudioApi.save(villaid, design),
+    onSettled: refresh, retry: false,
+  });
+  const remove = useMutation({
+    mutationFn: (design: Parameters<typeof socialStudioApi.remove>[1]) => socialStudioApi.remove(villaid, design),
+    onSettled: refresh, retry: false,
+  });
+  const brand = useMutation({
+    mutationFn: (fields: Parameters<typeof socialStudioApi.brand>[1]) => socialStudioApi.brand(villaid, fields),
+    onSettled: refresh, retry: false,
+  });
+  return { list, save, remove, brand };
 }
 
 export function useSocialMusic(villaid: string) {
@@ -1303,7 +1352,10 @@ export const usePublishSocialPost = (villaid: string) => {
       return { post, draftNotice: '' };
     },
     retry: false,
-    onSettled: () => client.invalidateQueries({ queryKey: ['social-posts', villaid] }),
+    onSettled: () => Promise.all([
+      client.invalidateQueries({ queryKey: ['social-posts', villaid] }),
+      client.invalidateQueries({ queryKey: ['social-health', villaid] }),
+    ]),
   });
 };
 
@@ -1312,6 +1364,9 @@ export const useChangeSocialSchedule = (villaid: string) => {
   return useMutation({
     mutationFn: (change: ScheduleChange) => socialPostsApi.changeSchedule(villaid, change),
     retry: false,
-    onSettled: () => client.invalidateQueries({ queryKey: ['social-posts', villaid] }),
+    onSettled: () => Promise.all([
+      client.invalidateQueries({ queryKey: ['social-posts', villaid] }),
+      client.invalidateQueries({ queryKey: ['social-health', villaid] }),
+    ]),
   });
 };

@@ -8,6 +8,7 @@ import { CalendarDays, LogOut, Menu, MessageSquare, PanelLeft, Settings } from '
 import { authApi } from '@/lib/services';
 import { useChatEvents, useChatUnreadCount, useCurrentUser, useLogout } from '@/hooks/api';
 import { villaTimeZone } from '@/lib/date-utils';
+import { SocialNotifications } from '@/components/social-media/SocialHealth';
 import PageBreadcrumb from './PageBreadcrumb';
 import styles from './TopBar.module.css';
 
@@ -91,6 +92,7 @@ const TopBar = ({ collapsed, toggleSidebar, openNavigation }: TopBarProps) => {
         <PageBreadcrumb />
       </div>
       <VillaClock />
+      {villaid && <SocialNotifications key={villaid} villaid={villaid} className={styles.chat} />}
       {villaid && (
         <button type="button" className={styles.chat} aria-label={`Live chat, ${unread} unread`}
           title="Live chat" onClick={() => router.push('/live-chat')}>

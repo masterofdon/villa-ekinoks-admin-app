@@ -1,13 +1,13 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import Image from 'next/image';
 import { Modal } from 'antd';
 import { isAxiosError } from 'axios';
 import { CalendarClock, CalendarDays, BarChart3, CircleDashed, Clapperboard, Facebook, Film, History, ImageIcon, Instagram, Megaphone, PenLine, Save, Send, Type } from 'lucide-react';
 import { Card, CardContent, CardTitle } from '@/components/ui';
 import { Button } from '@/components/ui/Button';
-import { usePublishSocialPost, useReviewSocialPost, useSocialPosts } from '@/hooks/api';
+import { usePublishSocialPost, useReviewSocialPost, useSocialHealth, useSocialPosts } from '@/hooks/api';
 import { authApi } from '@/lib/services';
 import type { InstagramFraming, PropertyImage, SavedSocialDraft, SocialCaptions, SocialPost, SocialPosts, SocialPostType } from '@/types';
 import { PlatformCaptionEditor } from './PlatformCaptionEditor';
@@ -104,6 +104,8 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
 }) {
   const [section, setSection] = useState<typeof sections[number]['name']>('Create post');
   const campaigns = useCampaigns();
+  const [target, setTarget] = useState<{ id: string; time: number; key: number }>();
+  const { summary: health } = useSocialHealth(villaid);
   const [campaignid, setCampaignid] = useState('');
   const currentCampaign = campaigns.list.data?.find(item => item.id === campaignid);
   const [modal, context] = Modal.useModal();
@@ -135,6 +137,14 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
   const publish = usePublishSocialPost(villaid);
   const timing = usePublishingTime();
   const requestedTime = review.variables?.scheduledat;
+  const risks = (health.data?.accounts ?? []).flatMap(account => {
+    const page = account.platform === 'FACEBOOK';
+    const reading = account.reading;
+    if (!(page ? facebook : instagram) || !reading) return [];
+    const alert = health.data?.alerts.find(item => !item.postid && item.platform === account.platform);
+    if (!alert && !(reading.expiresat && timing.instant && reading.expiresat <= timing.instant)) return [];
+    return [page ? 'Facebook Page' : 'Instagram'];
+  });
   const snapshot = review.data;
   const gallerySelection = video?.sources ?? photos;
   const drafts = useDraftEditor(villaid, {
@@ -228,6 +238,31 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
     setCreatorKey(value => value + 1);
   }
 
+  // Opening a notification must leave the unsaved composer mounted.
+  const followAlert = useEffectEvent(() => {
+    if (busy || snapshot) return;
+    const hash = window.location.hash;
+    if (hash === '#social-accounts') {
+      showEditor();
+      return;
+    }
+    const match = /^#social-(calendar|history)-(\d{1,15})-([a-f0-9-]{36})$/i.exec(hash);
+    if (!match) return;
+    campaigns.setFilter('');
+    setTarget(previous => ({ time: Number(match[2]), id: match[3], key: (previous?.key ?? 0) + 1 }));
+    setSection(match[1] === 'history' ? 'History' : 'Calendar');
+    navigation.current?.scrollIntoView({ block: 'start' });
+  });
+  useEffect(() => {
+    const go = () => followAlert();
+    const frame = requestAnimationFrame(go);
+    window.addEventListener('hashchange', go);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('hashchange', go);
+    };
+  }, []);
+
   async function canReplace() {
     if (busy || snapshot) return false;
     if (!drafts.dirty) return true;
@@ -307,6 +342,7 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
             if (name !== 'Create post') editor.current?.querySelector('video')?.pause();
             if (name === 'Campaigns') void campaigns.list.refetch();
             drafts.clearError();
+            setTarget(undefined);
             setSection(name);
           }}>
           <Icon size={16} /> {name}{name === 'Create post' && drafts.dirty && <span aria-label="Unsaved edits">•</span>}
@@ -319,7 +355,7 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
       }} />}
       {section !== 'Create post' && section !== 'Campaigns' && <CampaignFilter />}
       {section === 'Analytics' && <SocialAnalytics villaid={villaid} recent={accounts.posts} />}
-      {(section === 'Calendar' || section === 'History') && <ContentCalendar villaid={villaid} history={section === 'History'} accounts={accounts}
+      {(section === 'Calendar' || section === 'History') && <ContentCalendar key={target?.key} target={target} villaid={villaid} history={section === 'History'} accounts={accounts}
         drafts={drafts} refreshPosts={refreshPosts} onCreate={startOn} onEdit={editDraft} onDuplicate={duplicate} />}
       <div ref={editor} hidden={section !== 'Create post'} className={styles.editor}>
         <SocialAccountsPanel villaid={villaid} />
@@ -407,7 +443,7 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
                   <input ref={fileInput} type="file" accept="video/mp4,video/quicktime,.mp4,.mov"
                     onChange={e => selectVideo(e.target.files?.[0])} />
                   <small>MP4 or MOV up to 24 MB. Saving a draft uploads a private copy. A private thumbnail stays with the post.
-                    {(story || type === 'REEL') && ' Drafts keep the finished video with its music. Editing settings stay in this browser session.'}</small>
+                    {(story || type === 'REEL') && ' Drafts keep the finished video. Save a project in the creator to edit your timeline later.'}</small>
                   {fileError && <span role="alert" className={styles.error}>{fileError}</span>}
                   {instagram && !story && <small>Instagram publishes videos as Reels and shares them to the feed.</small>}
                 </label>}
@@ -483,6 +519,9 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
           {wrongCampaign && <p role="alert" className={styles.error}>The campaign was not confirmed. Go back and review again.</p>}
           <p>{requestedTime != null ? 'At this time, publishing will start on the following accounts.' : 'This will be public on the following accounts.'}</p>
           <Destinations post={snapshot} />
+          {!!risks.length && <p className={styles.warning} role="alert">
+            Check account health for {risks.join(' and ')} before approving. Access may be limited or expire before delivery.
+          </p>}
           {snapshot.type === 'STORY' ? <small>One Story per account. Only the text in this video will appear. No feed post will be created.</small>
             : <PostCaptions captions={snapshot} instagram={!!snapshot.instagramid} facebook={!!snapshot.facebookid} />}
           {wrongTime || !timing.valid ? <p role="alert" className={styles.error}>

@@ -31,6 +31,7 @@ type Item = SocialPost | SavedSocialDraft;
 type Props = {
   villaid: string;
   history: boolean;
+  target?: { id: string; time: number };
   accounts: SocialPosts;
   refreshPosts: () => void;
   drafts: ReturnType<typeof useDraftEditor>;
@@ -141,18 +142,19 @@ function Day({ date, today, outside, busy, create, children }: {
   </section>;
 }
 
-export function ContentCalendar({ villaid, history, accounts, refreshPosts, drafts, onCreate, onEdit, onDuplicate }: Props) {
+export function ContentCalendar({ villaid, history, target, accounts, refreshPosts, drafts, onCreate, onEdit, onDuplicate }: Props) {
   const { list: campaigns, filter, assign } = useCampaigns();
   const [now, setNow] = useState(() => Date.now());
   const today = villaInput(now).slice(0, 10);
   const [anchor, setAnchor] = useState(() => {
+    if (target) return villaInput(target.time).slice(0, 10);
     const campaign = campaigns.data?.find(item => item.id === filter);
     if (campaign?.startdate && campaign.startdate > today) return campaign.startdate;
     if (campaign?.enddate && campaign.enddate < today) return campaign.enddate;
     return today;
   });
   const [weekly, setWeekly] = useState(false);
-  const [selectedPost, setSelected] = useState<SocialPost>();
+  const [selection, setSelected] = useState<SocialPost | string | undefined>(target?.id);
   const [edit, setEdit] = useState<ScheduleEdit>();
   const [notice, setNotice] = useState('');
   const contextId = useId();
@@ -179,6 +181,7 @@ export function ContentCalendar({ villaid, history, accounts, refreshPosts, draf
     return time >= from && time < until;
   });
   const posts = (calendar.data ?? fallback).filter(item => matchesCampaign(item, filter));
+  const selectedPost = typeof selection === 'string' ? posts.find(post => post.id === selection) : selection;
   const pastPosts = posts.filter(post => !pending(post)).sort((a, b) =>
     (b.scheduledat ?? b.approvedat!) - (a.scheduledat ?? a.approvedat!));
   const saved = (drafts.list.data ?? []).filter(item => matchesCampaign(item, filter));
@@ -191,6 +194,7 @@ export function ContentCalendar({ villaid, history, accounts, refreshPosts, draf
     byDay.get(date)!.push(item);
   }
   function move(delta: number) {
+    setSelected(undefined);
     setAnchor(current.add(delta, week ? 'week' : 'month').format(dateFormat));
   }
   function create(date: string) {
@@ -244,6 +248,8 @@ export function ContentCalendar({ villaid, history, accounts, refreshPosts, draf
           <Button size="sm" variant="outline" aria-label={week ? 'Next week' : 'Next month'} onClick={() => move(1)}><ChevronRight size={16} /></Button>
           <Button size="sm" variant="outline" onClick={() => setAnchor(today)}>Today</Button>
         </div>
+        {typeof selection === 'string' && !selectedPost && calendar.isSuccess &&
+          <small role="status">This post is no longer in the selected period. Check whether it was rescheduled.</small>}
         {calendar.isLoading && <small role="status">Loading posts…</small>}
         {calendar.isError && <p role="alert" className={styles.error}>
           {calendar.data ? 'Could not refresh this period. Showing the last loaded posts.' : 'Could not load the full period. Only recent posts and known schedules are available.'}

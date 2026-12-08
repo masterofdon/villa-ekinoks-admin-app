@@ -2,10 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal } from 'antd';
 import { Clapperboard, Download, Film, ImageIcon } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import type { PropertyImage } from '@/types';
+import type { PropertyImage, StudioTimeline } from '@/types';
+import { useSocialStudio } from '@/hooks/api';
+import { StudioLibrary } from './StudioLibrary';
 import { GalleryPhotos } from './GalleryPhotos';
 import { ReelMusic } from './ReelMusic';
-import { clock, drawFrame, loadPicture, photoAt, renderReel, type StoryOverlay, type ReelScene, type ReelSettings, type Soundtrack } from './reel';
+import { clock, defaultKit, drawFrame, loadPicture, photoAt, renderReel, type StoryOverlay, type ReelScene, type ReelSettings, type Soundtrack } from './reel';
 import page from './SocialMediaPage.module.css';
 import styles from './ReelCreator.module.css';
 
@@ -28,25 +30,38 @@ function FramePreview({ scene, duration, position, seek }: {
   </>;
 }
 
-const blankOverlay: StoryOverlay = { text: '', position: 'middle', theme: 'dark' };
+const blankOverlay: StoryOverlay = { text: '', position: 'middle', theme: 'brand' };
 
-export function ReelCreator({ villaid, open, close, onUse, story }: {
+type CreatorProps = {
   story: boolean;
   villaid: string; open: boolean; close: () => void; onUse: (file: File, photos: PropertyImage[]) => void;
-}) {
+};
+
+export function ReelCreator(props: CreatorProps) {
+  const studio = useSocialStudio(props.villaid, props.open);
+  // Keep the editor mounted while a failed library request is retried on reopen.
+  if (!studio.list.isFetched && studio.list.isPending) return <Modal title="Video studio" open={props.open} footer={null} onCancel={props.close}>
+    <p role="status">Loading projects and brand kit…</p>
+  </Modal>;
+  return <Editor {...props} studio={studio} />;
+}
+
+function Editor({ villaid, open, close, onUse, story, studio }: CreatorProps & { studio: ReturnType<typeof useSocialStudio> }) {
   const name = story ? 'Story' : 'Reel';
+  const [kit, setKit] = useState(studio.list.data?.brand?.kit ?? defaultKit);
+  const [studioBusy, setStudioBusy] = useState(false);
   const limit = story ? 60 : 90;
   const [titles, setTitles] = useState<Record<string, StoryOverlay>>({});
   const [photos, setPhotos] = useState<PropertyImage[]>([]);
   const [timing, setTiming] = useState<Record<string, number>>({});
   const [settings, setSettings] = useState<ReelSettings>({
-    motion: 'zoom', crossfade: true, logo: true, website: true, fit: false,
+    motion: 'zoom', crossfade: true, logo: kit.showlogo, website: kit.showfooter, fit: false,
   });
   const [track, setTrack] = useState<Soundtrack>();
   const [musicBusy, setMusicBusy] = useState(false);
   const [position, seek] = useState(0);
   const [assets, setAssets] = useState<{
-    photos: PropertyImage[]; pictures: HTMLImageElement[]; mark?: HTMLImageElement; error?: string;
+    photos: PropertyImage[]; pictures: HTMLImageElement[]; mark?: HTMLImageElement; logo: string | null; error?: string;
   }>();
   const [result, setResult] = useState<{ file: File; url: string }>();
   const [progress, setProgress] = useState<number>();
@@ -63,25 +78,32 @@ export function ReelCreator({ villaid, open, close, onUse, story }: {
     edit();
     setTitles(previous => ({ ...previous, [selected.id]: { ...overlay, ...change } }));
   }
-  const current = assets?.photos === photos ? assets : undefined;
+  const logo = settings.logo ? kit.logo : null;
+  const current = assets?.photos === photos && assets.logo === logo ? assets : undefined;
+  const timeline: StudioTimeline = {
+    settings, slides: photos.map((photo, i) => ({
+      imageid: photo.id, seconds: seconds[i], overlay: titles[photo.id] ?? blankOverlay,
+    })),
+    music: track?.id ? { id: track.id, start: track.start, end: track.end, volume: track.volume } : null,
+  };
   const scene = useMemo(() => current?.pictures.length && (!settings.logo || current.mark)
-    ? { pictures: current.pictures, mark: current.mark, settings, seconds,
-        overlays: story ? photos.map(photo => titles[photo.id] ?? blankOverlay) : undefined } : undefined,
-  [current, settings, seconds, story, photos, titles]);
+    ? { pictures: current.pictures, mark: current.mark, settings, seconds, story, kit,
+        overlays: photos.map(photo => titles[photo.id] ?? blankOverlay) } : undefined,
+  [current, settings, seconds, story, photos, titles, kit]);
 
   useEffect(() => {
     if (!photos.length) return;
     let stale = false;
     Promise.all([
       Promise.all(photos.map(item => loadPicture(item.resizedlargefile.url))),
-      settings.logo ? loadPicture() : undefined,
+      settings.logo ? loadPicture(logo ?? undefined) : undefined,
     ]).then(([pictures, mark]) => {
-      if (!stale) setAssets({ photos, pictures, mark });
+      if (!stale) setAssets({ photos, pictures, mark, logo });
     }).catch(() => {
-      if (!stale) setAssets({ photos, pictures: [], error: 'Could not load the artwork. Check the gallery photos or disable the logo.' });
+      if (!stale) setAssets({ photos, logo, pictures: [], error: 'Could not load the artwork. Check the gallery photos or disable the logo.' });
     });
     return () => { stale = true; };
-  }, [photos, settings.logo]);
+  }, [photos, settings.logo, logo]);
   useEffect(() => () => { if (result) URL.revokeObjectURL(result.url); }, [result]);
   useEffect(() => () => operation.current?.abort(), []);
 
@@ -96,7 +118,7 @@ export function ReelCreator({ villaid, open, close, onUse, story }: {
   }
 
   async function render() {
-    if (!scene || invalidTime || operation.current || musicBusy || (track && !track.confirmed)) return;
+    if (!scene || studioBusy || invalidTime || operation.current || musicBusy || (track && !track.confirmed)) return;
     const controller = new AbortController();
     operation.current = controller;
     edit();
@@ -114,19 +136,39 @@ export function ReelCreator({ villaid, open, close, onUse, story }: {
     }
   }
 
-  return <Modal open={open} title={'Create a ' + name} width={1040} maskClosable={false} destroyOnHidden
-    closable={!rendering} keyboard={!rendering} onCancel={close} footer={null} centered>
+  return <Modal open={open} title={'Create a ' + name} width={1040} maskClosable={false}
+    closable={!rendering && !studioBusy} keyboard={!rendering && !studioBusy} onCancel={close} footer={null} centered>
     <div className={`${page.page} ${styles.studio}`}>
-      <fieldset className={styles.controls} disabled={rendering}>
+      <fieldset className={styles.controls} disabled={rendering || studioBusy}>
+        <StudioLibrary villaid={villaid} type={story ? 'STORY' : 'REEL'} studio={studio} photos={photos}
+          timeline={timeline} track={track} kit={kit} onBusy={setStudioBusy} disabled={musicBusy}
+          onKit={(next, defaults) => {
+            edit();
+            setKit(next);
+            setSettings(previous => ({
+              ...previous,
+              logo: defaults || next.showlogo !== kit.showlogo ? next.showlogo : previous.logo,
+              website: defaults || next.showfooter !== kit.showfooter ? next.showfooter : previous.website,
+            }));
+          }}
+          onLoad={(images, saved, audio) => {
+            edit();
+            setPhotos(images);
+            setTiming(Object.fromEntries(images.map((photo, i) => [photo.id, saved.slides[i].seconds])));
+            setTitles(Object.fromEntries(images.map((photo, i) => [photo.id, saved.slides[i].overlay])));
+            setSettings(saved.settings);
+            setTrack(audio);
+            seek(0);
+          }} />
         {story && <small>Choose photos for one 3–60 second Story. Add text to each photo and scrub through the preview to check it.</small>}
         <GalleryPhotos villaid={villaid} photos={photos} onChange={next => {
           edit(); setPhotos(next); seek(0);
-        }} disabled={rendering} timing={{ seconds: timing, change: (id, value) => {
+        }} disabled={rendering || studioBusy} timing={{ seconds: timing, change: (id, value) => {
           edit(); setTiming(previous => ({ ...previous, [id]: value }));
         } }} />
-        {story && selected && <div className={styles.section}>
+        {selected && <div className={styles.section}>
           <div className={styles.line}>
-            <strong>Story text</strong>
+            <strong>{name} text</strong>
             <select aria-label="Photo to edit" value={index} onChange={e => {
               const i = Number(e.target.value);
               seek(seconds.slice(0, i).reduce((sum, value) => sum + value, 0) + seconds[i] / 2);
@@ -148,7 +190,7 @@ export function ReelCreator({ villaid, open, close, onUse, story }: {
             </label>
             <label>Text background
               <select value={overlay.theme} onChange={e => updateOverlay({ theme: e.target.value as StoryOverlay['theme'] })}>
-                <option value="dark">Charcoal</option><option value="light">Cream</option><option value="olive">Olive</option>
+                <option value="brand">Brand kit</option><option value="dark">Charcoal</option><option value="light">Cream</option><option value="olive">Olive</option>
               </select>
             </label>
           </div>
@@ -172,9 +214,9 @@ export function ReelCreator({ villaid, open, close, onUse, story }: {
             onChange={e => adjust({ crossfade: e.target.checked })} /> Crossfade between photos</label>
           <div className={styles.line}>
             <label className={styles.check}><input type="checkbox" checked={settings.logo}
-              onChange={e => adjust({ logo: e.target.checked })} /> Villa Ekinoks logo</label>
+              onChange={e => adjust({ logo: e.target.checked })} /> {kit.logo ? 'Custom logo' : 'Villa Ekinoks logo'}</label>
             <label className={styles.check}><input type="checkbox" checked={settings.website}
-              onChange={e => adjust({ website: e.target.checked })} /> villaekinoks.com</label>
+              onChange={e => adjust({ website: e.target.checked })} /> {kit.footer || 'Footer'}</label>
           </div>
         </div>
         <div className={styles.section}>
@@ -199,10 +241,10 @@ export function ReelCreator({ villaid, open, close, onUse, story }: {
           <progress max={100} value={progress} aria-label="Rendering video" />
           <Button type="button" variant="outline" onClick={() => operation.current?.abort()}>Cancel render · {progress}%</Button>
         </> : result ? <>
-          <Button type="button" onClick={() => onUse(result.file, photos)}>Use this {name}</Button>
+          <Button type="button" disabled={studioBusy} onClick={() => onUse(result.file, photos)}>Use this {name}</Button>
           <a href={result.url} download={result.file.name}><Download size={14} /> Download MP4 · {(result.file.size / 1048576).toFixed(1)} MB</a>
         </> : <>
-          <Button type="button" disabled={!scene || invalidTime || musicBusy || (track && !track.confirmed)}
+          <Button type="button" disabled={!scene || invalidTime || studioBusy || musicBusy || (track && !track.confirmed)}
             onClick={render}><Clapperboard size={16} /> Render {name}</Button>
           <small>{track && !track.confirmed ? 'Confirm your music rights to render.' : '720 × 1280 MP4 · 30 fps · 3–' + limit + ' seconds'}</small>
         </>}

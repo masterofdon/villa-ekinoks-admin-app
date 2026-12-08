@@ -7,8 +7,9 @@ import { Facebook, Instagram, KeyRound, Pencil, Plus } from 'lucide-react';
 import { Card, CardContent, CardTitle } from '@/components/ui';
 import { Button } from '@/components/ui/Button';
 import { FormDrawer } from '@/components/ui/FormDrawer';
-import { useCaptionKey, useManageSocialAccounts, useSocialAccounts } from '@/hooks/api';
+import { useCaptionKey, useManageSocialAccounts, useSocialAccounts, useSocialHealth } from '@/hooks/api';
 import type { SocialAccount, SocialCaptionKey, SocialPlatform } from '@/types';
+import { HealthCheck, HealthDetails } from './SocialHealth';
 import { CaptionKeyEditor } from './CaptionKeyEditor';
 import styles from './SocialMediaPage.module.css';
 
@@ -132,21 +133,27 @@ function OpenAiAccount({ villaid }: { villaid: string }) {
 export function SocialAccountsPanel({ villaid }: { villaid: string }) {
   const { data, isLoading, isError, refetch } = useSocialAccounts(villaid);
   const [editor, setEditor] = useState<Editor>();
+  const { summary } = useSocialHealth(villaid);
 
   return (
     <Card>
       <CardContent className={styles.editor}>
-        <CardTitle>Social accounts</CardTitle>
+        <CardTitle><span id="social-accounts">Social accounts</span></CardTitle>
         <div className={styles.accounts}>
           {isLoading ? <p role="status">Loading accounts…</p> : isError || !data
             ? <Button variant="outline" onClick={() => refetch()}>Retry loading accounts</Button>
             : (Object.keys(platforms) as SocialPlatform[]).map(platform => {
               const { icon: Icon, name } = platforms[platform];
               const account = data.find(item => item.platform === platform);
+              const health = summary.data?.accounts.find(row => row.id === account?.id && row.version === account?.version);
+              const alert = summary.data?.alerts.find(row => !row.postid && row.platform === platform);
               return (
                 <div className={styles.account} key={platform}>
                   <Icon aria-hidden size={20} />
-                  <span>{name}<small>{account ? `ID ${account.accountid}` : 'No account added'}</small></span>
+                  <span>{name}<small>{account ? `ID ${account.accountid}` : 'No account added'}</small>
+                    {account && (summary.data ? <HealthDetails account={health} alert={alert} />
+                      : <small>{summary.isError ? 'Health unavailable' : 'Loading health…'}</small>)}
+                  </span>
                   <Button variant="outline" size="sm" aria-label={`${account ? 'Edit' : 'Add'} ${name}`}
                     onClick={() => setEditor({ platform, account })}>
                     {account ? <><Pencil size={14} /> Edit</> : <><Plus size={14} /> Add</>}
@@ -156,6 +163,7 @@ export function SocialAccountsPanel({ villaid }: { villaid: string }) {
             })}
           <OpenAiAccount key={villaid} villaid={villaid} />
         </div>
+        {!!data?.length && <HealthCheck villaid={villaid} />}
       </CardContent>
       {editor && <AccountEditor {...editor} villaid={villaid} onClose={() => setEditor(undefined)} />}
     </Card>

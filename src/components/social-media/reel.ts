@@ -1,12 +1,12 @@
+import type { StudioKit, StudioSlide, StudioTimeline } from '@/types';
 import logo from '../../../assets/logo/logo-wide-white.svg';
 
-export type ReelSettings = {
-  motion: 'still' | 'zoom' | 'pan';
-  crossfade: boolean;
-  logo: boolean;
-  website: boolean;
-  fit: boolean;
+export type ReelSettings = StudioTimeline['settings'];
+export const defaultKit: StudioKit = {
+  logo: null, footer: 'villaekinoks.com', font: 'sans', accent: '#48532d', foreground: '#ffffff',
+  background: '#1e281f', opacity: 100, showlogo: true, showfooter: true,
 };
+const fonts = { sans: 'Arial, sans-serif', serif: 'Georgia, serif', mono: 'monospace' };
 
 export type Soundtrack = {
   file: Blob;
@@ -19,14 +19,12 @@ export type Soundtrack = {
   confirmed: boolean;
 };
 
-export type StoryOverlay = {
-  text: string;
-  position: 'top' | 'middle' | 'bottom';
-  theme: 'dark' | 'light' | 'olive';
-};
+export type StoryOverlay = StudioSlide['overlay'];
 
 export type ReelScene = {
-  overlays?: StoryOverlay[];
+  story: boolean;
+  kit: StudioKit;
+  overlays: StoryOverlay[];
   pictures: HTMLImageElement[];
   seconds: number[];
   settings: ReelSettings;
@@ -50,7 +48,7 @@ export async function loadPicture(url?: string) {
 }
 
 function paintPhoto(ctx: CanvasRenderingContext2D, image: HTMLImageElement, progress: number,
-  settings: ReelSettings, index: number) {
+  settings: ReelSettings, index: number, background: string) {
   const { naturalWidth: w, naturalHeight: h } = image;
   const t = index % 2 === 0 ? progress : 1 - progress;
   const zoom = settings.motion === 'zoom' ? (settings.fit ? 0.88 : 1) + t * 0.12
@@ -58,20 +56,20 @@ function paintPhoto(ctx: CanvasRenderingContext2D, image: HTMLImageElement, prog
   const scale = (settings.fit ? Math.min(width / w, height / h) : Math.max(width / w, height / h)) * zoom;
   const x = settings.motion === 'pan' ? 0.25 + t * 0.5 : 0.5;
   if (settings.fit) {
-    ctx.fillStyle = '#1e281f';
+    ctx.fillStyle = background;
     ctx.fillRect(0, 0, width, height);
   }
   ctx.drawImage(image, (width - w * scale) * x, (height - h * scale) / 2, w * scale, h * scale);
 }
 
-// Keep the Story text between the platform controls and the villa branding.
-function drawOverlay(ctx: CanvasRenderingContext2D, overlay: StoryOverlay) {
+// Keep the overlay between the platform controls and the villa branding.
+function drawOverlay(ctx: CanvasRenderingContext2D, overlay: StoryOverlay, kit: StudioKit) {
   const text = overlay.text.trim();
   if (!text) return;
   const lines: string[] = [];
   let size = 52;
   for (; size >= 24; size -= 2) {
-    ctx.font = 'bold ' + size + 'px Arial, sans-serif';
+    ctx.font = 'bold ' + size + 'px ' + fonts[kit.font];
     lines.length = 0;
     let line = '';
     for (const word of text.split(/\s+/u)) {
@@ -101,13 +99,13 @@ function drawOverlay(ctx: CanvasRenderingContext2D, overlay: StoryOverlay) {
   const h = step * lines.length + 36;
   const w = Math.min(560, Math.max(...lines.map(line => ctx.measureText(line).width))) + 64;
   const y = overlay.position === 'top' ? 200 : overlay.position === 'middle' ? 555 - h / 2 : 854 - h;
-  ctx.fillStyle = { dark: '#111915de', light: '#fff9ecf2', olive: '#48532df2' }[overlay.theme];
+  ctx.fillStyle = { dark: '#111915de', light: '#fff9ecf2', olive: '#48532df2', brand: kit.accent + 'f2' }[overlay.theme];
   ctx.beginPath();
   ctx.roundRect((width - w) / 2, y, w, h, 20);
   ctx.fill();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = overlay.theme === 'light' ? '#232b1c' : '#ffffff';
+  ctx.fillStyle = overlay.theme === 'brand' ? kit.foreground : overlay.theme === 'light' ? '#232b1c' : '#ffffff';
   lines.forEach((line, i) => ctx.fillText(line, width / 2, y + 18 + (i + 0.5) * step, 560));
 }
 
@@ -119,20 +117,20 @@ export function photoAt(seconds: number[], time: number) {
 
 // Scrubbing and MP4 encoding share the same clock, composition and transition boundaries.
 export function drawFrame(ctx: CanvasRenderingContext2D, scene: ReelScene, time: number) {
-  const { pictures, seconds, settings, mark } = scene;
+  const { pictures, seconds, settings, mark, kit } = scene;
   const frame = photoAt(seconds, time);
   const i = frame.index;
   time = frame.time;
   ctx.save();
   ctx.scale(ctx.canvas.width / width, ctx.canvas.height / height);
-  ctx.fillStyle = '#1e281f';
+  ctx.fillStyle = kit.background;
   ctx.fillRect(0, 0, width, height);
   const fade = settings.crossfade ? 0.5 : 0;
   if (i > 0 && time < fade) {
-    paintPhoto(ctx, pictures[i - 1], 1, settings, i - 1);
+    paintPhoto(ctx, pictures[i - 1], 1, settings, i - 1, kit.background);
     ctx.globalAlpha = time / fade;
   }
-  paintPhoto(ctx, pictures[i], Math.min(1, time / seconds[i]), settings, i);
+  paintPhoto(ctx, pictures[i], Math.min(1, time / seconds[i]), settings, i, kit.background);
   ctx.globalAlpha = 1;
   if (settings.logo || settings.website) {
     const shadow = ctx.createLinearGradient(0, 790, 0, height);
@@ -141,16 +139,23 @@ export function drawFrame(ctx: CanvasRenderingContext2D, scene: ReelScene, time:
     shadow.addColorStop(1, 'rgba(0,0,0,.72)');
     ctx.fillStyle = shadow;
     ctx.fillRect(0, 790, width, height - 790);
-    if (settings.logo && mark) ctx.drawImage(mark, 190, settings.website ? 900 : 936, 340, 95);
+    if (settings.logo && mark) {
+      const scale = Math.min(340 / mark.naturalWidth, 120 / mark.naturalHeight);
+      const w = mark.naturalWidth * scale;
+      const h = mark.naturalHeight * scale;
+      ctx.globalAlpha = kit.opacity / 100;
+      ctx.drawImage(mark, (width - w) / 2, (settings.website ? 948 : 984) - h / 2, w, h);
+      ctx.globalAlpha = 1;
+    }
     if (settings.website) {
       ctx.fillStyle = 'white';
       ctx.textAlign = 'center';
-      ctx.font = '500 28px Arial, sans-serif';
-      ctx.fillText('villaekinoks.com', width / 2, 1042);
+      ctx.font = '500 28px ' + fonts[kit.font];
+      ctx.fillText(kit.footer, width / 2, 1042, 600);
     }
   }
   const overlay = scene.overlays?.[i];
-  if (overlay) drawOverlay(ctx, overlay);
+  if (overlay) drawOverlay(ctx, overlay, kit);
   ctx.restore();
 }
 
@@ -179,7 +184,7 @@ export async function renderReel(scene: ReelScene, track: Soundtrack | undefined
   const { Output, Mp4OutputFormat, BufferTarget, CanvasSource, AudioBufferSource, Quality, canEncodeAudio, canEncodeVideo } =
     await import('mediabunny');
   const duration = scene.seconds.reduce((sum, value) => sum + value, 0);
-  const limit = scene.overlays ? 60 : 90;
+  const limit = scene.story ? 60 : 90;
   if (duration < 3 || duration > limit) throw new Error('Choose a total duration of 3 to ' + limit + ' seconds.');
   if (track && !track.confirmed) throw new Error('Confirm your music rights before rendering.');
   if (!await canEncodeVideo('avc', { width, height, frameRate: fps })) {
@@ -222,7 +227,7 @@ export async function renderReel(scene: ReelScene, track: Soundtrack | undefined
     const bytes = output.target.buffer;
     if (!bytes?.byteLength) throw new Error('The browser returned an empty video. Try again.');
     if (bytes.byteLength > 24 * 1024 * 1024) throw new Error('The video exceeds 24 MB. Shorten the video and render again.');
-    return new File([bytes], scene.overlays ? 'villa-ekinoks-story.mp4' : 'villa-ekinoks-reel.mp4', { type: 'video/mp4' });
+    return new File([bytes], scene.story ? 'villa-ekinoks-story.mp4' : 'villa-ekinoks-reel.mp4', { type: 'video/mp4' });
   } finally {
     if (output.state === 'started') await output.cancel();
   }

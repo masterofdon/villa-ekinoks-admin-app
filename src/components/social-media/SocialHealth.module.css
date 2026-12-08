@@ -1,0 +1,15 @@
+.health { display: grid; gap: 4px; margin-top: 9px; font-size: 13px; overflow-wrap: anywhere; }
+.health strong { display: flex; align-items: center; gap: 5px; font-weight: 600; color: var(--olive-dark); }
+.health strong[data-warning="true"] { color: var(--danger); }
+.health svg { flex-shrink: 0; }
+.check, .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.check > div { flex: 1 1 240px; }
+.check { border-top: 1px solid var(--line); padding-top: 12px; }
+.inbox, .inbox article { display: grid; gap: 14px; color: var(--ink); }
+.inbox small { font-size: 13px; color: var(--subtle); }
+.inbox article { gap: 6px; border: 1px solid var(--line); padding: 14px; border-radius: 12px; }
+.inbox article[data-unread="true"] { border-inline-start: 4px solid var(--olive); background: var(--wash); }
+.inbox article b { font-size: 15px; font-weight: 550; }
+.inbox article p { margin: 0; }
+.inbox article button, .inbox [role="alert"] button { justify-self: start; font-size: 13px; font-weight: 550; color: var(--olive-dark); text-decoration: underline; cursor: pointer; }
+.inbox article button:disabled { opacity: .6; }
