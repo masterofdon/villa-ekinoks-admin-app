@@ -94,6 +94,9 @@ const ListMonthSection = React.memo(function ListMonthSection({
               {!info.isClosed && !info.isBooked && info.price
                 ? `${info.price.amount} ${info.price.currency}`
                 : ''}
+              <span className={styles.listMinimum}>
+                Min {info.minimumNights} {info.minimumNights === 1 ? 'night' : 'nights'}
+              </span>
             </div>
           </div>
         );

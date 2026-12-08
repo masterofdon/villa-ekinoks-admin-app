@@ -1,0 +1,28 @@
+.body, .chart { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.body { overflow-y: auto; max-height: 70dvh; padding: 4px; }
+.body p { margin: 6px 0; overflow-wrap: anywhere; }
+.body > div:first-child p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.body small { display: block; color: var(--subtle); font-size: 12px; }
+.select, .reading, .reading div, .scrub { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.select, .reading { justify-content: space-between; }
+.select { font-weight: 550; }
+.select select { appearance: auto; cursor: pointer; background: white; border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font-size: 13px; font-weight: 400; }
+.chart { background: var(--wash); border-radius: 12px; padding: 14px; gap: 8px; }
+.reading b { font-size: 24px; color: var(--olive-dark); }
+.reading span, .scrub { font-size: 12px; }
+.plot { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px; }
+.plot > div { display: flex; flex-direction: column; justify-content: space-between; text-align: right; }
+.plot .dates { grid-column: 2; flex-direction: row; flex-wrap: wrap; gap: 4px; }
+.dates small { font-size: 11px; }
+.plot svg { width: 100%; align-self: center; }
+.plot circle { cursor: pointer; }
+.scrub input { flex: 1; accent-color: var(--olive); min-width: 80px; }
+.body table { width: 100%; font-size: 13px; border-collapse: collapse; }
+.body th, .body td { padding: 7px 4px; text-align: right; border-bottom: 1px solid var(--line); }
+.body th { font-weight: 550; }
+.body th:first-child { text-align: left; }
+@media (max-width: 480px) {
+  .body { gap: 10px; }
+  .body table { font-size: 12px; }
+  .body td, .body th { padding: 6px 2px; overflow-wrap: anywhere; }
+}

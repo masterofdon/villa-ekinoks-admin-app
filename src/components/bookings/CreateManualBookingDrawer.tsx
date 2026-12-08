@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useCreateManualBooking, useServicableItems } from '@/hooks/api';
+import { useCreateManualBooking, useCurrentVillaPricing, useServicableItems } from '@/hooks/api';
 import {
   Create_VillaBookingManual_WC_MLS_XAction,
   Create_VillaBookingAdditionalService_WC_MLS_XAction,
@@ -25,6 +25,8 @@ type AdditionalServiceRow = {
   servicableitemid: string;
   quantity: number;
 };
+
+const maxGuests = 8;
 
 const initialBooking = {
   inquiroremail: '',
@@ -77,6 +79,21 @@ function ManualBookingForm({ formId, createBooking, onSuccess }: {
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const { data: servicableItemsData } = useServicableItems(0, 100);
+  const { data: pricing } = useCurrentVillaPricing();
+  const fallback = pricing?.pricing.minimumnights ?? 1;
+  const start = Date.parse(formData.startdate);
+  const length = (Date.parse(formData.enddate) - start) / 86400000;
+  let minimumNights = 1;
+  // Include only occupied dates. A shorter stay may avoid a later, stricter night.
+  if (Number.isFinite(start)) {
+    for (let i = 0; i < Math.min(365, length > 0 ? length : 1); i++) {
+      const day = htmlDateToYYYYMMDD(new Date(start + i * 86400000).toISOString().slice(0, 10));
+      minimumNights = Math.max(minimumNights, pricing?.pricing.minimumnightsbydate?.[day] ?? fallback);
+    }
+  }
+  const firstDeparture = formData.startdate
+    ? new Date(start + 86400000).toISOString().slice(0, 10)
+    : undefined;
 
   const activeServiceItems = servicableItemsData?.content.filter(
     (item) => item.status === 'ACTIVE'
@@ -102,11 +119,14 @@ function ManualBookingForm({ formId, createBooking, onSuccess }: {
     }
     if (!formData.enddate) {
       newErrors.enddate = 'Check-out date is required';
-    } else if (formData.startdate && formData.enddate <= formData.startdate) {
-      newErrors.enddate = 'Check-out must be after check-in';
+    } else if (firstDeparture && (formData.enddate < firstDeparture || length < minimumNights)) {
+      newErrors.enddate = minimumNights === 1 ? 'Check-out must be after check-in' : `Stay at least ${minimumNights} nights`;
     }
     if (formData.numberofguests < 1) {
       newErrors.numberofguests = 'At least 1 guest is required';
+    }
+    if (formData.numberofguests + formData.numberofchildren > maxGuests) {
+      newErrors.numberofguests = `Maximum ${maxGuests} guests, including children`;
     }
     if (formData.numberofchildren < 0) {
       newErrors.numberofchildren = 'Cannot be negative';
@@ -320,10 +340,11 @@ function ManualBookingForm({ formId, createBooking, onSuccess }: {
             )}
           </div>
           <div>
-            <Label htmlFor="enddate">Check-out Date</Label>
+            <Label htmlFor="enddate">Check-out Date{minimumNights > 1 && ` (min. ${minimumNights} nights)`}</Label>
             <Input
               id="enddate"
               type="date"
+              min={firstDeparture}
               value={formData.enddate}
               onChange={(e) => handleChange('enddate', e.target.value)}
               className={styles.input}
@@ -338,6 +359,7 @@ function ManualBookingForm({ formId, createBooking, onSuccess }: {
               id="numberofguests"
               type="number"
               min={1}
+              max={maxGuests - formData.numberofchildren}
               value={formData.numberofguests}
               onChange={(e) => handleChange('numberofguests', Number.parseInt(e.target.value, 10) || 1)}
               className={styles.input}
@@ -352,6 +374,7 @@ function ManualBookingForm({ formId, createBooking, onSuccess }: {
               id="numberofchildren"
               type="number"
               min={0}
+              max={maxGuests - formData.numberofguests}
               value={formData.numberofchildren}
               onChange={(e) => handleChange('numberofchildren', Number.parseInt(e.target.value, 10) || 0)}
               className={styles.input}

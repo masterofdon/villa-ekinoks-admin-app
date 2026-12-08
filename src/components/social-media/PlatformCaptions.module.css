@@ -1,0 +1,16 @@
+.editor, .comparison { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.tabs { display: flex; padding: 4px; gap: 3px; background: var(--wash); border-radius: 10px; }
+.tabs button { display: flex; align-items: center; justify-content: center; flex: 1; gap: 5px; padding: 8px 2px; border-radius: 7px; color: var(--subtle); font-size: 13px; font-weight: 550; }
+.tabs button[aria-pressed="true"] { background: white; color: var(--olive-dark); box-shadow: 0 1px 4px #17261920; }
+.tabs span { color: var(--gold); }
+.hint, .label { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 6px; }
+.hint small { flex: 1 1 170px; }
+.hint button { color: var(--olive-dark); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+.label { margin-bottom: 8px; font-weight: 550; }
+.comparison > div { background: var(--wash); border-radius: 9px; padding: 12px; }
+.comparison strong { color: var(--olive-dark); font-size: 13px; font-weight: 600; }
+.comparison p, .text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 520px) {
+  .tabs button { font-size: 12px; }
+  .tabs svg { display: none; }
+}

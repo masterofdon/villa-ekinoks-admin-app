@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/Button';
+import { Input, Label } from '@/components/ui';
 import { CalendarHeader } from '@/components/calendar/CalendarHeader';
 import { CalendarListView } from '@/components/calendar/CalendarListView';
 import { CalendarMonthsView } from '@/components/calendar/CalendarMonthsView';
@@ -19,7 +20,7 @@ import {
   MONTH_NAMES
 } from '@/lib/calendar-utils';
 import type { VillaAdminUser, VillaPricingWithVillaBooking } from '@/types';
-import { useAllVillaBookings, useCurrentVillaPricing, useAuthState } from '@/hooks/api';
+import { useAllVillaBookings, useCurrentVillaPricing, useAuthState, useUpdateMinimumNights } from '@/hooks/api';
 import { notification } from 'antd';
 import Link from 'next/link';
 import { ArrowUpRight, BookOpen, Calculator, CalendarRange } from 'lucide-react';
@@ -87,6 +88,68 @@ const readSavedViewMode = (): CalendarViewMode => {
   const saved = localStorage.getItem(VIEW_MODE_STORAGE_KEY);
   return saved === 'list' || saved === 'month' || saved === 'year' ? saved : DEFAULT_VIEW_MODE;
 };
+
+type MinimumPeriod = { startperiod: string; endperiod: string };
+
+function MinimumNightsForm({ villaId, saved, period, hasOverrides, fallback }: {
+  villaId: string;
+  saved?: number;
+  period?: MinimumPeriod;
+  hasOverrides: boolean;
+  fallback: number;
+}) {
+  const [value, setValue] = useState(saved === undefined ? '' : String(saved));
+  const update = useUpdateMinimumNights(villaId);
+  const nights = Number(value);
+  const valid = Number.isInteger(nights) && nights >= 1 && nights <= 365;
+
+  const unchanged = nights === saved && !period;
+  const save = async (reset: boolean) => {
+    if (update.isPending || (!reset && (!valid || unchanged))) return;
+    try {
+      await update.mutateAsync(reset && period ? { ...period, reset: true } : { ...period, minimumnights: nights });
+      notification.success({ message: reset ? 'Default restored' : 'Minimum stay updated' });
+    } catch {
+      notification.error({ message: 'Could not save the minimum stay. Please try again.' });
+    }
+  };
+
+  return (
+    <form className={styles.minimumStay} onSubmit={(event) => {
+      event.preventDefault();
+      void save(false);
+    }}>
+      <Label htmlFor="minimum-nights">{period ? 'Minimum nights for selected dates' : 'Default minimum nights'}</Label>
+      <div>
+        <Input
+          id="minimum-nights"
+          placeholder={saved === undefined ? 'Mixed' : undefined}
+          type="number"
+          min={1}
+          max={365}
+          required
+          value={value}
+          disabled={update.isPending}
+          onChange={(event) => setValue(event.target.value)}
+          aria-describedby="minimum-nights-hint"
+        />
+        <Button type="submit" size="sm" disabled={!valid || unchanged || update.isPending}>
+          {update.isPending ? 'Saving…' : 'Save'}
+        </Button>
+      </div>
+      <p className={styles.hint} id="minimum-nights-hint">
+        {period
+          ? `${period.startperiod === period.endperiod ? 'Applies to this night.' : 'Includes both dates.'} Villa default is ${fallback}. The highest minimum across the nights stayed applies.`
+          : 'Applies to nights without an override. Select dates to set a different minimum.'}
+      </p>
+      {period && hasOverrides && (
+        <Button type="button" size="sm" disabled={update.isPending} onClick={() => void save(true)}>
+          Restore villa default
+        </Button>
+      )}
+    </form>
+  );
+}
 
 interface CalendarManagementPageProps {
   initialPricing?: VillaPricingWithVillaBooking;
@@ -514,6 +577,27 @@ export const CalendarManagementPage: React.FC<CalendarManagementPageProps> = ({
     );
   }
 
+  const fallback = pricing.pricing.minimumnights ?? 1;
+  const period = selectedStartDate ? {
+    startperiod: formatDateToYYYYMMDD(selectedStartDate),
+    endperiod: formatDateToYYYYMMDD(selectedEndDate ?? selectedStartDate),
+  } : undefined;
+  const values = new Set<number>();
+  let selectedDays = 0;
+  let hasOverrides = false;
+  if (selectedStartDate) {
+    const day = new Date(selectedStartDate);
+    while (day <= (selectedEndDate ?? selectedStartDate)) {
+      selectedDays++;
+      if (selectedDays > 366) break;
+      const override = pricing.pricing.minimumnightsbydate?.[formatDateToYYYYMMDD(day)];
+      if (override !== undefined) hasOverrides = true;
+      values.add(override ?? fallback);
+      day.setDate(day.getDate() + 1);
+    }
+  }
+  const saved = period ? (values.size === 1 ? [...values][0] : undefined) : fallback;
+
   const headerTitle =
     viewMode === 'year' ? `${focus.year}` : `${MONTH_NAMES[focus.month]} ${focus.year}`;
   const ActiveView =
@@ -666,7 +750,22 @@ export const CalendarManagementPage: React.FC<CalendarManagementPageProps> = ({
 
             <div className={styles.key} aria-label="Calendar legend">
               <span>Available</span><span>Booked</span><span>Closed</span><span>Selected</span>
+              <div className={styles.minimumKey}>3n = minimum stay of 3 nights</div>
             </div>
+            {villaId && !isDragging && !adjustmentMode && (
+              selectedDays > 366 ? (
+                <p className={styles.hint}>Select up to 366 dates to edit minimum nights.</p>
+              ) : (
+                <MinimumNightsForm
+                  key={`${villaId}-${period?.startperiod}-${period?.endperiod}-${saved}-${hasOverrides}`}
+                  villaId={villaId}
+                  saved={saved}
+                  period={period}
+                  fallback={fallback}
+                  hasOverrides={hasOverrides}
+                />
+              )
+            )}
             <div className={styles.links}>
               <Link href="/bookings"><BookOpen size={16} /> View bookings <ArrowUpRight size={15} /></Link>
               <Link href="/villa-rate-plans"><Calculator size={16} /> Villa rate plans <ArrowUpRight size={15} /></Link>

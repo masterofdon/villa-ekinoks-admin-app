@@ -1,8 +1,24 @@
+import type { MinimumNightsUpdate } from '@/lib/services';
 import { useEffect } from 'react';
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { chatApi, villaAdminsApi, authApi, dashboardApi, villasApi, villaPricingApi, villaStatsApi, villaBookingsApi, guestbookApi, specialDiscountsApi, discountCodesApi, servicableItemsApi, villaFacilitiesApi, villaNearbyServicesApi, propertyGalleriesApi, villaRatePlansApi, parityRatesApi, propertyRentablesApi } from '@/lib/services';
+import { socialCampaignsApi, socialCaptionsApi, socialDraftsApi, socialMusicApi, socialTemplatesApi } from '@/lib/services';
+import { useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { socialAccountsApi, socialPostsApi, chatApi, villaAdminsApi, authApi, dashboardApi, villasApi, villaPricingApi, villaStatsApi, villaBookingsApi, guestbookApi, specialDiscountsApi, discountCodesApi, servicableItemsApi, villaFacilitiesApi, villaNearbyServicesApi, propertyGalleriesApi, villaRatePlansApi, parityRatesApi, propertyRentablesApi } from '@/lib/services';
 import { createUploadProgressSSE, getStageMessage } from '@/lib/upload-progress-sse';
 import type {
+  SocialPlatform,
+  SocialCaptionKey,
+  CaptionRequest,
+  SaveSocialCampaign,
+  SocialPost,
+  SaveSocialAccount,
+  SocialAccount,
+  SocialTextTemplate,
+  SaveSocialTextTemplate,
+  SocialPostDraft,
+  SavedSocialDraft,
+  DuplicateSocialSource,
+  SaveSocialDraft,
+  ScheduleChange,
   UploadJob,
   VillaAdminAction,
   UpdateVillaRequest,
@@ -225,6 +241,19 @@ export const useCurrentVillaPricing = () => {
     queryKey: ['current-villa-pricing', villaId],
     queryFn: villaPricingApi.getCurrentVillaPricing,
     retry: false, // Don't retry if user doesn't have villa data
+  });
+};
+
+export const useUpdateMinimumNights = (villaId: string) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (update: MinimumNightsUpdate) => villaPricingApi.updateMinimumNights(villaId, update),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['current-villa-pricing', villaId] }),
+        queryClient.invalidateQueries({ queryKey: ['villa-pricing', villaId] }),
+      ]);
+    },
   });
 };
 
@@ -1011,3 +1040,278 @@ export function useChatEvents(villaid: string) {
     return () => { controller.abort(); clearTimeout(retry); };
   }, [client, villaid]);
 }
+
+export const useSocialAccounts = (villaid: string) => useQuery({
+  queryKey: ['social-accounts', villaid],
+  queryFn: () => socialAccountsApi.list(villaid),
+  enabled: !!villaid && authApi.isAuthenticated(),
+  refetchOnWindowFocus: 'always',
+});
+
+export const useManageSocialAccounts = (villaid: string) => {
+  const client = useQueryClient();
+  const refresh = async () => {
+    await Promise.all([
+      client.invalidateQueries({ queryKey: ['social-accounts', villaid] }),
+      client.invalidateQueries({ queryKey: ['social-insights', villaid] }),
+      client.invalidateQueries({ queryKey: ['social-posts', villaid] }),
+    ]);
+  };
+  const save = useMutation({
+    mutationFn: (data: SaveSocialAccount) => socialAccountsApi.save(villaid, data),
+    gcTime: 0,
+    networkMode: 'always',
+    retry: false,
+    onSettled: refresh,
+  });
+  const disconnect = useMutation({
+    mutationFn: (account: SocialAccount) => socialAccountsApi.disconnect(villaid, account),
+    retry: false,
+    onSettled: refresh,
+  });
+  return { save, disconnect };
+};
+
+const captionKeyQuery = (villaid: string) => ['social-caption-key', villaid];
+
+export const useCaptionKey = (villaid: string) => useQuery({
+  queryKey: captionKeyQuery(villaid),
+  queryFn: () => socialCaptionsApi.status(villaid),
+  enabled: !!villaid && authApi.isAuthenticated(),
+  refetchOnWindowFocus: 'always',
+  retry: false,
+});
+
+export function useManageCaptionKey(villaid: string, readKey: () => string) {
+  const client = useQueryClient();
+  const refresh = () => client.invalidateQueries({ queryKey: captionKeyQuery(villaid) });
+  // Read the password input only for the request. Mutation variables contain just the key ID and version.
+  const save = useMutation({
+    mutationFn: (current: SocialCaptionKey) => socialCaptionsApi.save(villaid, current, readKey()),
+    onSettled: refresh, retry: false, gcTime: 0, networkMode: 'always',
+  });
+  const remove = useMutation({
+    mutationFn: (current: SocialCaptionKey) => socialCaptionsApi.remove(villaid, current),
+    onSettled: refresh, retry: false, gcTime: 0, networkMode: 'always',
+  });
+  return { save, remove };
+}
+
+export function useGenerateCaptions(villaid: string) {
+  return useMutation({
+    mutationFn: ({ request, signal }: { request: CaptionRequest; signal: AbortSignal }) =>
+      socialCaptionsApi.generate(villaid, request, signal),
+    retry: false, gcTime: 0, networkMode: 'always',
+  });
+}
+
+export function useSocialTemplates(villaid: string) {
+  const client = useQueryClient();
+  const ownerid = authApi.getCurrentVillaAdminUser()?.id;
+  const queryKey = ['social-templates', villaid, ownerid];
+  const refresh = () => client.invalidateQueries({ queryKey });
+  const list = useQuery({
+    queryKey, queryFn: () => socialTemplatesApi.list(villaid), retry: false,
+    enabled: !!villaid && !!ownerid && authApi.isAuthenticated(),
+  });
+  const save = useMutation({
+    mutationFn: (entry: SaveSocialTextTemplate) => socialTemplatesApi.save(villaid, entry),
+    onSettled: refresh, retry: false,
+  });
+  const remove = useMutation({
+    mutationFn: (entry: SocialTextTemplate) => socialTemplatesApi.remove(villaid, entry),
+    onSettled: refresh, retry: false,
+  });
+  return { list, save, remove };
+}
+
+export function useSocialMusic(villaid: string) {
+  const client = useQueryClient();
+  const queryKey = ['social-music', villaid, authApi.getCurrentVillaAdminUser()?.id];
+  const refresh = () => client.invalidateQueries({ queryKey });
+  const library = useQuery({
+    queryKey, queryFn: () => socialMusicApi.list(villaid), retry: false,
+    enabled: !!villaid && authApi.isAuthenticated(),
+  });
+  const save = useMutation({
+    mutationFn: (track: Parameters<typeof socialMusicApi.save>[1]) => socialMusicApi.save(villaid, track),
+    onSuccess: refresh,
+  });
+  const remove = useMutation({
+    mutationFn: (id: string) => socialMusicApi.remove(villaid, id),
+    onSuccess: refresh,
+  });
+  return { library, save, remove };
+}
+
+export function useSocialCampaigns(villaid: string) {
+  const client = useQueryClient();
+  const ownerid = authApi.getCurrentVillaAdminUser()?.id;
+  const key = ['social-posts', villaid, ownerid, 'campaigns'];
+  const list = useQuery({
+    queryKey: key, queryFn: () => socialCampaignsApi.list(villaid), retry: false,
+    enabled: !!villaid && !!ownerid && authApi.isAuthenticated(),
+  });
+  const save = useMutation({
+    mutationFn: (entry: SaveSocialCampaign) => socialCampaignsApi.save(villaid, entry),
+    onSettled: () => client.invalidateQueries({ queryKey: key }), retry: false,
+  });
+  const assign = useMutation({
+    mutationFn: ({ post, campaignid }: { post: SocialPost; campaignid: string | null }) =>
+      socialCampaignsApi.assign(villaid, post, campaignid),
+    onSettled: () => client.invalidateQueries({ queryKey: ['social-posts', villaid, ownerid] }), retry: false,
+  });
+  return { list, save, assign };
+}
+
+export function useSocialDrafts(villaid: string) {
+  const client = useQueryClient();
+  const ownerid = authApi.getCurrentVillaAdminUser()?.id;
+  const queryKey = ['social-drafts', villaid, ownerid];
+  const refresh = () => Promise.all([
+    client.invalidateQueries({ queryKey }),
+    client.invalidateQueries({ queryKey: ['social-posts', villaid, ownerid, 'campaigns'] }),
+  ]);
+  const list = useQuery({
+    queryKey, queryFn: () => socialDraftsApi.list(villaid), retry: false,
+    enabled: !!villaid && !!ownerid && authApi.isAuthenticated(),
+  });
+  const save = useMutation({
+    mutationFn: (draft: SaveSocialDraft) => socialDraftsApi.save(villaid, draft),
+    onSettled: refresh, retry: false,
+  });
+  const remove = useMutation({
+    mutationFn: (draft: SavedSocialDraft) => socialDraftsApi.remove(villaid, draft),
+    onSettled: refresh, retry: false,
+  });
+  const duplicate = useMutation({
+    mutationFn: (source: DuplicateSocialSource) => socialDraftsApi.duplicate(villaid, source),
+    onSettled: refresh, retry: false,
+  });
+  return { list, save, remove, duplicate };
+}
+
+export function useSocialHistory(villaid: string, id: string, platform: SocialPlatform) {
+  const ownerid = authApi.getCurrentVillaAdminUser()?.id;
+  return useQuery({
+    queryKey: ['social-posts', villaid, ownerid, 'history', id, platform],
+    queryFn: ({ signal }) => socialPostsApi.history(villaid, id, platform, signal),
+    enabled: !!villaid && !!ownerid && !!id && authApi.isAuthenticated(),
+    retry: false,
+    staleTime: 60_000,
+  });
+}
+
+export function usePostingTimes(villaid: string) {
+  const ownerid = authApi.getCurrentVillaAdminUser()?.id;
+  return useQuery({
+    queryKey: ['social-posts', villaid, ownerid, 'posting-times'],
+    queryFn: ({ signal }) => socialPostsApi.postingTimes(villaid, signal),
+    enabled: !!villaid && !!ownerid && authApi.isAuthenticated(),
+    retry: false,
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function useSocialAnalytics(villaid: string, from: number, until: number) {
+  const ownerid = authApi.getCurrentVillaAdminUser()?.id;
+  return useQuery({
+    queryKey: ['social-posts', villaid, ownerid, 'analytics', from, until],
+    queryFn: ({ signal }) => socialPostsApi.analytics(villaid, from, until, signal),
+    enabled: !!villaid && !!ownerid && authApi.isAuthenticated(),
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+}
+
+export function useSocialInsights(villaid: string, destinations: { id: string; platform: SocialPlatform }[]) {
+  const ownerid = authApi.getCurrentVillaAdminUser()?.id;
+  return useQueries({
+    queries: destinations.map(({ id, platform }) => ({
+      queryKey: ['social-insights', villaid, ownerid, id, platform],
+      queryFn: ({ signal }: { signal: AbortSignal }) => socialPostsApi.insights(villaid, id, platform, signal),
+      enabled: !!villaid && !!ownerid && authApi.isAuthenticated(),
+      retry: false,
+      refetchOnWindowFocus: false,
+      staleTime: 60_000,
+    })),
+  });
+}
+
+export function useSocialCalendar(villaid: string, from: number, until: number) {
+  const ownerid = authApi.getCurrentVillaAdminUser()?.id;
+  return useQuery({
+    queryKey: ['social-posts', villaid, ownerid, 'calendar', from, until],
+    queryFn: () => socialPostsApi.calendar(villaid, from, until),
+    enabled: !!villaid && !!ownerid && authApi.isAuthenticated(),
+    retry: false,
+    refetchInterval: query => query.state.data?.some(post =>
+      (post.scheduledat != null && post.startedat == null && post.cancelledat == null) ||
+      [post.instagramstatus, post.facebookstatus].some(status => status === 'SENDING' || status === 'PROCESSING')
+    ) ? 15_000 : false,
+  });
+}
+
+export function useMediaUsage(villaid: string) {
+  const ownerid = authApi.getCurrentVillaAdminUser()?.id;
+  return useQuery({
+    queryKey: ['social-posts', villaid, ownerid, 'media-usage'],
+    queryFn: ({ signal }) => socialPostsApi.mediaUsage(villaid, signal),
+    enabled: !!villaid && !!ownerid && authApi.isAuthenticated(),
+    retry: false,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+  });
+}
+
+export const useSocialPosts = (villaid: string, userid: string) => useQuery({
+  queryKey: ['social-posts', villaid, userid],
+  queryFn: () => socialPostsApi.list(villaid),
+  enabled: !!villaid && !!userid && authApi.isAuthenticated(),
+  refetchInterval: query => query.state.data?.posts.some(post =>
+    [post.instagramstatus, post.facebookstatus].some(status => status === 'PROCESSING' || status === 'SENDING')
+  ) ? 10_000 : query.state.data?.scheduled?.length ? 15_000 : false,
+});
+
+export const useReviewSocialPost = (villaid: string) => useMutation({
+  mutationFn: (draft: SocialPostDraft) => socialPostsApi.review(villaid, draft),
+  retry: false,
+});
+
+export const usePublishSocialPost = (villaid: string) => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, video, scheduledat, draft }: {
+      id: string; video?: File; scheduledat?: number; draft?: SavedSocialDraft;
+    }) => {
+      const post = await socialPostsApi.publish(villaid, id, video, scheduledat);
+      if (post.id !== id || post.approvedat == null) throw new Error('Approval could not be confirmed.');
+      // Cleanup must never turn a confirmed approval into an invitation to submit twice.
+      if (draft) {
+        const results = [post.instagramstatus, post.facebookstatus].filter(Boolean);
+        if (results.length && results.every(status => status === 'FAILED')) {
+          return { post, draftNotice: ' Delivery failed. Your saved draft is still available.' };
+        }
+        try {
+          await socialDraftsApi.remove(villaid, draft);
+        } catch {
+          return { post, draftNotice: ' Could not confirm draft removal. Check Drafts before reusing it.' };
+        } finally {
+          void client.invalidateQueries({ queryKey: ['social-drafts', villaid] });
+        }
+      }
+      return { post, draftNotice: '' };
+    },
+    retry: false,
+    onSettled: () => client.invalidateQueries({ queryKey: ['social-posts', villaid] }),
+  });
+};
+
+export const useChangeSocialSchedule = (villaid: string) => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (change: ScheduleChange) => socialPostsApi.changeSchedule(villaid, change),
+    retry: false,
+    onSettled: () => client.invalidateQueries({ queryKey: ['social-posts', villaid] }),
+  });
+};

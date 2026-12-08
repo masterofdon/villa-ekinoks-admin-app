@@ -64,6 +64,19 @@
 .key span:nth-child(2)::before { background: var(--booked); }
 .key span:nth-child(3)::before { background: var(--closed); }
 .key span:nth-child(4)::before { background: var(--selected); }
+.minimumKey { grid-column: 1 / -1; }
+.minimumStay {
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding-block: 16px;
+}
+.minimumStay > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
 .links { border-top: 1px solid var(--line); padding-top: 10px; }
 .links a { padding-block: 8px; font-size: 13px; font-weight: 550; }
 .links a:hover { color: var(--olive-dark); text-decoration: underline; }

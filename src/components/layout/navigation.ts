@@ -1,4 +1,4 @@
-import { Users, MessageSquare, LayoutDashboard, Settings, Calendar, BookOpen, BookHeart, Percent, CalendarRange, Package, Sparkles, Images, Calculator, ArrowLeftRight, Building2 } from 'lucide-react';
+import { Users, MessageSquare, LayoutDashboard, Settings, Calendar, BookOpen, BookHeart, Percent, CalendarRange, Package, Sparkles, Images, Calculator, ArrowLeftRight, Building2, Share2 } from 'lucide-react';
 
 export const NAVIGATION = [
   { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, group: 'Workspace' },
@@ -6,6 +6,7 @@ export const NAVIGATION = [
   { name: 'Bookings', href: '/bookings', icon: BookOpen, group: 'Workspace' },
   { name: 'Guestbook', href: '/guestbook', icon: BookHeart, group: 'Workspace' },
   { name: 'Live chat', href: '/live-chat', icon: MessageSquare, group: 'Workspace' },
+  { name: 'Social media', href: '/social-media', icon: Share2, group: 'Workspace' },
   { name: 'Villa Facilities', href: '/villa-facilities', icon: Sparkles, group: 'Property' },
   { name: 'Serviceable Items', href: '/servicable-items', icon: Package, group: 'Property' },
   { name: 'Villa Rate Plans', href: '/villa-rate-plans', icon: Calculator, group: 'Pricing' },

@@ -1,0 +1,334 @@
+'use client';
+
+import { useEffect, useId, useState } from 'react';
+import Image from 'next/image';
+import { Modal } from 'antd';
+import dayjs from 'dayjs';
+import timezone from 'dayjs/plugin/timezone';
+import utc from 'dayjs/plugin/utc';
+import { DndContext, MouseSensor, TouchSensor, pointerWithin, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core';
+import type { DragEndEvent } from '@dnd-kit/core';
+import { CSS } from '@dnd-kit/utilities';
+import { ChevronLeft, ChevronRight, Clapperboard, Copy, Facebook, Film, ImageIcon, Instagram, Plus, RefreshCw, Type } from 'lucide-react';
+import { Card, CardContent, CardTitle } from '@/components/ui';
+import { Button } from '@/components/ui/Button';
+import { useSocialCalendar } from '@/hooks/api';
+import { villaTimeZone } from '@/lib/date-utils';
+import type { SavedSocialDraft, ScheduledPost, SocialPost, SocialPosts, SocialPostStatus } from '@/types';
+import { PostCaptions } from './PostCaptions';
+import { captionSummary } from './socialText';
+import { CarouselPreview } from './GalleryPhotos';
+import { CampaignTag, matchesCampaign, PostCampaign, useCampaigns } from './SocialCampaigns';
+import { ScheduleDialog, ScheduledPosts, villaInput, villaTime } from './PublishingSchedule';
+import type { ScheduleEdit } from './PublishingSchedule';
+import type { useDraftEditor } from './SocialDrafts';
+import styles from './ContentCalendar.module.css';
+
+dayjs.extend(utc);
+dayjs.extend(timezone);
+
+type Item = SocialPost | SavedSocialDraft;
+type Props = {
+  villaid: string;
+  history: boolean;
+  accounts: SocialPosts;
+  refreshPosts: () => void;
+  drafts: ReturnType<typeof useDraftEditor>;
+  onCreate: (date: string) => void;
+  onEdit: (draft: SavedSocialDraft) => void;
+  onDuplicate: (item: Item) => void;
+};
+
+const dateFormat = 'YYYY-MM-DD';
+const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const labels: Record<SocialPostStatus, string> = {
+  SENDING: 'Sending', PROCESSING: 'Processing', PUBLISHED: 'Published', FAILED: 'Failed', UNKNOWN: 'Unconfirmed',
+};
+
+function pending(item: Item): item is ScheduledPost {
+  return 'approvedat' in item && item.approvedat != null && item.scheduledat != null &&
+    item.startedat == null && item.cancelledat == null && item.version != null;
+}
+
+function status(item: Item) {
+  if ('imageids' in item) return 'Draft';
+  if (item.cancelledat != null) return 'Cancelled';
+  if (pending(item)) return 'Scheduled';
+  const results = [item.instagramstatus, item.facebookstatus];
+  if (results.includes('UNKNOWN')) return 'Unconfirmed';
+  if (results.includes('FAILED')) return results.includes('PUBLISHED') ? 'Partial' : 'Failed';
+  if (results.includes('SENDING') || results.includes('PROCESSING')) return 'Processing';
+  return results.includes('PUBLISHED') ? 'Published' : 'Approved';
+}
+
+function localTime(item: Item) {
+  return 'imageids' in item ? item.publishlocal ?? '' : villaInput(item.scheduledat ?? item.approvedat!);
+}
+
+function format(item: Item) {
+  const count = 'imageids' in item ? item.imageids.length : item.photos?.length;
+  return item.type === 'PHOTO' && count && count > 1 ? count + ' photos' : { PHOTO: 'Photo', REEL: 'Reel', STORY: 'Story', VIDEO: 'Video', TEXT: 'Text' }[item.type];
+}
+
+function Channels({ item }: { item: Item }) {
+  return <span className={styles.channels}>
+    {item.instagramid && <Instagram size={13} aria-label="Instagram" />}
+    {item.facebookid && <Facebook size={13} aria-label="Facebook" />}
+  </span>;
+}
+
+function Thumbnail({ item, cover }: { item: Item; cover?: string }) {
+  const Icon = { PHOTO: ImageIcon, REEL: Clapperboard, STORY: Film, VIDEO: Film, TEXT: Type }[item.type];
+  const url = 'imageids' in item ? cover : item.photos?.[0]?.imageurl ?? item.imageurl;
+  const src = url || item.videothumbnail;
+  return <span className={styles.thumbnail}>
+    {src ? <Image unoptimized src={src} width={64} height={64} alt="" /> : <Icon size={16} />}
+  </span>;
+}
+
+function Delivery({ post }: { post: SocialPost }) {
+  return <div className={styles.results}>
+    {(['instagram', 'facebook'] as const).map(channel => {
+      const id = post[`${channel}id`];
+      const result = post[`${channel}status`];
+      const reference = post[`${channel}ref`];
+      return id && <div key={channel}>
+        {channel === 'instagram' ? 'Instagram' : 'Facebook'} · {id}
+        {result && <> · <strong data-state={labels[result]}>{labels[result]}</strong></>}
+        {result === 'PUBLISHED' && reference && <small>ID {reference}</small>}
+        {result === 'UNKNOWN' && <small>Check the account before posting again.</small>}
+        {result === 'FAILED' && <small>Check permissions and media requirements before another review.</small>}
+      </div>;
+    })}
+    {post.scheduleerror && <p className={styles.error}>{post.scheduleerror}</p>}
+  </div>;
+}
+
+type EntryProps = { item: Item; cover?: string; onOpen: (item: Item) => void; busy: boolean };
+
+function Entry({ item, cover, onOpen, busy }: EntryProps) {
+  const movable = pending(item) && !busy;
+  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
+    id: item.id, disabled: !movable, data: { item },
+  });
+  const state = status(item);
+  return <button type="button" ref={setNodeRef} disabled={busy}
+    {...(movable ? attributes : {})} {...listeners} className={styles.entry} data-state={state}
+    data-movable={movable} data-dragging={isDragging} style={{ transform: CSS.Translate.toString(transform) }}
+    onClick={() => onOpen(item)} title={captionSummary(item) || format(item)}>
+    <span className={styles.when}>{localTime(item).slice(11)} <Channels item={item} /></span>
+    <span className={styles.content}><Thumbnail item={item} cover={cover} />
+      <span dir="auto">{captionSummary(item).trim() || format(item)}</span></span>
+    <span className={styles.state}>{state}</span>
+    <CampaignTag id={item.campaignid} />
+  </button>;
+}
+
+function Day({ date, today, outside, busy, create, children }: {
+  date: string; today: string; outside: boolean; busy: boolean; create: (date: string) => void; children: React.ReactNode;
+}) {
+  const past = date < today;
+  const { setNodeRef, isOver } = useDroppable({ id: date, disabled: past || busy });
+  const label = dayjs.utc(date).format('dddd, D MMMM YYYY');
+  return <section aria-label={label} ref={setNodeRef} className={styles.day} data-outside={outside}
+    data-today={date === today} data-over={isOver}>
+    <button type="button" className={styles.date} disabled={busy || past} onClick={() => create(date)}
+      aria-label={past ? label : 'Create post for ' + label}>
+      <time dateTime={date}>{Number(date.slice(-2))}<span> {dayjs.utc(date).format('ddd, MMM')}</span></time>
+      {!past && <Plus size={13} />}
+    </button>
+    {children}
+  </section>;
+}
+
+export function ContentCalendar({ villaid, history, accounts, refreshPosts, drafts, onCreate, onEdit, onDuplicate }: Props) {
+  const { list: campaigns, filter, assign } = useCampaigns();
+  const [now, setNow] = useState(() => Date.now());
+  const today = villaInput(now).slice(0, 10);
+  const [anchor, setAnchor] = useState(() => {
+    const campaign = campaigns.data?.find(item => item.id === filter);
+    if (campaign?.startdate && campaign.startdate > today) return campaign.startdate;
+    if (campaign?.enddate && campaign.enddate < today) return campaign.enddate;
+    return today;
+  });
+  const [weekly, setWeekly] = useState(false);
+  const [selectedPost, setSelected] = useState<SocialPost>();
+  const [edit, setEdit] = useState<ScheduleEdit>();
+  const [notice, setNotice] = useState('');
+  const contextId = useId();
+  const sensors = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 300, tolerance: 6 } }));
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  // Calendar arithmetic uses date-only values. Only the API boundaries and proposed times are instants.
+  const week = !history && weekly;
+  const current = dayjs.utc(anchor);
+  const first = week ? current : current.startOf('month');
+  const start = history ? first : first.subtract((first.day() + 6) % 7, 'day');
+  const length = history ? first.daysInMonth() : week ? 7 : Math.ceil((first.diff(start, 'day') + first.daysInMonth()) / 7) * 7;
+  const end = start.add(length, 'day');
+  const from = dayjs.tz(start.format(dateFormat), villaTimeZone).valueOf();
+  const until = dayjs.tz(end.format(dateFormat), villaTimeZone).valueOf();
+  const title = week ? start.format('D MMM YYYY') + ' – ' + end.subtract(1, 'day').format('D MMM YYYY') : first.format('MMMM YYYY');
+  const calendar = useSocialCalendar(villaid, from, until);
+  const fallback = [...accounts.posts, ...(accounts.scheduled ?? [])].filter(post => {
+    const time = post.scheduledat ?? post.approvedat!;
+    return time >= from && time < until;
+  });
+  const posts = (calendar.data ?? fallback).filter(item => matchesCampaign(item, filter));
+  const pastPosts = posts.filter(post => !pending(post)).sort((a, b) =>
+    (b.scheduledat ?? b.approvedat!) - (a.scheduledat ?? a.approvedat!));
+  const saved = (drafts.list.data ?? []).filter(item => matchesCampaign(item, filter));
+  const undated = saved.filter(item => !item.publishlocal);
+  const gallery = new Map(drafts.galleries?.flatMap(group => group.images).map(photo => [photo.id, photo]));
+  const byDay = new Map<string, Item[]>();
+  for (const item of [...posts, ...saved.filter(draft => draft.publishlocal)]) {
+    const date = localTime(item).slice(0, 10);
+    if (!byDay.has(date)) byDay.set(date, []);
+    byDay.get(date)!.push(item);
+  }
+  function move(delta: number) {
+    setAnchor(current.add(delta, week ? 'week' : 'month').format(dateFormat));
+  }
+  function create(date: string) {
+    const next = villaInput(Math.ceil((Date.now() + 3600000) / 900000) * 900000);
+    onCreate(date === today ? (next.startsWith(date) ? next : date + 'T23:59') : date + 'T10:00');
+  }
+  function drop({ active, over }: DragEndEvent) {
+    const item = active.data.current?.item as Item | undefined;
+    if (!over || !item || !pending(item) || drafts.busy) return;
+    const date = String(over.id);
+    const source = localTime(item);
+    if (date < today || date === source.slice(0, 10)) return;
+    const proposed = dayjs.tz(date + source.slice(10), villaTimeZone).valueOf();
+    setNotice('');
+    setEdit({ post: item, action: 'reschedule', proposed });
+  }
+  function open(item: Item) {
+    drafts.clearError();
+    assign.reset();
+    if ('imageids' in item) onEdit(item);
+    else setSelected(item);
+  }
+  function entry(item: Item) {
+    const photo = 'imageids' in item && item.type === 'PHOTO' ? gallery.get(item.imageids[0]) : undefined;
+    return <Entry key={item.id} item={item} cover={photo?.previewfile?.url || photo?.resizedlargefile?.url}
+      busy={drafts.busy} onOpen={open} />;
+  }
+  return <>
+    <Card>
+      <CardContent className={styles.panel}>
+        <div className={styles.toolbar}>
+          <div>
+            <CardTitle>{history ? 'Post history' : 'Content calendar'}</CardTitle>
+            <small>Istanbul time · {history ? 'Scheduled posts are filed by planned date' : 'Select a date to compose. Drag a scheduled post to change its date.'}</small>
+          </div>
+          <div className={styles.actions}>
+            {!history && <div className={styles.switch}>
+              <button type="button" aria-pressed={!week} onClick={() => setWeekly(false)}>Month</button>
+              <button type="button" aria-pressed={week} onClick={() => setWeekly(true)}>Week</button>
+            </div>}
+            <Button size="sm" variant="outline" disabled={calendar.isFetching || drafts.busy}
+              onClick={() => { drafts.clearError(); refreshPosts(); void calendar.refetch(); void drafts.list.refetch(); }}>
+              <RefreshCw size={14} /> Refresh
+            </Button>
+          </div>
+        </div>
+        <div className={styles.navigation}>
+          <Button size="sm" variant="outline" aria-label={week ? 'Previous week' : 'Previous month'}
+            disabled={from <= 0} onClick={() => move(-1)}><ChevronLeft size={16} /></Button>
+          <strong aria-live="polite">{title}</strong>
+          <Button size="sm" variant="outline" aria-label={week ? 'Next week' : 'Next month'} onClick={() => move(1)}><ChevronRight size={16} /></Button>
+          <Button size="sm" variant="outline" onClick={() => setAnchor(today)}>Today</Button>
+        </div>
+        {calendar.isLoading && <small role="status">Loading posts…</small>}
+        {calendar.isError && <p role="alert" className={styles.error}>
+          {calendar.data ? 'Could not refresh this period. Showing the last loaded posts.' : 'Could not load the full period. Only recent posts and known schedules are available.'}
+        </p>}
+        {drafts.error && <p role="alert" className={styles.error}>{drafts.error}</p>}
+        {drafts.busy && <p role="status">Preparing draft…</p>}
+        {notice && <p role="status">{notice}</p>}
+        {history ? <>
+          {!pastPosts.length && calendar.isSuccess && <p>No delivery history for this month.</p>}
+          {pastPosts.map(post => <article className={styles.historyRow} key={post.id}>
+            <Thumbnail item={post} />
+            <div>
+              <strong>{format(post)} · {status(post)}</strong>
+              <CampaignTag id={post.campaignid} />
+              <small>{villaTime(post.scheduledat ?? post.approvedat!)}</small>
+              <PostCaptions captions={post} instagram={!!post.instagramid} facebook={!!post.facebookid} />
+              {post.cancelledat != null && <small>Cancelled {villaTime(post.cancelledat)}</small>}
+              {post.startedat != null && <small>Started {villaTime(post.startedat)}</small>}
+            </div>
+            <Delivery post={post} />
+            <div className={styles.actions}>
+              <Button size="sm" variant="outline" disabled={drafts.busy} onClick={() => open(post)}>View</Button>
+              <Button size="sm" variant="outline" disabled={drafts.busy || post.version == null} onClick={() => onDuplicate(post)}>
+                <Copy size={14} /> Duplicate
+              </Button>
+            </div>
+          </article>)}
+        </> : <DndContext id={contextId} sensors={sensors} collisionDetection={pointerWithin} onDragEnd={drop}>
+          <div className={styles.layout}>
+            <div className={styles.grid}>
+              {weekdays.map(name => <div key={name} className={styles.weekday}>{name}</div>)}
+              {Array.from({ length }, (_, index) => {
+                const day = start.add(index, 'day');
+                const date = day.format(dateFormat);
+                return <Day key={date} date={date} today={today} outside={!week && day.month() !== current.month()}
+                  create={create} busy={drafts.busy}>
+                  {byDay.get(date)?.sort((a, b) => localTime(a).localeCompare(localTime(b))).map(entry)}
+                </Day>;
+              })}
+            </div>
+            <aside className={styles.sidebar}>
+              <strong>Undated drafts ({undated.length})</strong>
+              <small>Open a draft to choose a date. Approval is still required.</small>
+              {drafts.list.isError ? <p role="alert" className={styles.error}>Could not load drafts. Try refreshing.</p>
+                : drafts.list.isLoading ? <small>Loading drafts…</small>
+                : !undated.length && <small>No undated drafts.</small>}
+              {undated.map(entry)}
+            </aside>
+          </div>
+        </DndContext>}
+      </CardContent>
+    </Card>
+    {!history && <ScheduledPosts villaid={villaid} posts={(accounts.scheduled ?? []).filter(item => matchesCampaign(item, filter))}
+      busy={drafts.busy} onDuplicate={onDuplicate} />}
+    {selectedPost && <Modal open title={format(selectedPost) + ' · ' + status(selectedPost)}
+      onCancel={() => setSelected(undefined)} closable={!drafts.busy && !assign.isPending}
+      keyboard={!drafts.busy && !assign.isPending} maskClosable={!drafts.busy && !assign.isPending}
+      footer={<div className={styles.actions}>
+        {pending(selectedPost) && <>
+          <Button variant="outline" disabled={drafts.busy || assign.isPending} onClick={() => {
+            setEdit({ post: selectedPost, action: 'cancel' }); setSelected(undefined);
+          }}>Cancel post</Button>
+          <Button variant="outline" disabled={drafts.busy || assign.isPending} onClick={() => {
+            setEdit({ post: selectedPost, action: 'reschedule' }); setSelected(undefined);
+          }}>Reschedule</Button>
+        </>}
+        <Button disabled={drafts.busy || assign.isPending || selectedPost.version == null} onClick={() => onDuplicate(selectedPost)}>
+          <Copy size={15} /> {drafts.busy ? 'Copying…' : 'Duplicate as draft'}
+        </Button>
+      </div>}>
+      <div className={styles.detail}>
+        <strong>{villaTime(selectedPost.scheduledat ?? selectedPost.approvedat!)}</strong>
+        <Delivery post={selectedPost} />
+        <PostCampaign post={selectedPost} close={() => { setSelected(undefined); setNotice('Campaign updated.'); }} />
+        {selectedPost.photos?.length ? <CarouselPreview urls={selectedPost.photos.map(photo => photo.imageurl)} />
+          : (selectedPost.imageurl || selectedPost.videothumbnail) && <Image unoptimized alt="Post preview"
+            src={selectedPost.imageurl || selectedPost.videothumbnail!} width={480} height={320} />}
+        <PostCaptions captions={selectedPost} instagram={!!selectedPost.instagramid} facebook={!!selectedPost.facebookid} />
+        <small>{pending(selectedPost) ? 'Duplicating leaves the original schedule in place.' :
+          selectedPost.type === 'REEL' || selectedPost.type === 'STORY' || selectedPost.type === 'VIDEO'
+            ? 'The original video is no longer stored. Attach a video to the copy before reviewing.'
+            : 'A copy starts as a new draft without a publishing date.'}</small>
+        {drafts.error && <p role="alert" className={styles.error}>{drafts.error}</p>}
+      </div>
+    </Modal>}
+    {edit && <ScheduleDialog villaid={villaid} edit={edit} close={message => { setEdit(undefined); setNotice(message ?? ''); }} />}
+  </>;
+}

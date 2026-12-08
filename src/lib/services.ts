@@ -1,5 +1,27 @@
 import api, { publicApi } from '@/lib/api';
+import { isAxiosError } from 'axios';
+import { videoThumbnail } from './social-video-thumbnail';
 import type {
+  SocialAccount,
+  SocialCaptionKey,
+  CaptionRequest,
+  SaveSocialAccount,
+  SocialPost,
+  SocialPosts,
+  SocialPlatform,
+  SocialInsights,
+  SocialPostingSample,
+  SocialMediaUsage,
+  SocialCampaign,
+  SaveSocialCampaign,
+  SocialPostDraft,
+  SaveSocialDraft,
+  SavedSocialDraft,
+  DuplicateSocialSource,
+  ScheduleChange,
+  SocialMusicTrack,
+  SocialTextTemplate,
+  SaveSocialTextTemplate,
   ChatConversation,
   ChatMessage,
   AppUserLogin_WC_MLS_XAction,
@@ -256,7 +278,18 @@ export const villasApi = {
   },
 };
 
+export type MinimumNightsUpdate =
+  | { minimumnights: number }
+  | ({ startperiod: string; endperiod: string } & ({ minimumnights: number } | { reset: true }));
+
 export const villaPricingApi = {
+  updateMinimumNights: async (villaId: string, update: MinimumNightsUpdate) => {
+    const response = await api.put<GenericApiResponse<{ minimumnights: number }>>(
+      `/villas/${villaId}/pricing-schema/minimum-nights`, update
+    );
+    return response.data.object;
+  },
+
   getDetailedPricing: async (villaId: string): Promise<VillaPricingWithVillaBooking> => {
     const response = await api.get<GenericApiResponse<VillaPricingWithVillaBooking>>(`/villa-pricing/detailed`, {
       params: { villaid: villaId },
@@ -987,5 +1020,230 @@ export const chatApi = {
       headers: { Accept: 'text/event-stream, application/json' },
     });
     return response.data;
+  },
+};
+
+export const socialAccountsApi = {
+  list: async (villaid: string) => {
+    const response = await api.get<GenericApiResponse<SocialAccount[]>>('/social-accounts', { params: { villaid } });
+    return response.data.object;
+  },
+  save: async (villaid: string, { id, ...fields }: SaveSocialAccount) => {
+    const body = { villaid, ...fields };
+    const response = id
+      ? await api.put<GenericApiResponse<SocialAccount>>(`/social-accounts/${id}`, body)
+      : await api.post<GenericApiResponse<SocialAccount>>('/social-accounts', body);
+    return response.data.object;
+  },
+  disconnect: async (villaid: string, { id, version }: SocialAccount) => {
+    await api.delete<GenericApiResponse<null>>(`/social-accounts/${id}`, { params: { villaid, version } });
+  },
+};
+
+export const socialCaptionsApi = {
+  status: async (villaid: string) => {
+    const response = await api.get<GenericApiResponse<SocialCaptionKey>>('/social-captions/key', { params: { villaid } });
+    return response.data.object;
+  },
+  save: async (villaid: string, current: SocialCaptionKey, apikey: string) => {
+    try {
+      const response = await api.put<GenericApiResponse<SocialCaptionKey>>('/social-captions/key', {
+        villaid, id: current.id, version: current.version, apikey,
+      });
+      return response.data.object;
+    } catch (error) {
+      // Axios errors include the request body. Keep it out of the mutation cache.
+      throw new Error(isAxiosError(error) && error.response?.status === 400 && error.response.data?.message
+        ? String(error.response.data.message) : 'Could not confirm the key change. Check your connection and refresh OpenAI settings.');
+    }
+  },
+  remove: async (villaid: string, current: SocialCaptionKey) => {
+    await api.delete(`/social-captions/key/${current.id}`, { params: { villaid, version: current.version } });
+  },
+  generate: async (villaid: string, request: CaptionRequest, signal: AbortSignal) => {
+    const response = await api.post<GenericApiResponse<{ captions: string[] }>>('/social-captions/generate',
+      { villaid, ...request }, { signal, timeout: 50_000 });
+    return response.data.object.captions;
+  },
+};
+
+export const socialCampaignsApi = {
+  list: async (villaid: string) => {
+    const response = await api.get<GenericApiResponse<SocialCampaign[]>>('/social-campaigns', { params: { villaid } });
+    return response.data.object;
+  },
+  save: async (villaid: string, { id, ...fields }: SaveSocialCampaign) => {
+    const body = { villaid, ...fields };
+    const response = id
+      ? await api.put<GenericApiResponse<SocialCampaign>>(`/social-campaigns/${id}`, body)
+      : await api.post<GenericApiResponse<SocialCampaign>>('/social-campaigns', body);
+    return response.data.object;
+  },
+  assign: async (villaid: string, post: SocialPost, campaignid: string | null) => {
+    await api.put(`/social-campaigns/posts/${post.id}`, { villaid, previousid: post.campaignid ?? null, campaignid });
+  },
+};
+
+export const socialTemplatesApi = {
+  list: async (villaid: string) => {
+    const response = await api.get<GenericApiResponse<SocialTextTemplate[]>>('/social-templates', { params: { villaid } });
+    return response.data.object;
+  },
+  save: async (villaid: string, { id, ...fields }: SaveSocialTextTemplate) => {
+    const body = { ...fields, villaid };
+    const response = id
+      ? await api.put<GenericApiResponse<SocialTextTemplate>>(`/social-templates/${id}`, body)
+      : await api.post<GenericApiResponse<SocialTextTemplate>>('/social-templates', body);
+    return response.data.object;
+  },
+  remove: async (villaid: string, { id, version }: SocialTextTemplate) => {
+    await api.delete(`/social-templates/${id}`, { params: { villaid, version } });
+  },
+};
+
+export const socialMusicApi = {
+  list: async (villaid: string) => {
+    const response = await api.get<GenericApiResponse<SocialMusicTrack[]>>('/social-music', { params: { villaid } });
+    return response.data.object;
+  },
+  audio: async (villaid: string, id: string, signal: AbortSignal) => {
+    const response = await api.get<Blob>(`/social-music/${id}/audio`, { params: { villaid }, responseType: 'blob', signal });
+    return response.data;
+  },
+  save: async (villaid: string, track: { title: string; audio: Blob; rightsconfirmed: boolean }) => {
+    const form = new FormData();
+    form.set('villaid', villaid);
+    form.set('title', track.title);
+    form.set('rightsconfirmed', String(track.rightsconfirmed));
+    form.set('audio', track.audio);
+    const response = await api.post<GenericApiResponse<SocialMusicTrack>>('/social-music', form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return response.data.object;
+  },
+  remove: async (villaid: string, id: string) => {
+    await api.delete(`/social-music/${id}`, { params: { villaid } });
+  },
+};
+
+export const socialDraftsApi = {
+  duplicate: async (villaid: string, source: DuplicateSocialSource) => {
+    const response = await api.post<GenericApiResponse<SavedSocialDraft>>('/social-drafts/duplicate', { villaid, ...source });
+    return response.data.object;
+  },
+  list: async (villaid: string) => {
+    const response = await api.get<GenericApiResponse<SavedSocialDraft[]>>('/social-drafts', { params: { villaid } });
+    return response.data.object;
+  },
+  save: async (villaid: string, { id, video, ...fields }: SaveSocialDraft) => {
+    const form = new FormData();
+    const videothumbnail = video && await videoThumbnail(video);
+    form.set('draft', new Blob([JSON.stringify({ ...fields, villaid, videothumbnail })], { type: 'application/json' }));
+    if (video) form.set('video', video);
+    const options = { headers: { 'Content-Type': 'multipart/form-data' } };
+    const response = id
+      ? await api.put<GenericApiResponse<SavedSocialDraft>>(`/social-drafts/${id}`, form, options)
+      : await api.post<GenericApiResponse<SavedSocialDraft>>('/social-drafts', form, options);
+    return response.data.object;
+  },
+  video: async (villaid: string, { id, version, videoname }: SavedSocialDraft) => {
+    if (!videoname) return undefined;
+    const response = await api.get<Blob>(`/social-drafts/${id}/video`, {
+      params: { villaid, version }, responseType: 'blob',
+    });
+    if (!response.data.size || !['video/mp4', 'video/quicktime'].includes(response.data.type)) {
+      throw new Error('Invalid draft video');
+    }
+    return new File([response.data], videoname, { type: response.data.type });
+  },
+  remove: async (villaid: string, { id, version }: SavedSocialDraft) => {
+    await api.delete(`/social-drafts/${id}`, { params: { villaid, version } });
+  },
+};
+
+// A range can include many posts. Limit simultaneous reads across filter changes.
+const insightQueue: Array<() => void> = [];
+let insightSlots = 3;
+
+export const socialPostsApi = {
+  mediaUsage: async (villaid: string, signal: AbortSignal) => {
+    const response = await api.get<GenericApiResponse<SocialMediaUsage[]>>('/social-posts/media-usage', {
+      params: { villaid }, signal,
+    });
+    return response.data.object;
+  },
+  history: async (villaid: string, id: string, platform: SocialPlatform, signal: AbortSignal) => {
+    const response = await api.get<GenericApiResponse<SocialInsights[]>>(`/social-posts/${id}/history`, {
+      params: { villaid, platform }, signal,
+    });
+    return response.data.object;
+  },
+  postingTimes: async (villaid: string, signal: AbortSignal) => {
+    const response = await api.get<GenericApiResponse<SocialPostingSample[]>>('/social-posts/posting-times', {
+      params: { villaid }, signal,
+    });
+    return response.data.object;
+  },
+  analytics: async (villaid: string, from: number, until: number, signal: AbortSignal) => {
+    const response = await api.get<GenericApiResponse<SocialPost[]>>('/social-posts/analytics', {
+      params: { villaid, from, until }, signal,
+    });
+    return response.data.object;
+  },
+  insights: async (villaid: string, id: string, platform: SocialPlatform, signal: AbortSignal) => {
+    if (insightSlots > 0) insightSlots--;
+    else await new Promise<void>(resolve => insightQueue.push(resolve));
+    try {
+      signal.throwIfAborted();
+      const response = await api.get<GenericApiResponse<SocialInsights>>(`/social-posts/${id}/insights`, {
+        params: { villaid, platform }, signal,
+      });
+      return response.data.object;
+    } finally {
+      const next = insightQueue.shift();
+      if (next) next();
+      else insightSlots++;
+    }
+  },
+  calendar: async (villaid: string, from: number, until: number) => {
+    const response = await api.get<GenericApiResponse<SocialPost[]>>('/social-posts/calendar', {
+      params: { villaid, from, until },
+    });
+    return response.data.object;
+  },
+  list: async (villaid: string) => {
+    const response = await api.get<GenericApiResponse<SocialPosts>>('/social-posts', { params: { villaid } });
+    return response.data.object;
+  },
+  review: async (villaid: string, { video, ...draft }: SocialPostDraft) => {
+    // Review only the hash, including when the video was restored from a private draft.
+    const digest = video && await crypto.subtle.digest('SHA-256', await video.arrayBuffer());
+    const videohash = digest && Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+    const response = await api.post<GenericApiResponse<SocialPost>>('/social-posts/review', {
+      ...draft, villaid, videohash,
+    });
+    return response.data.object;
+  },
+  publish: async (villaid: string, id: string, video?: File, scheduledat?: number) => {
+    const form = new FormData();
+    form.set('villaid', villaid);
+    form.set('approved', 'true');
+    if (video) {
+      form.set('video', video);
+      const thumbnail = await videoThumbnail(video);
+      if (thumbnail) form.set('videothumbnail', thumbnail);
+    }
+    if (scheduledat != null) form.set('scheduledat', String(scheduledat));
+    const action = scheduledat == null ? 'publish' : 'schedule';
+    const response = await api.post<GenericApiResponse<SocialPost>>(`/social-posts/${id}/${action}`, form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return response.data.object;
+  },
+  changeSchedule: async (villaid: string, change: ScheduleChange) => {
+    const timing = change.action === 'reschedule' ? { scheduledat: change.scheduledat, approved: true } : {};
+    const response = await api.post<GenericApiResponse<SocialPost>>(
+      `/social-posts/${change.id}/${change.action}`, null, { params: { villaid, version: change.version, ...timing } });
+    return response.data.object;
   },
 };

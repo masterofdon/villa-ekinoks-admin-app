@@ -120,6 +120,8 @@ export type PricingRange = {
 
 export type VillaPricingSchema = {
   id: string;
+  minimumnights?: number;
+  minimumnightsbydate?: Record<string, number> | null;
   pricingranges: PricingRange[];
 };
 
@@ -886,3 +888,208 @@ export type ChatMessage = {
   creationdate: number;
   fromguest: boolean;
 };
+
+export type SocialPlatform = 'INSTAGRAM' | 'FACEBOOK';
+
+export type SocialCaptionKey = {
+  configured: boolean;
+  id: string | null;
+  version: number | null;
+};
+
+export type SocialMediaUsage = {
+  postid: string;
+  sentat: number;
+  type: SocialPostType;
+  imageids: string[];
+  instagram: boolean;
+  facebook: boolean;
+};
+
+export type CaptionRequest = {
+  imageids?: string[];
+  mode: 'WRITE' | 'REWRITE' | 'TRANSLATE';
+  brief: string;
+  language: string;
+  tone: 'Warm' | 'Elegant' | 'Playful' | 'Informative' | 'Romantic';
+  length: 'Short' | 'Medium' | 'Long';
+  format: 'Photo' | 'Carousel' | 'Video' | 'Reel' | 'Text';
+  instagram: boolean;
+  facebook: boolean;
+  hashtags: boolean;
+  emojis: boolean;
+};
+
+export type SocialPostingSample = {
+  campaignid?: string | null;
+  platform: SocialPlatform;
+  sentat: number;
+  type: SocialPostType;
+  carousel: boolean;
+  reach: number;
+  reactions: number;
+  comments: number;
+};
+
+export type SocialInsightIssue = 'ACCOUNT' | 'KEY' | 'TOKEN' | 'PERMISSION' | 'RATE_LIMIT' | 'UNAVAILABLE' | 'PARTIAL';
+
+export type SocialInsights = {
+  checkedat: number;
+  views: number | null;
+  reach: number | null;
+  reactions: number | null;
+  comments: number | null;
+  shares: number | null;
+  saves: number | null;
+  issue: SocialInsightIssue | null;
+};
+
+export type SocialAccount = {
+  id: string;
+  version: number;
+  platform: SocialPlatform;
+  accountid: string;
+};
+
+export type SaveSocialAccount = {
+  id?: string;
+  version?: number;
+  platform: SocialPlatform;
+  accountid: string;
+  accesstoken?: string;
+};
+
+export type SocialTextType = 'CAPTION' | 'HASHTAGS';
+
+export type SocialTextTemplate = {
+  id: string;
+  version: number;
+  updatedat: number;
+  type: SocialTextType;
+  title: string;
+  language: string | null;
+  content: string;
+};
+
+export type SaveSocialTextTemplate = Omit<SocialTextTemplate, 'id' | 'version' | 'updatedat'> &
+  ({ id: string; version: number } | { id?: never; version?: never });
+
+export type SocialMusicTrack = {
+  id: string;
+  title: string;
+  mimetype: string;
+  size: number;
+  createdat: number;
+};
+
+export type SocialPostType = 'TEXT' | 'PHOTO' | 'VIDEO' | 'REEL' | 'STORY';
+export type InstagramFraming = 'FIT' | 'CROP';
+export type SocialPostStatus = 'SENDING' | 'PROCESSING' | 'PUBLISHED' | 'FAILED' | 'UNKNOWN';
+
+export type SocialCampaign = {
+  id: string;
+  version: number;
+  name: string;
+  goal: string | null;
+  startdate: string | null;
+  enddate: string | null;
+  archived: boolean;
+  drafts: number;
+  scheduled: number;
+  published: number;
+};
+
+export type SaveSocialCampaign = Pick<SocialCampaign, 'name' | 'goal' | 'startdate' | 'enddate' | 'archived'> & {
+  id?: string;
+  version?: number;
+};
+
+export type SocialCaptions = {
+  caption: string;
+  instagramcaption?: string | null;
+  facebookcaption?: string | null;
+};
+
+export type SocialDraftFields = SocialCaptions & {
+  campaignid?: string | null;
+  type: SocialPostType;
+  imageids: string[];
+  instagramframing: InstagramFraming | null;
+  instagramid: string | null;
+  facebookid: string | null;
+  publishlocal: string | null;
+};
+
+export type SavedSocialDraft = SocialDraftFields & {
+  videothumbnail?: string | null;
+  id: string;
+  version: number;
+  updatedat: number;
+  videoname: string | null;
+};
+
+export type SaveSocialDraft = SocialDraftFields & {
+  id?: string;
+  version?: number;
+  video?: File;
+  keepvideo: boolean;
+};
+
+export type SocialPostDraft = SocialCaptions & {
+  campaignid?: string | null;
+  type: SocialPostType;
+  scheduledat?: number;
+  imageid?: string;
+  imageids?: string[];
+  sourceimageids?: string[];
+  instagramframing?: InstagramFraming;
+  video?: File;
+  instagram: boolean;
+  facebook: boolean;
+};
+
+export type SocialPostPhoto = {
+  imageid: string;
+  imageurl: string;
+  instagramimageurl: string | null;
+};
+
+export type SocialPost = SocialCaptions & {
+  campaignid?: string | null;
+  videothumbnail?: string | null;
+  id: string;
+  type: SocialPostType;
+  imageurl: string | null;
+  photos?: SocialPostPhoto[] | null;
+  instagramframing?: InstagramFraming | null;
+  instagramimageurl?: string | null;
+  approvedat: number | null;
+  scheduledat?: number | null;
+  startedat?: number | null;
+  cancelledat?: number | null;
+  scheduleerror?: string | null;
+  version?: number;
+  instagramid: string | null;
+  instagramstatus: SocialPostStatus | null;
+  instagramref: string | null;
+  facebookid: string | null;
+  facebookstatus: SocialPostStatus | null;
+  facebookref: string | null;
+};
+
+export type SocialPosts = {
+  owner: boolean;
+  instagramid: string | null;
+  facebookid: string | null;
+  posts: SocialPost[];
+  scheduled?: ScheduledPost[];
+};
+
+export type ScheduledPost = SocialPost & { scheduledat: number; version: number };
+
+export type DuplicateSocialSource = { source: 'POST' | 'DRAFT'; id: string; version: number };
+
+export type ScheduleChange = {
+  id: string;
+  version: number;
+} & ({ action: 'cancel' } | { action: 'reschedule'; scheduledat: number });

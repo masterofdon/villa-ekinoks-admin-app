@@ -33,6 +33,7 @@ export type DayInfo = {
   // A departure and a new arrival can share the same date.
   checkout?: SimpleVillaBooking;
   price?: Price;
+  minimumNights: number;
   isBooked: boolean;
   isClosed: boolean;
 };
@@ -96,6 +97,7 @@ export const buildCalendarIndex = (
           booking,
           checkout: checkouts.get(key),
           price,
+          minimumNights: pricing.pricing.minimumnightsbydate?.[key] ?? pricing.pricing.minimumnights ?? 1,
           isBooked: !!booking,
           isClosed: !booking && !price
         };
@@ -114,12 +116,13 @@ export const getGuestName = (booking: SimpleVillaBooking) => {
 export const getBookingLabel = (booking: SimpleVillaBooking) =>
   [getGuestName(booking), booking.origin?.trim()].filter(Boolean).join(' · ');
 
-export const getDayTitle = ({ booking, checkout, isClosed, price }: DayInfo) => {
+export const getDayTitle = ({ booking, checkout, isClosed, price, minimumNights }: DayInfo) => {
   const details = [];
   if (checkout) details.push(`Checkout · ${getBookingLabel(checkout)}`);
   if (booking) details.push(`Booked · ${getBookingLabel(booking)}`);
   else if (isClosed) details.push('Closed');
   else if (price) details.push(`${price.amount} ${price.currency}`);
+  details.push(`Minimum stay · ${minimumNights} ${minimumNights === 1 ? 'night' : 'nights'}`);
   return details.join('\n');
 };
 

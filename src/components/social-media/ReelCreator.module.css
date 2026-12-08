@@ -1,0 +1,54 @@
+.studio.studio {
+  grid-template-columns: minmax(0, 1.45fr) minmax(270px, 1fr);
+  align-items: start;
+  gap: 24px;
+  max-height: 78dvh;
+  overflow-y: auto;
+  padding: 4px 10px 8px 2px;
+  margin-top: 14px;
+  color: var(--ink);
+  line-height: 1.45;
+}
+.controls, .section, .music, .monitor, .studio label { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+.controls { gap: 18px; }
+.section { padding-top: 16px; border-top: 1px solid var(--line); }
+.studio label { gap: 5px; font-size: 13px; }
+.studio legend, .summary strong, .studio .check, .line, .summary, .monitor a, .time {
+  display: flex; align-items: center; gap: 8px;
+}
+.line > select { flex: 1; }
+.line:has(label) { flex-wrap: wrap; gap: 12px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.section select, .studio input[type="text"] {
+  display: block; font: inherit; min-width: 0; width: 100%; border: 1px solid var(--line); border-radius: 8px;
+  padding: 8px 10px; color: var(--ink); background-color: white;
+}
+.section select:not([multiple], [size]) { padding-right: 30px; }
+.studio input, .studio progress { accent-color: var(--olive); min-width: 0; }
+.studio input[type="checkbox"] { width: 16px; height: 16px; flex-shrink: 0; }
+.studio input[type="range"], .studio progress, .music audio { width: 100%; }
+.music audio { height: 40px; }
+.music small button { text-decoration: underline; }
+.file input::file-selector-button {
+  padding: 7px 10px; margin-right: 8px; border-radius: 7px; border: 1px solid var(--line);
+  background: var(--wash); color: var(--olive-dark); cursor: pointer;
+}
+.monitor {
+  position: sticky; top: 0; padding: 16px; border-radius: 14px; background: var(--wash);
+  text-align: center; max-height: 77dvh; overflow-y: auto; font-variant-numeric: tabular-nums;
+}
+.summary { justify-content: space-between; font-size: 13px; }
+.summary span { color: var(--subtle); }
+.monitor canvas, .monitor video, .empty {
+  display: block; width: min(100%, 27dvh); margin: auto; aspect-ratio: 9 / 16;
+  border-radius: 12px; background: #1e281f; color: white;
+}
+.empty { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 12px; padding: 18px; }
+.monitor a { justify-content: center; color: var(--olive-dark); font-size: 13px; }
+.time { font-size: 12px; }
+.error { color: var(--danger); overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .studio.studio { grid-template-columns: minmax(0, 1fr); gap: 18px; padding-right: 3px; }
+  .monitor { position: static; max-height: none; }
+  .monitor canvas, .monitor video, .empty { width: min(100%, 36dvh); }
+}

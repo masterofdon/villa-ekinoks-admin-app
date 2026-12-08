@@ -156,6 +156,9 @@ const CalendarMonthView: React.FC<CalendarMonthViewComponentProps> = ({
                       </div>
                     </div>
                   ) : null}
+                  <span className={styles.minimum} aria-label={`Minimum stay in nights: ${info.minimumNights}`}>
+                    Min {info.minimumNights}n
+                  </span>
                 </div>
               </div>
               {booking && span > 0 && (

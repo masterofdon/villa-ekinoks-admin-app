@@ -1,0 +1,31 @@
+.panel, .suggestions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.heading, .tabs, .tabs button, .legend, .legend small, .detail { display: flex; align-items: center; gap: 10px; }
+.heading, .legend, .detail { flex-wrap: wrap; justify-content: space-between; }
+.tabs { gap: 3px; padding: 3px; background: var(--wash); border-radius: 9px; }
+.tabs button { border-radius: 7px; padding: 7px 11px; color: var(--subtle); font-size: 13px; }
+.tabs button[aria-pressed="true"] { color: var(--olive-dark); background: white; box-shadow: 0 1px 4px #17261920; }
+.callout, .empty, .suggestions { background: var(--sage); color: var(--olive-dark); border-radius: 10px; padding: 14px; margin: 0; }
+.empty { background: var(--wash); color: var(--subtle); }
+.callout small { margin-top: 4px; }
+.scroll { overflow-x: auto; padding-block: 3px; }
+.grid { display: grid; grid-template-columns: 36px repeat(24, minmax(20px, 1fr)); gap: 4px; min-width: 620px; padding-right: 3px; }
+.grid span { color: var(--subtle); font-size: 11px; text-align: center; align-self: center; }
+.week { display: contents; }
+.week span:first-child { position: sticky; left: 0; background: white; text-align: left; padding-block: 5px; z-index: 1; }
+.grid .blank, .grid button, .legend i { background: var(--wash); border-radius: 4px; height: 26px; }
+.grid button[aria-pressed="true"], .grid button:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.panel [data-level="0"] { background: #e4ebd2; }
+.panel [data-level="1"] { background: #ccdca7; }
+.panel [data-level="2"] { background: #9cb979; }
+.panel [data-level="3"] { background: #64894c; }
+.panel [data-level="4"] { background: #36572e; }
+.legend { justify-content: flex-end; gap: 14px; }
+.legend small { gap: 4px; font-size: 12px; }
+.legend i { width: 15px; height: 13px; }
+.detail { border-block: 1px solid var(--line); padding-block: 12px; }
+.formats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(122px, 100%), 1fr)); gap: 8px; }
+.formats div { padding: 12px; background: var(--wash); border-radius: 10px; }
+.formats b { display: block; color: var(--olive-dark); font-size: 22px; margin-block: 4px; }
+.suggestions { gap: 8px; font-size: 13px; }
+.suggestions small { color: var(--subtle); display: block; font-size: 12px; line-height: 1.5; }
+.suggestions .heading { padding-block: 6px; border-bottom: 1px solid var(--line); }

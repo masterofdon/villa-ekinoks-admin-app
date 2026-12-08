@@ -128,10 +128,23 @@
 }
 
 .listPrice {
+  display: grid;
+  justify-items: end;
+  line-height: 1.15;
+  gap: 2px;
   flex-shrink: 0;
   font-size: 0.875rem;
   color: #434b3d;
 }
+
+.listMinimum, .miniMinimum {
+  color: var(--olive-dark);
+  font-variant-numeric: tabular-nums;
+  font-weight: 550;
+}
+
+.listMinimum { font-size: 11px; }
+.miniMinimum { font-size: 10px; line-height: 12px; }
 
 /* Month view */
 .monthsColumn {
@@ -214,7 +227,7 @@
 
 .miniDay {
   display: flex;
-  min-height: 2.75rem;
+  min-height: 3.25rem;
   flex-direction: column;
   align-items: center;
   justify-content: center;
