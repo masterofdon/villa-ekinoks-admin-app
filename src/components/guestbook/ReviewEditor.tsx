@@ -12,7 +12,7 @@ import styles from './GuestbookManagementPage.module.css';
 const languages = ['en', 'tr', 'de', 'fr', 'es', 'it', 'nl', 'ru', 'ar'];
 const names = new Intl.DisplayNames('en', { type: 'language' });
 const options = (codes: string[]) => codes.map(value => ({ value, label: names.of(value) ?? value }));
-const topics: [ReviewTopic, string][] = [
+export const reviewTopics: [ReviewTopic, string][] = [
   ['space', 'Family holidays · space and cleanliness'],
   ['rooms', 'Villa · bedrooms and comfort'],
   ['location', 'Kalkan · location and transport'],
@@ -31,7 +31,7 @@ function validate(entry: GuestbookEntry, draft: GuestbookContent): GuestbookCont
     const excerpts: ReviewVersion['excerpts'] = {};
     if (original && (review || title)) throw Error('Remove the translation before selecting it as the original language.');
     for (const [topic, value] of Object.entries(version.excerpts)) {
-      if (!topics.some(([key]) => key === topic)) throw Error('Unknown excerpt placement.');
+      if (!reviewTopics.some(([key]) => key === topic)) throw Error('Unknown excerpt placement.');
       const text = value?.trim();
       if (!text) continue;
       if (text.length > 600 || !(original ? entry.review : review)?.includes(text))
@@ -100,6 +100,7 @@ export function ReviewEditor({ entry, villaid, scheduled, onClose }: {
       submitLabel={scheduled ? 'Save for publication' : 'Publish changes'}>
       <Form id={id} layout="vertical" disabled={save.isPending} onFinish={submit}>
         <strong>{entry.name} · {entry.publishdate}</strong>
+        <h3 dir="auto">{entry.title}</h3>
         <p dir="auto" className={styles.review}>{entry.review}</p>
         <p className={styles.meta}>{scheduled ? 'Changes go live with this scheduled review.' :
           'Saving updates the public website after its next refresh.'} Only publish approved wording.</p>
@@ -116,7 +117,7 @@ export function ReviewEditor({ entry, villaid, scheduled, onClose }: {
           <Select aria-label="Original review language" showSearch optionFilterProp="label" placeholder="Choose language"
             options={options(sourceLanguages)} value={draft.language || undefined}
             onChange={language => {
-              if (draft.versions[language]?.review || draft.versions[draft.language]?.excerpts &&
+              if (draft.versions[language]?.review || draft.versions[language]?.title || draft.versions[draft.language]?.excerpts &&
                 Object.values(draft.versions[draft.language].excerpts).some(Boolean)) {
                 setError('Clear the affected translation or original excerpts before changing the source language.');
                 return;
@@ -145,7 +146,7 @@ export function ReviewEditor({ entry, villaid, scheduled, onClose }: {
           <h3>Website excerpts</h3>
           <p className={styles.meta}>Paste exact passages from {original ? 'the original' : 'this translation'}. Leave blank to remove.
             The latest published review with a passage for that page and language is shown.</p>
-          {topics.map(([topic, label]) => (
+          {reviewTopics.map(([topic, label]) => (
             <Form.Item label={label} key={topic}>
               <Input.TextArea aria-label={label} dir="auto" rows={2} maxLength={600} showCount
                 value={version.excerpts[topic] ?? ''} onChange={event => change({ excerpts: { ...version.excerpts, [topic]: event.target.value } })} />

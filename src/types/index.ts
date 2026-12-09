@@ -413,6 +413,7 @@ export type GuestbookEntry = {
 };
 
 export type Get_GuestbookEntries_WC_MLS_XAction_Response = {
+  activeExcerpts?: Record<string, Partial<Record<ReviewTopic, string>>>;
   entries: GuestbookEntry[];
   today: string;
 };

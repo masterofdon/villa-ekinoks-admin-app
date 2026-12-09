@@ -11,7 +11,7 @@ import { authApi } from '@/lib/services';
 import { villaTimeZone } from '@/lib/date-utils';
 import type { GuestbookEntry } from '@/types';
 import { Button } from '@/components/ui/Button';
-import { ReviewEditor } from './ReviewEditor';
+import { ReviewEditor, reviewTopics } from './ReviewEditor';
 import styles from './GuestbookManagementPage.module.css';
 
 const regionNames = new Intl.DisplayNames('en', { type: 'region' });
@@ -109,7 +109,8 @@ export function GuestbookManagementPage() {
   const today = data?.today ?? new Intl.DateTimeFormat('sv-SE', { timeZone: villaTimeZone }).format(new Date());
   const search = query.trim().toLowerCase();
   const entries = data?.entries.filter(entry =>
-    [entry.name, entry.title, entry.review].some(text => text.toLowerCase().includes(search)),
+    [entry.name, entry.title, entry.review, ...Object.values(entry.content?.versions ?? {})
+      .flatMap(version => [version.title, version.review])].some(text => text?.toLowerCase().includes(search)),
   );
 
   return (
@@ -137,8 +138,19 @@ export function GuestbookManagementPage() {
                   <Button size="sm" variant="outline" onClick={() => setEditing({ villaid, entry })}>
                     Translations &amp; excerpts
                   </Button>
-                  <span>{Object.keys(entry.content?.versions ?? {}).map(code => code.toUpperCase()).join(' · ')}</span>
+                  {entry.content && <span>Original · {entry.content.language.toUpperCase()}</span>}
                 </div>
+                {Object.entries(entry.content?.versions ?? {}).map(([code, version]) => (
+                  <div key={code} className={styles.meta}>
+                    <strong>{code.toUpperCase()} {version.review ? 'translation' : 'excerpts'}</strong>
+                    {reviewTopics.map(([topic, label]) => {
+                      if (!version.excerpts[topic]) return null;
+                      const active = data?.activeExcerpts?.[code]?.[topic];
+                      const status = scheduled ? 'Scheduled' : active === entry.id ? 'Live' : active ? 'Superseded' : 'Saved';
+                      return <div key={topic}>{label} · {status}</div>;
+                    })}
+                  </div>
+                ))}
               </CardContent>
             </Card>
           );
