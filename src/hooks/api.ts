@@ -8,6 +8,8 @@ import type {
   SocialPlatform,
   SocialCaptionKey,
   CaptionRequest,
+  SocialPlanRequest,
+  SaveSocialPlan,
   SaveSocialCampaign,
   SocialPost,
   SaveSocialAccount,
@@ -25,6 +27,7 @@ import type {
   Page,
   VillaBookingsFilter,
   VillaBookingSummaryView,
+  GuestbookContent,
   Create_GuestbookEntry_WC_MLS_XAction,
   Save_SpecialDiscount_WC_MLS_XAction,
   Create_DiscountCode_WC_MLS_XAction,
@@ -373,6 +376,15 @@ export function useGuestbookEntries(villaid: string) {
     queryFn: () => guestbookApi.list(villaid),
     enabled: !!villaid,
     refetchInterval: 60_000,
+  });
+}
+
+export function useSaveGuestbookContent(villaid: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, content }: { id: string; content: GuestbookContent }) =>
+      guestbookApi.saveContent(villaid, id, content),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: guestbookKey(villaid) }),
   });
 }
 
@@ -1122,6 +1134,26 @@ export function useManageCaptionKey(villaid: string, readKey: () => string) {
   return { save, remove };
 }
 
+export function useContentPlanner(villaid: string) {
+  const client = useQueryClient();
+  const ownerid = authApi.getCurrentVillaAdminUser()?.id;
+  const generate = useMutation({
+    mutationFn: ({ request, signal }: { request: SocialPlanRequest; signal: AbortSignal }) =>
+      socialCaptionsApi.plan(villaid, request, signal),
+    retry: false, gcTime: 0, networkMode: 'always',
+  });
+  const save = useMutation({
+    mutationFn: (plan: SaveSocialPlan) => socialDraftsApi.fromPlan(villaid, plan),
+    retry: false, gcTime: 0, networkMode: 'always',
+    onSettled: () => Promise.all([
+      client.invalidateQueries({ queryKey: ['social-drafts', villaid, ownerid] }),
+      client.invalidateQueries({ queryKey: ['social-posts', villaid, ownerid, 'campaigns'] }),
+      client.invalidateQueries({ queryKey: ['social-posts', villaid, ownerid], exact: true }),
+    ]),
+  });
+  return { generate, save };
+}
+
 export function useGenerateCaptions(villaid: string) {
   return useMutation({
     mutationFn: ({ request, signal }: { request: CaptionRequest; signal: AbortSignal }) =>
@@ -1330,15 +1362,15 @@ export const useReviewSocialPost = (villaid: string) => useMutation({
 export const usePublishSocialPost = (villaid: string) => {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, video, scheduledat, draft }: {
-      id: string; video?: File; scheduledat?: number; draft?: SavedSocialDraft;
+    mutationFn: async ({ id, video, scheduledat, draft, verifiedabsent }: {
+      id: string; video?: File; scheduledat?: number; draft?: SavedSocialDraft; verifiedabsent?: boolean;
     }) => {
-      const post = await socialPostsApi.publish(villaid, id, video, scheduledat);
+      const post = await socialPostsApi.publish(villaid, id, video, scheduledat, verifiedabsent);
       if (post.id !== id || post.approvedat == null) throw new Error('Approval could not be confirmed.');
       // Cleanup must never turn a confirmed approval into an invitation to submit twice.
       if (draft) {
         const results = [post.instagramstatus, post.facebookstatus].filter(Boolean);
-        if (results.length && results.every(status => status === 'FAILED')) {
+        if (!draft.postchange && results.length && results.every(status => status === 'FAILED')) {
           return { post, draftNotice: ' Delivery failed. Your saved draft is still available.' };
         }
         try {
@@ -1358,6 +1390,19 @@ export const usePublishSocialPost = (villaid: string) => {
     ]),
   });
 };
+
+export function useConfirmDelivery(villaid: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, version, platform }: { id: string; version: number; platform: SocialPlatform }) =>
+      socialPostsApi.confirmDelivery(villaid, id, version, platform),
+    retry: false,
+    onSettled: () => Promise.all([
+      client.invalidateQueries({ queryKey: ['social-posts', villaid] }),
+      client.invalidateQueries({ queryKey: ['social-health', villaid] }),
+    ]),
+  });
+}
 
 export const useChangeSocialSchedule = (villaid: string) => {
   const client = useQueryClient();

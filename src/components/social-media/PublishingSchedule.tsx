@@ -82,16 +82,16 @@ function DateField({ timing, villaid, instagram, facebook }: TimingProps) {
   </div>;
 }
 
-export function PublishingTime({ timing, ...destinations }: TimingProps) {
+export function PublishingTime({ timing, replacement, ...destinations }: TimingProps & { replacement?: boolean }) {
   return <fieldset className={styles.picker}>
     <legend>When to publish</legend>
-    <div className={styles.choices}>
+    {!replacement && <div className={styles.choices}>
       <label><input type="radio" name="publishTiming" checked={!timing.later}
         onChange={() => timing.change(null)} /> Publish now</label>
       <label><input type="radio" name="publishTiming" checked={timing.later}
         onChange={() => timing.change(villaInput(Math.ceil((Date.now() + 3600000) / 900000) * 900000))} />
         Schedule for later</label>
-    </div>
+    </div>}
     {timing.later && <DateField timing={timing} {...destinations} />}
   </fieldset>;
 }
@@ -158,7 +158,8 @@ export function ScheduleDialog({ villaid, edit, close }: { villaid: string; edit
   </Modal>;
 }
 
-export function ScheduledPosts({ villaid, posts, onDuplicate, busy }: {
+export function ScheduledPosts({ villaid, posts, onDuplicate, onEditPost, busy }: {
+  onEditPost: (post: ScheduledPost) => void;
   villaid: string; posts: ScheduledPost[]; onDuplicate: (post: ScheduledPost) => void; busy: boolean;
 }) {
   const [edit, setEdit] = useState<ScheduleEdit>();
@@ -175,6 +176,7 @@ export function ScheduledPosts({ villaid, posts, onDuplicate, busy }: {
       {posts.map(post => <article key={post.id} className={styles.row}>
         <Summary post={post} />
         <div className={styles.actions}>
+          <Button size="sm" disabled={busy} onClick={() => onEditPost(post)}>Edit post</Button>
           <Button variant="outline" size="sm" disabled={busy} onClick={() => onDuplicate(post)}>Duplicate</Button>
           <Button variant="outline" size="sm" onClick={() => open({ action: 'reschedule', post })}>Reschedule</Button>
           <button type="button" className={styles.cancel} onClick={() => open({ action: 'cancel', post })}>Cancel post</button>

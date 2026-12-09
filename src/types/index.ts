@@ -390,7 +390,19 @@ export type BookingFullDetails = VillaBookingSummaryView & {
   internalNotes?: string;
 };
 
+export type ReviewTopic = 'space' | 'rooms' | 'location';
+export type ReviewVersion = {
+  title?: string | null;
+  review?: string | null;
+  excerpts: Partial<Record<ReviewTopic, string>>;
+};
+export type GuestbookContent = {
+  revision: string | null;
+  language: string;
+  versions: Record<string, ReviewVersion>;
+};
 export type GuestbookEntry = {
+  content?: GuestbookContent | null;
   id: string;
   name: string;
   countrycode?: string | null;
@@ -405,7 +417,7 @@ export type Get_GuestbookEntries_WC_MLS_XAction_Response = {
   today: string;
 };
 
-export type Create_GuestbookEntry_WC_MLS_XAction = Omit<GuestbookEntry, 'id'> & { villaid: string };
+export type Create_GuestbookEntry_WC_MLS_XAction = Omit<GuestbookEntry, 'id' | 'content'> & { villaid: string };
 
 export type Get_DiscountCode_WC_MLS_XAction_Response = {
   codes: DiscountCode[];
@@ -920,6 +932,33 @@ export type CaptionRequest = {
   emojis: boolean;
 };
 
+export type PlanFormat = SocialPostType | 'CAROUSEL';
+
+export type SocialPlanRequest = Pick<CaptionRequest, 'brief' | 'language' | 'tone' | 'hashtags' | 'instagram' | 'facebook' | 'imageids'> & {
+  campaignid: string | null;
+  startdate: string;
+  time: string;
+  period: 'WEEK' | 'MONTH';
+  count: number;
+  formats: PlanFormat[];
+};
+
+export type SocialPlanIdea = {
+  publishlocal: string;
+  format: PlanFormat;
+  title: string;
+  direction: string;
+  caption: string;
+  imageids: string[];
+};
+
+export type SaveSocialPlan = {
+  campaignid: string | null;
+  instagramid: string | null;
+  facebookid: string | null;
+  ideas: SocialPlanIdea[];
+};
+
 export type SocialPostingSample = {
   campaignid?: string | null;
   platform: SocialPlatform;
@@ -1074,7 +1113,17 @@ export type SocialDraftFields = SocialCaptions & {
   publishlocal: string | null;
 };
 
+export type SocialPostChange = {
+  sourceid: string;
+  sourceversion: number;
+  originaltime: number;
+  platform: SocialPlatform | null;
+  unconfirmed: boolean;
+};
+
 export type SavedSocialDraft = SocialDraftFields & {
+  plannote?: string | null;
+  postchange?: SocialPostChange | null;
   videothumbnail?: string | null;
   id: string;
   version: number;
@@ -1090,6 +1139,7 @@ export type SaveSocialDraft = SocialDraftFields & {
 };
 
 export type SocialPostDraft = SocialCaptions & {
+  postchange?: SocialPostChange | null;
   campaignid?: string | null;
   type: SocialPostType;
   scheduledat?: number;
@@ -1109,6 +1159,10 @@ export type SocialPostPhoto = {
 };
 
 export type SocialPost = SocialCaptions & {
+  postchange?: SocialPostChange | null;
+  replacedby?: string | null;
+  facebookresolution?: string | null;
+  instagramresolution?: string | null;
   campaignid?: string | null;
   videothumbnail?: string | null;
   id: string;
@@ -1141,7 +1195,10 @@ export type SocialPosts = {
 
 export type ScheduledPost = SocialPost & { scheduledat: number; version: number };
 
-export type DuplicateSocialSource = { source: 'POST' | 'DRAFT'; id: string; version: number };
+export type DuplicateSocialSource = { id: string; version: number } & (
+  | { source: 'POST' | 'DRAFT' | 'EDIT' }
+  | { source: 'RETRY'; platform: SocialPlatform }
+);
 
 export type ScheduleChange = {
   id: string;

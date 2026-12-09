@@ -10,6 +10,8 @@ import { useCreateGuestbookEntry, useGuestbookEntries } from '@/hooks/api';
 import { authApi } from '@/lib/services';
 import { villaTimeZone } from '@/lib/date-utils';
 import type { GuestbookEntry } from '@/types';
+import { Button } from '@/components/ui/Button';
+import { ReviewEditor } from './ReviewEditor';
 import styles from './GuestbookManagementPage.module.css';
 
 const regionNames = new Intl.DisplayNames('en', { type: 'region' });
@@ -25,7 +27,7 @@ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW`
   .sort((a, b) => a.label.localeCompare(b.label, 'en'));
 
 const displayDate = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'UTC' });
-type EntryFields = Omit<GuestbookEntry, 'id'>;
+type EntryFields = Omit<GuestbookEntry, 'id' | 'content'>;
 
 function NewEntryDrawer({ villaid, today, open, onClose }: {
   villaid: string;
@@ -100,6 +102,7 @@ export function GuestbookManagementPage() {
   const villaid = authApi.getCurrentVillaAdminUser()?.villa.id ?? '';
   const { data, isLoading, error, refetch } = useGuestbookEntries(villaid);
   const [query, setQuery] = useState('');
+  const [editing, setEditing] = useState<{ villaid: string; entry: GuestbookEntry }>();
   const [adding, setAdding] = useState(false);
   if (!villaid) return <p>Sign in as a villa admin to manage the guestbook.</p>;
 
@@ -130,11 +133,21 @@ export function GuestbookManagementPage() {
                     {scheduled ? 'Scheduled for' : 'Published'} {displayDate.format(new Date(entry.publishdate))}
                   </span>
                 </div>
+                <div className={styles.footer}>
+                  <Button size="sm" variant="outline" onClick={() => setEditing({ villaid, entry })}>
+                    Translations &amp; excerpts
+                  </Button>
+                  <span>{Object.keys(entry.content?.versions ?? {}).map(code => code.toUpperCase()).join(' · ')}</span>
+                </div>
               </CardContent>
             </Card>
           );
         }) : <p className={styles.empty}>{search ? 'No matching entries.' : 'No guestbook entries yet.'}</p>}
       </ManagementPanel>
+      {editing?.villaid === villaid && (
+        <ReviewEditor entry={editing.entry} villaid={villaid} scheduled={editing.entry.publishdate > today}
+          onClose={() => setEditing(undefined)} />
+      )}
       <NewEntryDrawer open={adding} key={villaid} villaid={villaid} today={today}
         onClose={() => setAdding(false)} />
     </>

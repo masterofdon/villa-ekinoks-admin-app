@@ -6,6 +6,9 @@ import type {
   SocialHealth,
   SocialCaptionKey,
   CaptionRequest,
+  SocialPlanRequest,
+  SocialPlanIdea,
+  SaveSocialPlan,
   SaveSocialAccount,
   SocialPost,
   SocialPosts,
@@ -53,6 +56,8 @@ import type {
   Get_VillaStats_WC_MLS_XAction_Response,
   VillaBookingSummaryView,
   VillaBookingsFilter,
+  GuestbookContent,
+  GuestbookEntry,
   Create_GuestbookEntry_WC_MLS_XAction,
   Get_GuestbookEntries_WC_MLS_XAction_Response,
   SpecialDiscount,
@@ -407,6 +412,12 @@ export const villaBookingsApi = {
 };
 
 export const guestbookApi = {
+  saveContent: async (villaid: string, id: string, content: GuestbookContent) => {
+    const response = await api.put<GenericApiResponse<GuestbookEntry>>(
+      `/guestbook-entries/${encodeURIComponent(id)}/content`, { villaid, content },
+    );
+    return response.data.object;
+  },
   list: async (villaid: string) => {
     const response = await api.get<GenericApiResponse<Get_GuestbookEntries_WC_MLS_XAction_Response>>(
       '/guestbook-entries', { params: { villaid } },
@@ -1062,6 +1073,11 @@ export const socialAccountsApi = {
 };
 
 export const socialCaptionsApi = {
+  plan: async (villaid: string, request: SocialPlanRequest, signal: AbortSignal) => {
+    const response = await api.post<GenericApiResponse<{ ideas: SocialPlanIdea[] }>>('/social-captions/plan',
+      { ...request, villaid }, { signal, timeout: 55_000 });
+    return response.data.object.ideas;
+  },
   status: async (villaid: string) => {
     const response = await api.get<GenericApiResponse<SocialCaptionKey>>('/social-captions/key', { params: { villaid } });
     return response.data.object;
@@ -1169,6 +1185,10 @@ export const socialMusicApi = {
 };
 
 export const socialDraftsApi = {
+  fromPlan: async (villaid: string, plan: SaveSocialPlan) => {
+    const response = await api.post<GenericApiResponse<SavedSocialDraft[]>>('/social-drafts/from-plan', { ...plan, villaid });
+    return response.data.object;
+  },
   duplicate: async (villaid: string, source: DuplicateSocialSource) => {
     const response = await api.post<GenericApiResponse<SavedSocialDraft>>('/social-drafts/duplicate', { villaid, ...source });
     return response.data.object;
@@ -1266,10 +1286,16 @@ export const socialPostsApi = {
     });
     return response.data.object;
   },
-  publish: async (villaid: string, id: string, video?: File, scheduledat?: number) => {
+  confirmDelivery: async (villaid: string, id: string, version: number, platform: SocialPlatform) => {
+    const response = await api.post<GenericApiResponse<SocialPost>>(
+      `/social-posts/${id}/confirm-delivery`, null, { params: { villaid, version, platform, confirmed: true } });
+    return response.data.object;
+  },
+  publish: async (villaid: string, id: string, video?: File, scheduledat?: number, verifiedabsent?: boolean) => {
     const form = new FormData();
     form.set('villaid', villaid);
     form.set('approved', 'true');
+    if (verifiedabsent) form.set('verifiedabsent', 'true');
     if (video) {
       form.set('video', video);
       const thumbnail = await videoThumbnail(video);

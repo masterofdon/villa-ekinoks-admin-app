@@ -69,7 +69,8 @@ function UsageHistory({ photo, posts, close }: {
   </Modal>;
 }
 
-export function GalleryPhotos({ villaid, photos, onChange, disabled, timing }: {
+export function GalleryPhotos({ villaid, photos, onChange, disabled, timing, planning }: {
+  planning?: boolean;
   villaid: string;
   photos: PropertyImage[]; onChange: (photos: PropertyImage[]) => void; disabled: boolean; timing?: Timing;
 }) {
@@ -113,7 +114,8 @@ export function GalleryPhotos({ villaid, photos, onChange, disabled, timing }: {
         <strong>Gallery photos</strong>
         <small aria-live="polite">{photos.length} / {limit} selected</small>
       </div>
-      <small>{photos.length === limit ? 'Remove a photo to add another.' : timing
+      <small>{photos.length === limit ? 'Remove a photo to add another.' : planning
+        ? 'Select photos for the planner to consider across the series.' : timing
         ? 'Select photos in the order you want them to play.' : 'Select two or more photos to create a carousel.'}</small>
       {usage.isPending ? <small role="status">Loading photo history…</small>
         : usage.isError ? <small role="status">Photo history unavailable. <button type="button" disabled={usage.isFetching}

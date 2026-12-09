@@ -12,9 +12,9 @@ import { CSS } from '@dnd-kit/utilities';
 import { ChevronLeft, ChevronRight, Clapperboard, Copy, Facebook, Film, ImageIcon, Instagram, Plus, RefreshCw, Type } from 'lucide-react';
 import { Card, CardContent, CardTitle } from '@/components/ui';
 import { Button } from '@/components/ui/Button';
-import { useSocialCalendar } from '@/hooks/api';
+import { useConfirmDelivery, useSocialCalendar } from '@/hooks/api';
 import { villaTimeZone } from '@/lib/date-utils';
-import type { SavedSocialDraft, ScheduledPost, SocialPost, SocialPosts, SocialPostStatus } from '@/types';
+import type { SavedSocialDraft, ScheduledPost, SocialPlatform, SocialPost, SocialPosts, SocialPostStatus } from '@/types';
 import { PostCaptions } from './PostCaptions';
 import { captionSummary } from './socialText';
 import { CarouselPreview } from './GalleryPhotos';
@@ -38,6 +38,7 @@ type Props = {
   onCreate: (date: string) => void;
   onEdit: (draft: SavedSocialDraft) => void;
   onDuplicate: (item: Item) => void;
+  onChangePost: (post: SocialPost, action: 'EDIT' | SocialPlatform) => void;
 };
 
 const dateFormat = 'YYYY-MM-DD';
@@ -52,13 +53,16 @@ function pending(item: Item): item is ScheduledPost {
 }
 
 function status(item: Item) {
-  if ('imageids' in item) return 'Draft';
+  if ('imageids' in item) return item.postchange ? (item.postchange.platform ? 'Retry draft' : 'Edit draft') : 'Draft';
+  if (item.replacedby) return 'Replaced';
   if (item.cancelledat != null) return 'Cancelled';
   if (pending(item)) return 'Scheduled';
-  const results = [item.instagramstatus, item.facebookstatus];
+  const results = [item.instagramresolution ? null : item.instagramstatus, item.facebookresolution ? null : item.facebookstatus];
   if (results.includes('UNKNOWN')) return 'Unconfirmed';
   if (results.includes('FAILED')) return results.includes('PUBLISHED') ? 'Partial' : 'Failed';
   if (results.includes('SENDING') || results.includes('PROCESSING')) return 'Processing';
+  const resolutions = [item.facebookresolution, item.instagramresolution].filter(Boolean);
+  if (resolutions.length) return resolutions.every(value => value === 'CONFIRMED') ? 'Owner verified' : 'Retried';
   return results.includes('PUBLISHED') ? 'Published' : 'Approved';
 }
 
@@ -87,20 +91,39 @@ function Thumbnail({ item, cover }: { item: Item; cover?: string }) {
   </span>;
 }
 
-function Delivery({ post }: { post: SocialPost }) {
+type Recovery = {
+  busy: boolean;
+  retry: (platform: SocialPlatform) => void;
+  confirm: (platform: SocialPlatform) => void;
+};
+
+function Delivery({ post, recovery }: { post: SocialPost; recovery?: Recovery }) {
+  const waiting = [post.instagramstatus, post.facebookstatus].some(s => s === 'PROCESSING' || s === 'SENDING');
   return <div className={styles.results}>
     {(['instagram', 'facebook'] as const).map(channel => {
       const id = post[`${channel}id`];
       const result = post[`${channel}status`];
       const reference = post[`${channel}ref`];
+      const resolution = post[`${channel}resolution`];
+      const platform = channel === 'instagram' ? 'INSTAGRAM' : 'FACEBOOK';
+      const name = channel === 'instagram' ? 'Instagram' : 'Facebook';
       return id && <div key={channel}>
-        {channel === 'instagram' ? 'Instagram' : 'Facebook'} · {id}
+        {name} · {id}
         {result && <> · <strong data-state={labels[result]}>{labels[result]}</strong></>}
         {result === 'PUBLISHED' && reference && <small>ID {reference}</small>}
-        {result === 'UNKNOWN' && <small>Check the account before posting again.</small>}
-        {result === 'FAILED' && <small>Check permissions and media requirements before another review.</small>}
+        {resolution ? <small>{resolution === 'CONFIRMED' ? 'Owner verified the post is live.' : 'Retried · See the new attempt in History.'}</small>
+          : (result === 'UNKNOWN' || result === 'FAILED') && <>
+            <small>{waiting ? 'Wait for both channels to finish.' : result === 'UNKNOWN' ?
+              'Check the destination before retrying. The post may already be live.' : 'Check permissions and media before retrying.'}</small>
+            {recovery && !waiting && post.version != null && <div className={styles.recovery}>
+              {result === 'UNKNOWN' && <Button size="sm" variant="outline" disabled={recovery.busy}
+                onClick={() => recovery.confirm(platform)}>I found the post</Button>}
+              <Button size="sm" disabled={recovery.busy} onClick={() => recovery.retry(platform)}>Review retry · {name}</Button>
+            </div>}
+          </>}
       </div>;
     })}
+    {post.postchange && <small>{post.postchange.platform ? 'Retry' : 'Replacement'} for {villaTime(post.postchange.originaltime)}</small>}
     {post.scheduleerror && <p className={styles.error}>{post.scheduleerror}</p>}
   </div>;
 }
@@ -119,7 +142,7 @@ function Entry({ item, cover, onOpen, busy }: EntryProps) {
     onClick={() => onOpen(item)} title={captionSummary(item) || format(item)}>
     <span className={styles.when}>{localTime(item).slice(11)} <Channels item={item} /></span>
     <span className={styles.content}><Thumbnail item={item} cover={cover} />
-      <span dir="auto">{captionSummary(item).trim() || format(item)}</span></span>
+      <span dir="auto">{captionSummary(item).trim() || ('imageids' in item && item.plannote?.split('\n')[0]) || format(item)}</span></span>
     <span className={styles.state}>{state}</span>
     <CampaignTag id={item.campaignid} />
   </button>;
@@ -142,8 +165,10 @@ function Day({ date, today, outside, busy, create, children }: {
   </section>;
 }
 
-export function ContentCalendar({ villaid, history, target, accounts, refreshPosts, drafts, onCreate, onEdit, onDuplicate }: Props) {
+export function ContentCalendar({ villaid, history, target, accounts, refreshPosts, drafts, onCreate, onEdit, onDuplicate, onChangePost }: Props) {
   const { list: campaigns, filter, assign } = useCampaigns();
+  const confirmation = useConfirmDelivery(villaid);
+  const [modal, context] = Modal.useModal();
   const [now, setNow] = useState(() => Date.now());
   const today = villaInput(now).slice(0, 10);
   const [anchor, setAnchor] = useState(() => {
@@ -154,7 +179,7 @@ export function ContentCalendar({ villaid, history, target, accounts, refreshPos
     return today;
   });
   const [weekly, setWeekly] = useState(false);
-  const [selection, setSelected] = useState<SocialPost | string | undefined>(target?.id);
+  const [selection, setSelected] = useState(target?.id);
   const [edit, setEdit] = useState<ScheduleEdit>();
   const [notice, setNotice] = useState('');
   const contextId = useId();
@@ -181,7 +206,7 @@ export function ContentCalendar({ villaid, history, target, accounts, refreshPos
     return time >= from && time < until;
   });
   const posts = (calendar.data ?? fallback).filter(item => matchesCampaign(item, filter));
-  const selectedPost = typeof selection === 'string' ? posts.find(post => post.id === selection) : selection;
+  const selectedPost = selection ? posts.find(post => post.id === selection) : undefined;
   const pastPosts = posts.filter(post => !pending(post)).sort((a, b) =>
     (b.scheduledat ?? b.approvedat!) - (a.scheduledat ?? a.approvedat!));
   const saved = (drafts.list.data ?? []).filter(item => matchesCampaign(item, filter));
@@ -214,8 +239,22 @@ export function ContentCalendar({ villaid, history, target, accounts, refreshPos
   function open(item: Item) {
     drafts.clearError();
     assign.reset();
+    confirmation.reset();
     if ('imageids' in item) onEdit(item);
-    else setSelected(item);
+    else setSelected(item.id);
+  }
+  function confirmDelivery(post: SocialPost, platform: SocialPlatform) {
+    const version = post.version;
+    if (version == null) return;
+    const destination = platform === 'FACEBOOK' ? 'Facebook Page ' + post.facebookid : 'Instagram ' + post.instagramid;
+    modal.confirm({
+      zIndex: 1200, title: 'Confirm the post is live?',
+      content: 'You found this post on ' + destination + '. This clears the alert and closes the retry option. Nothing will be sent.',
+      okText: 'Confirm delivery', cancelText: 'Go back',
+      onOk: () => confirmation.mutate({ id: post.id, version, platform }, {
+        onSuccess: () => { setSelected(undefined); setNotice('Delivery verified by you. Nothing was sent.'); },
+      }),
+    });
   }
   function entry(item: Item) {
     const photo = 'imageids' in item && item.type === 'PHOTO' ? gallery.get(item.imageids[0]) : undefined;
@@ -223,6 +262,7 @@ export function ContentCalendar({ villaid, history, target, accounts, refreshPos
       busy={drafts.busy} onOpen={open} />;
   }
   return <>
+    {context}
     <Card>
       <CardContent className={styles.panel}>
         <div className={styles.toolbar}>
@@ -248,7 +288,7 @@ export function ContentCalendar({ villaid, history, target, accounts, refreshPos
           <Button size="sm" variant="outline" aria-label={week ? 'Next week' : 'Next month'} onClick={() => move(1)}><ChevronRight size={16} /></Button>
           <Button size="sm" variant="outline" onClick={() => setAnchor(today)}>Today</Button>
         </div>
-        {typeof selection === 'string' && !selectedPost && calendar.isSuccess &&
+        {selection && !selectedPost && calendar.isSuccess &&
           <small role="status">This post is no longer in the selected period. Check whether it was rescheduled.</small>}
         {calendar.isLoading && <small role="status">Loading posts…</small>}
         {calendar.isError && <p role="alert" className={styles.error}>
@@ -266,12 +306,14 @@ export function ContentCalendar({ villaid, history, target, accounts, refreshPos
               <CampaignTag id={post.campaignid} />
               <small>{villaTime(post.scheduledat ?? post.approvedat!)}</small>
               <PostCaptions captions={post} instagram={!!post.instagramid} facebook={!!post.facebookid} />
-              {post.cancelledat != null && <small>Cancelled {villaTime(post.cancelledat)}</small>}
+              {post.cancelledat != null && <small>{post.replacedby ? 'Replaced' : 'Cancelled'} {villaTime(post.cancelledat)}</small>}
               {post.startedat != null && <small>Started {villaTime(post.startedat)}</small>}
             </div>
             <Delivery post={post} />
             <div className={styles.actions}>
-              <Button size="sm" variant="outline" disabled={drafts.busy} onClick={() => open(post)}>View</Button>
+              <Button size="sm" variant="outline" disabled={drafts.busy} onClick={() => open(post)}>
+                {['Unconfirmed', 'Partial', 'Failed'].includes(status(post)) ? 'Review delivery' : 'View'}
+              </Button>
               <Button size="sm" variant="outline" disabled={drafts.busy || post.version == null} onClick={() => onDuplicate(post)}>
                 <Copy size={14} /> Duplicate
               </Button>
@@ -303,12 +345,13 @@ export function ContentCalendar({ villaid, history, target, accounts, refreshPos
       </CardContent>
     </Card>
     {!history && <ScheduledPosts villaid={villaid} posts={(accounts.scheduled ?? []).filter(item => matchesCampaign(item, filter))}
-      busy={drafts.busy} onDuplicate={onDuplicate} />}
+      busy={drafts.busy} onDuplicate={onDuplicate} onEditPost={post => onChangePost(post, 'EDIT')} />}
     {selectedPost && <Modal open title={format(selectedPost) + ' · ' + status(selectedPost)}
-      onCancel={() => setSelected(undefined)} closable={!drafts.busy && !assign.isPending}
-      keyboard={!drafts.busy && !assign.isPending} maskClosable={!drafts.busy && !assign.isPending}
+      onCancel={() => setSelected(undefined)} closable={!drafts.busy && !assign.isPending && !confirmation.isPending}
+      keyboard={!drafts.busy && !assign.isPending && !confirmation.isPending} maskClosable={!drafts.busy && !assign.isPending && !confirmation.isPending}
       footer={<div className={styles.actions}>
         {pending(selectedPost) && <>
+          <Button disabled={drafts.busy || assign.isPending} onClick={() => onChangePost(selectedPost, 'EDIT')}>Edit post</Button>
           <Button variant="outline" disabled={drafts.busy || assign.isPending} onClick={() => {
             setEdit({ post: selectedPost, action: 'cancel' }); setSelected(undefined);
           }}>Cancel post</Button>
@@ -316,13 +359,18 @@ export function ContentCalendar({ villaid, history, target, accounts, refreshPos
             setEdit({ post: selectedPost, action: 'reschedule' }); setSelected(undefined);
           }}>Reschedule</Button>
         </>}
-        <Button disabled={drafts.busy || assign.isPending || selectedPost.version == null} onClick={() => onDuplicate(selectedPost)}>
+        <Button variant="outline" disabled={drafts.busy || assign.isPending || confirmation.isPending || selectedPost.version == null} onClick={() => onDuplicate(selectedPost)}>
           <Copy size={15} /> {drafts.busy ? 'Copying…' : 'Duplicate as draft'}
         </Button>
       </div>}>
       <div className={styles.detail}>
         <strong>{villaTime(selectedPost.scheduledat ?? selectedPost.approvedat!)}</strong>
-        <Delivery post={selectedPost} />
+        <Delivery post={selectedPost} recovery={{
+          busy: drafts.busy || assign.isPending || confirmation.isPending,
+          retry: platform => onChangePost(selectedPost, platform),
+          confirm: platform => confirmDelivery(selectedPost, platform),
+        }} />
+        {confirmation.isError && <p role="alert" className={styles.error}>Could not confirm delivery. Close and refresh History before trying again.</p>}
         <PostCampaign post={selectedPost} close={() => { setSelected(undefined); setNotice('Campaign updated.'); }} />
         {selectedPost.photos?.length ? <CarouselPreview urls={selectedPost.photos.map(photo => photo.imageurl)} />
           : (selectedPost.imageurl || selectedPost.videothumbnail) && <Image unoptimized alt="Post preview"

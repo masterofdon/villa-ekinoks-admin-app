@@ -53,6 +53,7 @@
 .historyRow .thumbnail { width: 60px; background: var(--sage); }
 .historyRow p { margin-top: 5px; white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .results { display: grid; align-content: start; gap: 8px; overflow-wrap: anywhere; font-size: 13px; }
+.recovery { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .results strong[data-state="Published"] { color: var(--success); }
 .results strong[data-state="Unconfirmed"] { color: var(--gold); }
 .results strong[data-state="Failed"], .error { color: var(--danger); }

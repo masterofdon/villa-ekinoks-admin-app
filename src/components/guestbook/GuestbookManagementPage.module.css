@@ -39,3 +39,6 @@
 @media (max-width: 520px) {
   .fields { grid-template-columns: minmax(0, 1fr); }
 }
+
+.import { display: grid; gap: 8px; margin-block: 18px; }
+.import input { max-width: 100%; }

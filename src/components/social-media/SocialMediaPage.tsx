@@ -4,15 +4,16 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import Image from 'next/image';
 import { Modal } from 'antd';
 import { isAxiosError } from 'axios';
-import { CalendarClock, CalendarDays, BarChart3, CircleDashed, Clapperboard, Facebook, Film, History, ImageIcon, Instagram, Megaphone, PenLine, Save, Send, Type } from 'lucide-react';
+import { CalendarClock, CalendarDays, BarChart3, CircleDashed, Clapperboard, Facebook, Film, History, ImageIcon, Instagram, Megaphone, PenLine, Save, Send, Sparkles, Type } from 'lucide-react';
 import { Card, CardContent, CardTitle } from '@/components/ui';
 import { Button } from '@/components/ui/Button';
 import { usePublishSocialPost, useReviewSocialPost, useSocialHealth, useSocialPosts } from '@/hooks/api';
 import { authApi } from '@/lib/services';
-import type { InstagramFraming, PropertyImage, SavedSocialDraft, SocialCaptions, SocialPost, SocialPosts, SocialPostType } from '@/types';
+import type { InstagramFraming, PropertyImage, SavedSocialDraft, SocialCaptions, SocialPlatform, SocialPost, SocialPosts, SocialPostType } from '@/types';
 import { PlatformCaptionEditor } from './PlatformCaptionEditor';
 import { PostCaptions } from './PostCaptions';
 import { ContentCalendar } from './ContentCalendar';
+import { ContentPlanner } from './ContentPlanner';
 import { CarouselPreview, GalleryPhotos } from './GalleryPhotos';
 import { PublishingTime, ScheduleTime, usePublishingTime, villaTime } from './PublishingSchedule';
 import { ReelCreator } from './ReelCreator';
@@ -32,7 +33,7 @@ const formats = {
 };
 
 const sections = [
-  { name: 'Create post', icon: PenLine }, { name: 'Calendar', icon: CalendarDays }, { name: 'History', icon: History },
+  { name: 'Create post', icon: PenLine }, { name: 'AI planner', icon: Sparkles }, { name: 'Calendar', icon: CalendarDays }, { name: 'History', icon: History },
   { name: 'Analytics', icon: BarChart3 }, { name: 'Campaigns', icon: Megaphone },
 ] as const;
 
@@ -130,6 +131,7 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
   const facebook = !!accounts.facebookid && facebookSelection === accounts.facebookid;
   const [notice, setNotice] = useState('');
   const [fileError, setFileError] = useState('');
+  const [verifiedAbsent, setVerifiedAbsent] = useState(false);
   const [mediaCheck, setMediaCheck] = useState<string | null>(null);
   const [facebookCheck, setFacebookCheck] = useState<string | null>('');
   const fileInput = useRef<HTMLInputElement>(null);
@@ -152,6 +154,17 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
     instagramid: instagram ? instagramSelection : null, facebookid: facebook ? facebookSelection : null,
     publishlocal: timing.value, campaignid: campaignid || null,
   }, video?.file, restore);
+  const change = drafts.active?.postchange;
+  const replacement = !!change && !change.platform;
+  const scheduleChanged = replacement && accounts.scheduled != null &&
+    !accounts.scheduled.some(post => post.id === change.sourceid && post.version === change.sourceversion);
+  const retry = change?.platform;
+  const retryName = retry === 'INSTAGRAM' ? 'Instagram' : 'Facebook';
+  const original = change && villaTime(change.originaltime);
+  const changeTitle = replacement ? 'Edit scheduled post' : retry ? 'Retry on ' + retryName : undefined;
+  const wrongChange = snapshot && (snapshot.postchange?.sourceid !== change?.sourceid ||
+    snapshot.postchange?.sourceversion !== change?.sourceversion || snapshot.postchange?.platform !== change?.platform ||
+    snapshot.postchange?.originaltime !== change?.originaltime || snapshot.postchange?.unconfirmed !== change?.unconfirmed);
   const busy = review.isPending || publish.isPending || drafts.busy;
   const changedAccount = (instagramSelection && !instagram) || (facebookSelection && !facebook);
   const videoFormat = type === 'VIDEO' || type === 'REEL' || story;
@@ -180,8 +193,9 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
     (snapshot.facebookcaption ?? null) !== (requested.facebookcaption ?? null) ||
     (snapshot.instagramid ?? null) !== (requested.instagram ? instagramSelection : null) ||
     (snapshot.facebookid ?? null) !== (requested.facebook ? facebookSelection : null));
-  const checked = timing.valid && !wrongCaptions && !wrongTime && !wrongCampaign && mediaCheck === '' && facebookCheck === '' && !missingFrame && !missingSlides;
-  const canReview = !currentCampaign?.archived && !drafts.stale && !missingPhotos && timing.valid && (instagram || facebook) && (!instagram || accounts.instagramid) && (!facebook || accounts.facebookid)
+  const checked = !scheduleChanged && !wrongChange && (!change?.unconfirmed || verifiedAbsent) && timing.valid && !wrongCaptions && !wrongTime && !wrongCampaign && mediaCheck === '' && facebookCheck === '' && !missingFrame && !missingSlides;
+  const canReview = !scheduleChanged && (!replacement || timing.later) && (!retry || (!timing.later && !changedAccount)) &&
+    !currentCampaign?.archived && !drafts.stale && !missingPhotos && timing.valid && (instagram || facebook) && (!instagram || accounts.instagramid) && (!facebook || accounts.facebookid)
     && !draftTooLong && !overLimit.length && (type === 'TEXT' ? facebookText.trim() : type === 'PHOTO' ? (carousel || (photo && !!photoRatio)) && !invalidPhoto : video && !fileError);
 
   useEffect(() => () => { if (video) URL.revokeObjectURL(video.url); }, [video]);
@@ -303,13 +317,19 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
     return true;
   }
 
+  async function changePost(post: SocialPost, action: 'EDIT' | SocialPlatform) {
+    if (!await canReplace() || !await drafts.copy(post, action)) return;
+    showEditor();
+  }
+
   function submitReview() {
     if (!canReview || busy || !timing.validate()) return;
     setNotice('');
+    setVerifiedAbsent(false);
     setMediaCheck(type === 'TEXT' ? '' : null);
     setFacebookCheck((frame || carouselFrame) && facebook ? null : '');
     publish.reset();
-    review.mutate({ type, caption: captions.caption,
+    review.mutate({ type, caption: captions.caption, postchange: change,
       instagramcaption: instagram ? captions.instagramcaption : null,
       facebookcaption: facebook ? captions.facebookcaption : null,
       campaignid: campaignid || null, imageid: photo?.id, video: video?.file, instagram, facebook,
@@ -321,11 +341,12 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
 
   function approve() {
     if (!snapshot || busy || !checked || !timing.validate()) return;
-    publish.mutate({ id: snapshot.id, video: video?.file, scheduledat: requestedTime, draft: drafts.active }, {
+    publish.mutate({ id: snapshot.id, video: video?.file, scheduledat: requestedTime, draft: drafts.active, verifiedabsent: verifiedAbsent }, {
       onSuccess: ({ post, draftNotice }) => {
         drafts.reset();
         const confirmation = post.scheduledat != null && !post.startedat
-          ? `Scheduled for ${villaTime(post.scheduledat)}. You can close the browser.`
+          ? (replacement ? 'Original schedule replaced. ' : '') + `Scheduled for ${villaTime(post.scheduledat)}. You can close the browser.`
+          : retry ? 'Retry approved for ' + retryName + ' only. Check History for the result.'
           : 'Approval recorded. Check History for each channel’s result.';
         setNotice(confirmation + draftNotice);
       },
@@ -353,10 +374,14 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
         setSection(target);
         navigation.current?.scrollIntoView({ block: 'start' });
       }} />}
-      {section !== 'Create post' && section !== 'Campaigns' && <CampaignFilter />}
+      {section !== 'Create post' && section !== 'Campaigns' && section !== 'AI planner' && <CampaignFilter />}
+      <div hidden={section !== 'AI planner'}>
+        <ContentPlanner villaid={villaid} accounts={accounts} active={section === 'AI planner'}
+          drafts={drafts.list.data} onEdit={editDraft} opening={drafts.busy} openError={drafts.error} />
+      </div>
       {section === 'Analytics' && <SocialAnalytics villaid={villaid} recent={accounts.posts} />}
       {(section === 'Calendar' || section === 'History') && <ContentCalendar key={target?.key} target={target} villaid={villaid} history={section === 'History'} accounts={accounts}
-        drafts={drafts} refreshPosts={refreshPosts} onCreate={startOn} onEdit={editDraft} onDuplicate={duplicate} />}
+        drafts={drafts} refreshPosts={refreshPosts} onCreate={startOn} onEdit={editDraft} onDuplicate={duplicate} onChangePost={changePost} />}
       <div ref={editor} hidden={section !== 'Create post'} className={styles.editor}>
         <SocialAccountsPanel villaid={villaid} />
         {!accounts.instagramid && !accounts.facebookid && <p className={styles.warning}>
@@ -366,21 +391,33 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
           <Card>
             <CardContent className={styles.editor}>
               <div className={styles.composerHeading}>
-                <CardTitle>{drafts.active ? 'Edit draft' : 'New post'}</CardTitle>
+                <CardTitle>{changeTitle ?? (drafts.active ? 'Edit draft' : 'New post')}</CardTitle>
                 <DraftControls editor={drafts} disabled={busy || !!snapshot} onDuplicate={duplicate} />
               </div>
+              {drafts.active?.plannote && <div className={styles.planNote}>
+                <strong>Private production notes</strong><p dir="auto">{drafts.active.plannote}</p>
+                <small>Only your caption and selected media will be published.</small>
+              </div>}
+              {change && <div className={styles.warning}>
+                {scheduleChanged ? <>The original schedule changed or sending started. Check Calendar and History before continuing.</> :
+                  replacement ? <>The original is scheduled for <strong>{original}</strong>. Saving this draft leaves it active.
+                  Approve the replacement before sending starts.</> :
+                  <>Only <strong>{retryName}</strong> will receive this retry of the post from {original}.
+                    {videoFormat && !video && ' The original video is no longer stored. Attach it again or create a new one.'}
+                    {change.unconfirmed && ' Check the account first. The post may already be live.'}</>}
+              </div>}
               {!drafts.stale && (drafts.active || drafts.dirty) && <small role="status">
                 {drafts.dirty ? 'Unsaved changes' : drafts.active && 'Draft saved · ' + villaTime(drafts.active.updatedat)}
               </small>}
               {drafts.stale && <p role="alert" className={styles.warning}>
-                This draft changed or was deleted elsewhere. Open Drafts for the latest version, or save your edits as a new draft.
+                This draft changed or was deleted elsewhere. Open Drafts for the latest version{change ? ' or reopen the original post.' : ', or save your edits as a new draft.'}
               </p>}
               <fieldset disabled={busy || !!snapshot} className={styles.controls}>
                 <CampaignField value={campaignid} onChange={setCampaignid} date={timing.value?.slice(0, 10)} />
                 <div className={styles.formats} role="group" aria-label="Post format">
                   {(Object.keys(formats) as SocialPostType[]).map(key => {
                     const { icon: Icon, name } = formats[key];
-                    return <button key={key} type="button" aria-pressed={type === key} onClick={() => changeFormat(key)}>
+                    return <button key={key} type="button" aria-pressed={type === key} disabled={retry === 'INSTAGRAM' && key === 'TEXT'} onClick={() => changeFormat(key)}>
                       <Icon size={16} /> {key === 'PHOTO' ? 'Photos' : name}
                     </button>;
                   })}
@@ -389,13 +426,13 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
                   <legend>Publish to</legend>
                   <div className={styles.channels}>
                     <label>
-                      <input type="checkbox" checked={instagram} disabled={type === 'TEXT' || !accounts.instagramid}
+                      <input type="checkbox" checked={instagram} disabled={!!retry || type === 'TEXT' || !accounts.instagramid}
                         onChange={e => setInstagram(e.target.checked ? accounts.instagramid : null)} />
                       <Instagram size={18} />
                       <span>Instagram<small>{type === 'TEXT' ? 'Requires media' : accounts.instagramid || 'Not configured'}</small></span>
                     </label>
                     <label>
-                      <input type="checkbox" checked={facebook} disabled={!accounts.facebookid}
+                      <input type="checkbox" checked={facebook} disabled={!!retry || !accounts.facebookid}
                         onChange={e => setFacebook(e.target.checked ? accounts.facebookid : null)} />
                       <Facebook size={18} />
                       <span>Facebook Page<small>{accounts.facebookid || 'Not configured'}</small></span>
@@ -403,7 +440,7 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
                   </div>
                 </fieldset>
                 {changedAccount && <p role="alert" className={styles.warning}>
-                  A saved account is no longer connected. Check the destinations before saving or reviewing.
+                  {retry ? 'Reconnect the original account before retrying.' : 'A saved account is no longer connected. Check the destinations before saving or reviewing.'}
                 </p>}
                 {missingPhotos > 0 && <div role="alert" className={styles.warning}>
                   <p>{missingPhotos === 1 ? 'One saved photo is' : missingPhotos + ' saved photos are'} no longer available. Check the remaining selection.</p>
@@ -458,7 +495,8 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
                   Shorten the text for {overLimit.join(' and ')} to 2,200 characters per platform.
                 </p>}
                 {type === 'TEXT' && facebook && !facebookText.trim() && <small>Facebook text posts need a message.</small>}
-                <PublishingTime timing={timing} villaid={villaid} instagram={instagram} facebook={facebook} />
+                {retry ? <small>Publish now · Only after you review and approve the retry.</small> :
+                  <PublishingTime timing={timing} villaid={villaid} instagram={instagram} facebook={facebook} replacement={replacement} />}
                 {timing.later && <small>Publishing starts at the selected time. Meta may take a few minutes to finish.
                   If the server misses the time by more than an hour, the post will be marked failed.
                   {videoFormat && ' Approval saves a private copy of the video until sending starts or you cancel.'}</small>}
@@ -467,12 +505,12 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
               {drafts.saveError && <p role="alert" className={styles.error}>{drafts.saveError}</p>}
               {draftTooLong && <p role="alert" className={styles.error}>Drafts allow up to 10,000 characters per caption.</p>}
               <div className={styles.composeActions}>
-                <Button type="button" variant="outline" disabled={(!drafts.dirty && !drafts.stale) || busy || !!snapshot || !!fileError || !!missingPhotos || draftTooLong}
+                <Button type="button" variant="outline" disabled={!!(change && drafts.stale) || !!(retry && changedAccount) || (!drafts.dirty && !drafts.stale) || busy || !!snapshot || !!fileError || !!missingPhotos || draftTooLong}
                   onClick={() => { setNotice(''); drafts.saveDraft(); }}>
-                  <Save size={16} /> {drafts.saving ? 'Saving…' : drafts.stale ? 'Save as new draft' : drafts.active ? 'Update draft' : 'Save draft'}
+                  <Save size={16} /> {drafts.saving ? 'Saving…' : drafts.stale && !change ? 'Save as new draft' : drafts.active ? 'Update draft' : 'Save draft'}
                 </Button>
                 <Button type="button" disabled={!canReview || busy || !!snapshot} onClick={submitReview}>
-                  {review.isPending ? 'Preparing review…' : timing.later ? 'Review scheduled post' : 'Review post'}
+                  {review.isPending ? 'Preparing review…' : replacement ? 'Review replacement' : retry ? 'Review retry' : timing.later ? 'Review scheduled post' : 'Review post'}
                 </Button>
               </div>
               <small>Drafts stay private until you approve a post. Approval moves it out of Drafts.</small>
@@ -501,16 +539,25 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
           selectVideo(file, sources);
           setCreatorOpen(false);
         }} />}
-      {snapshot && <Modal open title={requestedTime != null ? 'Review scheduled post' : 'Review before publishing'} onCancel={() => review.reset()}
+      {snapshot && <Modal open title={replacement ? 'Review replacement' : retry ? 'Review retry' : requestedTime != null ? 'Review scheduled post' : 'Review before publishing'} onCancel={() => review.reset()}
         closable={!publish.isPending} keyboard={!publish.isPending} maskClosable={false}
         footer={<div className={styles.actions}>
           <Button variant="outline" disabled={publish.isPending} onClick={() => review.reset()}>Back to edit</Button>
           <Button disabled={publish.isPending || publish.isError || !checked} onClick={approve}>
             {requestedTime != null ? <CalendarClock size={15} /> : <Send size={15} />}
-            {publish.isPending ? 'Submitting…' : requestedTime != null ? 'Approve & schedule' : 'Approve & publish now'}
+            {publish.isPending ? 'Submitting…' : replacement ? 'Approve & replace schedule' : retry ? 'Approve & retry now' : requestedTime != null ? 'Approve & schedule' : 'Approve & publish now'}
           </Button>
         </div>}>
         <div className={styles.review}>
+          {wrongChange && <p role="alert" className={styles.error}>The original post was not confirmed. Go back and review again.</p>}
+          {scheduleChanged && <p role="alert" className={styles.error}>The schedule has changed. Close this review and check Calendar or History.</p>}
+          {replacement && !scheduleChanged && <p className={styles.warning}>Approval replaces the schedule from {original}. Only the updated post below will be queued.</p>}
+          {retry && <p>Retry the post from {original} on {retryName} only.</p>}
+          {change?.unconfirmed && <label className={styles.verify}>
+            <input type="checkbox" checked={verifiedAbsent} disabled={publish.isPending}
+              onChange={event => setVerifiedAbsent(event.target.checked)} />
+            I checked {retryName} and confirmed the original post is absent. I understand retrying could create a duplicate.
+          </label>}
           {requestedTime != null && <ScheduleTime instant={requestedTime} />}
           {snapshot.campaignid && <div>Private campaign · <CampaignTag id={snapshot.campaignid} /></div>}
           {wrongCaptions && <p role="alert" className={styles.error}>
@@ -553,7 +600,7 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
               </>}
             </>}
             {(mediaCheck || facebookCheck) ? <p role="alert" className={styles.error}>{mediaCheck || facebookCheck}</p>
-              : !checked && <p role="status">Checking media…</p>}
+              : (mediaCheck === null || facebookCheck === null) && <p role="status">Checking media…</p>}
           </>}
           {publish.error && <p role="alert" className={styles.error}>{errorText(publish.error,
             'Submission could not be confirmed. Check Calendar and History before creating another post.')}</p>}

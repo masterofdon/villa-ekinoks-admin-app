@@ -7,7 +7,7 @@ import { FilePenLine, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { usePropertyGalleries, useSocialDrafts } from '@/hooks/api';
 import { socialDraftsApi } from '@/lib/services';
-import type { PropertyImage, SavedSocialDraft, SocialDraftFields, SocialPost } from '@/types';
+import type { PropertyImage, SavedSocialDraft, SocialDraftFields, SocialPlatform, SocialPost } from '@/types';
 import { captionSummary } from './socialText';
 import { villaTime } from './PublishingSchedule';
 import { CampaignTag } from './SocialCampaigns';
@@ -94,13 +94,19 @@ export function useDraftEditor(villaid: string, fields: SocialDraftFields, video
     }
   }
 
-  async function copy(item: SocialPost | SavedSocialDraft) {
+  async function copy(item: SocialPost | SavedSocialDraft, action?: 'EDIT' | SocialPlatform) {
     if (busy || item.version == null) return false;
     setError('');
     try {
-      const draft = await duplicate.mutateAsync({
-        source: 'imageids' in item ? 'DRAFT' : 'POST', id: item.id, version: item.version,
-      });
+      const source = { id: item.id, version: item.version };
+      const draft = await duplicate.mutateAsync(action && action !== 'EDIT'
+        ? { ...source, source: 'RETRY', platform: action }
+        : { ...source, source: action ?? ('imageids' in item ? 'DRAFT' : 'POST') });
+      if (action && (draft.postchange?.sourceid !== item.id || draft.postchange.sourceversion !== item.version ||
+          draft.postchange.platform !== (action === 'EDIT' ? null : action))) {
+        setError('The server could not confirm the original post. Refresh before continuing.');
+        return false;
+      }
       if (await open(draft)) return true;
       setError('Copy saved in Drafts. Its media could not be opened. Your current post is unchanged.');
     } catch (failure) {
@@ -196,6 +202,9 @@ export function DraftControls({ editor, disabled, onDuplicate }: {
             return <article key={draft.id} className={styles.draftRow}>
               <div>
                 <strong>{format} · {destinations.join(' + ') || 'No destination'}{current && ' · Editing'}</strong>
+                {draft.plannote && <small dir="auto">{draft.plannote.split('\n')[0]}</small>}
+                {draft.postchange && <small>{draft.postchange.platform ? 'Retry · ' +
+                  (draft.postchange.platform === 'FACEBOOK' ? 'Facebook' : 'Instagram') : 'Schedule edit'} · Original {villaTime(draft.postchange.originaltime)}</small>}
                 <CampaignTag id={draft.campaignid} />
                 <p dir="auto">{captionSummary(draft).trim() || draft.videoname || (draft.type === 'STORY' ? 'No video yet' : 'No caption')}</p>
                 <small>Saved {villaTime(draft.updatedat)}</small>

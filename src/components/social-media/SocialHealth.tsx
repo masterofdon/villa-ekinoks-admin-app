@@ -23,10 +23,10 @@ const descriptions: Record<SocialAlert['reason'], [string, string]> = {
   EXPIRING: ['Access expires soon', 'Renew access and review pending schedules.'],
   STALE: ['Check overdue', 'Run a new check and verify that the API scheduler is running.'],
   FAILED: ['Publishing failed', 'Review the delivery details and verify the other channel before posting again.'],
-  UNKNOWN: ['Delivery unconfirmed', 'Check the destination directly before retrying to avoid duplicate posts.'],
-  ACCOUNT_CHANGED: ['Schedule needs new approval', 'The saved account changed or was removed. Duplicate the post as a draft, check the destinations and cancel the old schedule before approving a replacement.'],
+  UNKNOWN: ['Delivery unconfirmed', 'Check the destination directly. Open the post to confirm delivery or review a retry.'],
+  ACCOUNT_CHANGED: ['Schedule needs new approval', 'The saved account changed or was removed. Choose Edit post, check the destinations and approve the replacement.'],
   SCHEDULE_ACCESS: ['Schedule at risk', 'Check the account warning before delivery. Replacing a token requires a fresh review and approval.'],
-  SCHEDULE_EXPIRY: ['Access ends before delivery', 'Renew access, then create a new review for this schedule.'],
+  SCHEDULE_EXPIRY: ['Access ends before delivery', 'Renew access, then choose Edit post and approve the replacement.'],
 };
 
 const date = new Intl.DateTimeFormat('en-GB', {
