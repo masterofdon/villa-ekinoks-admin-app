@@ -11,6 +11,7 @@ import type {
   SaveSocialPlan,
   SaveSocialAccount,
   SocialPost,
+  SocialConversion,
   SocialPosts,
   SocialPlatform,
   SocialInsights,
@@ -1243,6 +1244,12 @@ export const socialPostsApi = {
   postingTimes: async (villaid: string, signal: AbortSignal) => {
     const response = await api.get<GenericApiResponse<SocialPostingSample[]>>('/social-posts/posting-times', {
       params: { villaid }, signal,
+    });
+    return response.data.object;
+  },
+  conversions: async (villaid: string, from: number, until: number, signal: AbortSignal) => {
+    const response = await api.get<GenericApiResponse<SocialConversion[]>>('/social-posts/conversions', {
+      params: { villaid, from, until }, signal,
     });
     return response.data.object;
   },

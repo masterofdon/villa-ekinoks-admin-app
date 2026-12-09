@@ -1294,6 +1294,17 @@ export function usePostingTimes(villaid: string) {
   });
 }
 
+export function useSocialConversions(villaid: string, from: number, until: number) {
+  const ownerid = authApi.getCurrentVillaAdminUser()?.id;
+  return useQuery({
+    queryKey: ['social-posts', villaid, ownerid, 'conversions', from, until],
+    queryFn: ({ signal }) => socialPostsApi.conversions(villaid, from, until, signal),
+    enabled: !!villaid && !!ownerid && authApi.isAuthenticated(),
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+}
+
 export function useSocialAnalytics(villaid: string, from: number, until: number) {
   const ownerid = authApi.getCurrentVillaAdminUser()?.id;
   return useQuery({

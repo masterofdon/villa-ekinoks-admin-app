@@ -97,12 +97,31 @@ type Recovery = {
   confirm: (platform: SocialPlatform) => void;
 };
 
+function BookingLink({ link, name }: { link: string; name: string }) {
+  const [state, setState] = useState<'idle' | 'copied' | 'manual'>('idle');
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(link);
+      setState('copied');
+    } catch {
+      setState('manual');
+    }
+  }
+  return <div className={styles.recovery}>
+    <Button size="sm" type="button" variant="outline" aria-label={'Copy ' + name + ' booking link'} onClick={copy}>
+      <Copy size={14} />{state === 'copied' ? 'Link copied' : 'Copy booking link'}
+    </Button>
+    {state === 'manual' && <input readOnly aria-label={name + ' booking link'} value={link} onFocus={e => e.target.select()} />}
+  </div>;
+}
+
 function Delivery({ post, recovery }: { post: SocialPost; recovery?: Recovery }) {
   const waiting = [post.instagramstatus, post.facebookstatus].some(s => s === 'PROCESSING' || s === 'SENDING');
   return <div className={styles.results}>
     {(['instagram', 'facebook'] as const).map(channel => {
       const id = post[`${channel}id`];
       const result = post[`${channel}status`];
+      const link = channel === 'instagram' ? post.instagramlink : post.facebooklink;
       const reference = post[`${channel}ref`];
       const resolution = post[`${channel}resolution`];
       const platform = channel === 'instagram' ? 'INSTAGRAM' : 'FACEBOOK';
@@ -111,6 +130,7 @@ function Delivery({ post, recovery }: { post: SocialPost; recovery?: Recovery })
         {name} · {id}
         {result && <> · <strong data-state={labels[result]}>{labels[result]}</strong></>}
         {result === 'PUBLISHED' && reference && <small>ID {reference}</small>}
+        {link && (result === 'PUBLISHED' || resolution === 'CONFIRMED') && <BookingLink key={link} name={name} link={link} />}
         {resolution ? <small>{resolution === 'CONFIRMED' ? 'Owner verified the post is live.' : 'Retried · See the new attempt in History.'}</small>
           : (result === 'UNKNOWN' || result === 'FAILED') && <>
             <small>{waiting ? 'Wait for both channels to finish.' : result === 'UNKNOWN' ?

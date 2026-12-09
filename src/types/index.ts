@@ -1098,7 +1098,28 @@ export type SaveSocialCampaign = Pick<SocialCampaign, 'name' | 'goal' | 'startda
   version?: number;
 };
 
+export type SocialConversion = {
+  postid: string;
+  platform: SocialPlatform;
+  campaignid: string | null;
+  sentat: number;
+  type: SocialPostType;
+  carousel: boolean;
+  caption: string;
+  visits: number;
+  searches: number;
+  inquiries: number;
+  checkouts: number;
+  converted: number;
+  bookings: number;
+  revenue: Record<string, string>;
+};
+
 export type SocialCaptions = {
+  instagramtracking?: boolean | null;
+  facebooktracking?: boolean | null;
+  instagramlink?: string | null;
+  facebooklink?: string | null;
   caption: string;
   instagramcaption?: string | null;
   facebookcaption?: string | null;

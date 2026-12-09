@@ -8,12 +8,13 @@ import utc from 'dayjs/plugin/utc';
 import { BarChart3, Clapperboard, Facebook, Film, ImageIcon, Instagram, RefreshCw, Type } from 'lucide-react';
 import { Card, CardContent, CardTitle } from '@/components/ui';
 import { Button } from '@/components/ui/Button';
-import { usePostingTimes, useSocialAnalytics, useSocialInsights } from '@/hooks/api';
+import { usePostingTimes, useSocialAnalytics, useSocialConversions, useSocialInsights } from '@/hooks/api';
 import { villaTimeZone } from '@/lib/date-utils';
 import type { SocialInsightIssue, SocialPost } from '@/types';
 import { engagement, formats, publications, ranked, sortLabels, total } from './analyticsMetrics';
 import type { PerformanceRow, Sort } from './analyticsMetrics';
 import { captionFor } from './socialText';
+import { SocialConversions } from './SocialConversions';
 import { PerformanceHistory } from './PerformanceHistory';
 import { BestTimes } from './PostingTimes';
 import { CampaignTag, matchesCampaign, useCampaigns } from './SocialCampaigns';
@@ -187,6 +188,7 @@ export function SocialAnalytics({ villaid, recent }: { villaid: string; recent: 
   const until = end.valueOf();
   const posts = useSocialAnalytics(villaid, from, until);
   const times = usePostingTimes(villaid);
+  const conversions = useSocialConversions(villaid, from, until);
   const fallback = !posts.data && posts.isError;
   const scoped = (posts.data ?? (fallback ? recent : [])).filter(post => matchesCampaign(post, filter));
   const selected = publications(scoped, from, until)
@@ -202,6 +204,7 @@ export function SocialAnalytics({ villaid, recent }: { villaid: string; recent: 
     setToday(villaInput(Date.now()).slice(0, 10));
     void posts.refetch();
     void times.refetch();
+    void conversions.refetch();
     for (const query of queries) void query.refetch();
   }
 
@@ -210,11 +213,11 @@ export function SocialAnalytics({ villaid, recent }: { villaid: string; recent: 
       <div className={styles.heading}>
         <div><CardTitle>Performance analytics</CardTitle>
           <small>{start.format('D MMM YYYY')} – {end.subtract(1, 'day').format('D MMM YYYY')} · Istanbul</small></div>
-        <Button type="button" variant="outline" size="sm" onClick={refresh} disabled={posts.isFetching || pending > 0}>
+        <Button type="button" variant="outline" size="sm" onClick={refresh} disabled={posts.isFetching || conversions.isFetching || pending > 0}>
           <RefreshCw size={14} /> Refresh
         </Button>
       </div>
-      <small>Story delivery is shown in History. Stories are excluded from performance comparisons.</small>
+      <small>Stories appear in booking conversions only. See History for delivery details.</small>
       <div className={styles.filters}>
         <div className={styles.period} role="group" aria-label="Publishing period">
           {[7, 30, 90].map(period => <button type="button" key={period} aria-pressed={period === days}
@@ -227,13 +230,14 @@ export function SocialAnalytics({ villaid, recent }: { villaid: string; recent: 
         <select aria-label="Format" value={format} onChange={event => setFormat(event.target.value)}>
           <option value="">All formats</option>
           {formats.map(name => <option key={name}>{name}</option>)}
+          <option value="Story">Story</option>
         </select>
       </div>
       <small>The dates select posts sent through this panel. Each post shows its lifetime results.</small>
       {posts.isError && <div className={styles.notice} role="alert">
         {fallback ? 'Full analytics are unavailable. Showing recent published posts only, without metrics.' : 'Could not refresh the post list. Showing the last available results.'}
       </div>}
-      {posts.isPending ? <p role="status">Loading published posts…</p> : !rows.length ?
+      {format === 'Story' ? null : posts.isPending ? <p role="status">Loading published posts…</p> : !rows.length ?
         <div className={styles.empty}><BarChart3 size={24} />{fallback ? 'No matching posts in recent history.' : 'No published posts match these filters.'}</div>
         : <>
           <Summary rows={rows} />
@@ -245,7 +249,8 @@ export function SocialAnalytics({ villaid, recent }: { villaid: string; recent: 
             'Last checked ' + villaTime(lastCheck) + ' · Results may be cached for one minute.'}</small>}
         </>}
     </CardContent></Card>
-    <BestTimes query={times} channel={channel} format={format} from={from} until={until} />
+    <SocialConversions query={conversions} channel={channel} format={format} />
+    {format !== 'Story' && <BestTimes query={times} channel={channel} format={format} from={from} until={until} />}
     {rows.length > 0 && <Breakdown rows={rows} villaid={villaid} />}
   </section>;
 }

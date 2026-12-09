@@ -129,6 +129,12 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
   const [facebookSelection, setFacebook] = useState<string | null>(null);
   const instagram = !!accounts.instagramid && instagramSelection === accounts.instagramid;
   const facebook = !!accounts.facebookid && facebookSelection === accounts.facebookid;
+  const [linkInstagram, setLinkInstagram] = useState(false);
+  const [linkFacebook, setLinkFacebook] = useState(false);
+  const tracking = {
+    instagramtracking: !story && instagram && linkInstagram,
+    facebooktracking: !story && facebook && linkFacebook,
+  };
   const [notice, setNotice] = useState('');
   const [fileError, setFileError] = useState('');
   const [verifiedAbsent, setVerifiedAbsent] = useState(false);
@@ -150,7 +156,7 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
   const snapshot = review.data;
   const gallerySelection = video?.sources ?? photos;
   const drafts = useDraftEditor(villaid, {
-    type, ...captions, imageids: gallerySelection.map(item => item.id), instagramframing: type === 'PHOTO' ? framing : null,
+    type, ...captions, ...tracking, imageids: gallerySelection.map(item => item.id), instagramframing: type === 'PHOTO' ? framing : null,
     instagramid: instagram ? instagramSelection : null, facebookid: facebook ? facebookSelection : null,
     publishlocal: timing.value, campaignid: campaignid || null,
   }, video?.file, restore);
@@ -189,6 +195,9 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
   const requested = review.variables;
   const wrongCaptions = snapshot && requested && (
     snapshot.type !== requested.type || snapshot.caption !== requested.caption ||
+    !!snapshot.instagramtracking !== !!requested.instagramtracking ||
+    !!snapshot.facebooktracking !== !!requested.facebooktracking ||
+    (requested.instagramtracking && !snapshot.instagramlink) || (requested.facebooktracking && !snapshot.facebooklink) ||
     (snapshot.instagramcaption ?? null) !== (requested.instagramcaption ?? null) ||
     (snapshot.facebookcaption ?? null) !== (requested.facebookcaption ?? null) ||
     (snapshot.instagramid ?? null) !== (requested.instagram ? instagramSelection : null) ||
@@ -244,6 +253,8 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
     setFraming(draft?.instagramframing ?? 'FIT');
     setInstagram(draft?.instagramid ?? null);
     setFacebook(draft?.facebookid ?? null);
+    setLinkInstagram(!!draft?.instagramtracking);
+    setLinkFacebook(!!draft?.facebooktracking);
     timing.change(draft?.publishlocal ?? null);
     if (fileInput.current) fileInput.current.value = '';
     selectVideo(file, images);
@@ -329,7 +340,7 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
     setMediaCheck(type === 'TEXT' ? '' : null);
     setFacebookCheck((frame || carouselFrame) && facebook ? null : '');
     publish.reset();
-    review.mutate({ type, caption: captions.caption, postchange: change,
+    review.mutate({ type, ...tracking, caption: captions.caption, postchange: change,
       instagramcaption: instagram ? captions.instagramcaption : null,
       facebookcaption: facebook ? captions.facebookcaption : null,
       campaignid: campaignid || null, imageid: photo?.id, video: video?.file, instagram, facebook,
@@ -396,7 +407,7 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
               </div>
               {drafts.active?.plannote && <div className={styles.planNote}>
                 <strong>Private production notes</strong><p dir="auto">{drafts.active.plannote}</p>
-                <small>Only your caption and selected media will be published.</small>
+                <small>Review captions, booking links and media before approving.</small>
               </div>}
               {change && <div className={styles.warning}>
                 {scheduleChanged ? <>The original schedule changed or sending started. Check Calendar and History before continuing.</> :
@@ -491,6 +502,21 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
                 {!story && <PlatformCaptionEditor key={creatorKey} villaid={villaid} type={type} photos={gallerySelection}
                   captions={captions} onChange={setCaptions} disabled={busy || !!snapshot}
                   instagram={instagram} facebook={facebook} goal={currentCampaign?.goal} />}
+                {!story && (instagram || facebook) && <fieldset>
+                  <legend>Add a booking link to the caption</legend>
+                  <div className={styles.channels}>
+                    {instagram && <label>
+                      <input type="checkbox" checked={linkInstagram} onChange={e => setLinkInstagram(e.target.checked)} />
+                      <Instagram size={18} /><span>Instagram<small>Include as text</small></span>
+                    </label>}
+                    {facebook && <label>
+                      <input type="checkbox" checked={linkFacebook} onChange={e => setLinkFacebook(e.target.checked)} />
+                      <Facebook size={18} /><span>Facebook<small>Include in post</small></span>
+                    </label>}
+                  </div>
+                  <small>Each channel gets its own link. Review the full caption before approval.
+                    You can also copy the link from History for a bio or Story.</small>
+                </fieldset>}
                 {overLimit.length > 0 && <p role="alert" className={styles.error}>
                   Shorten the text for {overLimit.join(' and ')} to 2,200 characters per platform.
                 </p>}

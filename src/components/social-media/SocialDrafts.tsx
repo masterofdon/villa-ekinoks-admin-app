@@ -19,6 +19,7 @@ function changed(fields: SocialDraftFields, saved?: SavedSocialDraft) {
   if (!saved) return fields.type !== 'PHOTO' || !!fields.caption || fields.instagramcaption != null || fields.facebookcaption != null || !!fields.imageids.length ||
     !!fields.instagramid || !!fields.facebookid || !!fields.campaignid || fields.publishlocal !== null;
   return fields.type !== saved.type || fields.caption !== saved.caption ||
+    !!fields.instagramtracking !== !!saved.instagramtracking || !!fields.facebooktracking !== !!saved.facebooktracking ||
     (fields.instagramcaption ?? null) !== (saved.instagramcaption ?? null) ||
     (fields.facebookcaption ?? null) !== (saved.facebookcaption ?? null) ||
     (fields.campaignid ?? null) !== (saved.campaignid ?? null) ||

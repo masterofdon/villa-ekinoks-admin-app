@@ -18,6 +18,10 @@
 .metrics > div:first-child { background: var(--sage); }
 .metrics dt { font-size: 13px; font-weight: 550; }
 .metrics dd { margin: 6px 0; font-size: clamp(21px, 3cqi, 32px); color: var(--olive-dark); font-weight: 600; overflow-wrap: anywhere; }
+.metrics dd.revenue { font-size: clamp(16px, 2cqi, 23px); }
+.source { min-width: 130px; max-width: 300px; overflow-wrap: anywhere; }
+.source strong, .source small { display: block; }
+.source small { margin-top: 4px; }
 .chart { display: grid; gap: 10px; border-block: 1px solid var(--line); padding-block: 16px; }
 .chart + .chart { border-top: 0; padding-top: 0; }
 .comparison { display: grid; gap: 6px; }

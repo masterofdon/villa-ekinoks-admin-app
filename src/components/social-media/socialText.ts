@@ -44,7 +44,10 @@ export function appendText(caption: string, text: string) {
 }
 
 export function captionFor(captions: SocialCaptions, platform: SocialPlatform) {
-  return (platform === 'INSTAGRAM' ? captions.instagramcaption : captions.facebookcaption) ?? captions.caption;
+  const ig = platform === 'INSTAGRAM';
+  const text = (ig ? captions.instagramcaption : captions.facebookcaption) ?? captions.caption;
+  const link = ig ? captions.instagramtracking && captions.instagramlink : captions.facebooktracking && captions.facebooklink;
+  return link ? (text ? text + '\n\n' + link : link) : text;
 }
 
 export function captionSummary(item: SocialCaptions & { instagramid: string | null; facebookid: string | null }) {
