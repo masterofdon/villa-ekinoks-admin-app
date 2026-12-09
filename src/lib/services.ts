@@ -12,6 +12,7 @@ import type {
   SaveSocialAccount,
   SocialPost,
   SocialConversion,
+  SocialStays,
   SocialPosts,
   SocialPlatform,
   SocialInsights,
@@ -1229,6 +1230,10 @@ const insightQueue: Array<() => void> = [];
 let insightSlots = 3;
 
 export const socialPostsApi = {
+  stays: async (villaid: string, signal: AbortSignal) => {
+    const response = await api.get<GenericApiResponse<SocialStays>>('/social-posts/stays', { params: { villaid }, signal });
+    return response.data.object;
+  },
   mediaUsage: async (villaid: string, signal: AbortSignal) => {
     const response = await api.get<GenericApiResponse<SocialMediaUsage[]>>('/social-posts/media-usage', {
       params: { villaid }, signal,

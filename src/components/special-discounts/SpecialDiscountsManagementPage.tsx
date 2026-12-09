@@ -113,7 +113,9 @@ function CampaignCover({ id, value, onChange, currentUrl }: {
   );
 }
 
-function DiscountEditor({ villaid, discount, open, onClose }: {
+export function DiscountEditor({ villaid, discount, open, onClose, dates, onCreated }: {
+  dates?: { startdate: string; enddate: string };
+  onCreated?: (id: string) => void;
   open: boolean;
   villaid: string;
   discount?: SpecialDiscount;
@@ -130,8 +132,8 @@ function DiscountEditor({ villaid, discount, open, onClose }: {
     name: discount?.name ?? '',
     description: discount?.description ?? '',
     translations: discount?.translations ?? {},
-    startperiod: yyyymmddToHtmlDate(discount?.startperiod ?? ''),
-    endperiod: yyyymmddToHtmlDate(discount?.endperiod ?? ''),
+    startperiod: yyyymmddToHtmlDate(discount?.startperiod ?? dates?.startdate ?? ''),
+    endperiod: yyyymmddToHtmlDate(discount?.endperiod ?? dates?.enddate ?? ''),
     type: discount?.discounttype ?? 'PERCENTAGE',
     value: discount?.value ?? '',
     active: discount?.active ?? true,
@@ -145,7 +147,8 @@ function DiscountEditor({ villaid, discount, open, onClose }: {
       startperiod: htmlDateToYYYYMMDD(fields.startperiod),
       endperiod: htmlDateToYYYYMMDD(fields.endperiod),
     }, {
-      onSuccess: () => {
+      onSuccess: result => {
+        if (!discount) onCreated?.(result.id);
         message.success(discount ? 'Campaign updated.' : 'Campaign created.');
         onClose();
       },

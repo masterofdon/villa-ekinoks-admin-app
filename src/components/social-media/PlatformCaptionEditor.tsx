@@ -19,6 +19,7 @@ type Props = {
   instagram: boolean;
   facebook: boolean;
   goal?: string | null;
+  stayBrief?: string;
   disabled: boolean;
 };
 
@@ -28,7 +29,7 @@ const tabs = [
   { field: 'facebookcaption', label: 'Facebook', icon: Facebook },
 ] as const;
 
-export function PlatformCaptionEditor({ villaid, type, photos, captions, onChange, instagram, facebook, goal, disabled }: Props) {
+export function PlatformCaptionEditor({ villaid, type, photos, captions, onChange, instagram, facebook, goal, stayBrief, disabled }: Props) {
   const [selected, setSelected] = useState<keyof SocialCaptions>('caption');
   const showTabs = (instagram && facebook) || captions.instagramcaption != null || captions.facebookcaption != null;
   const available = tabs.filter(({ field }) => field === 'caption' ||
@@ -77,7 +78,7 @@ export function PlatformCaptionEditor({ villaid, type, photos, captions, onChang
     </label>
     <CaptionLibrary target={showTabs ? label : undefined} key={field} villaid={villaid} caption={text} disabled={disabled} onChange={update}>
       <CaptionAssistant photos={photos} villaid={villaid} caption={text} disabled={disabled} onChange={update}
-        instagram={forInstagram} facebook={forFacebook} goal={goal}
+        instagram={forInstagram} facebook={forFacebook} goal={goal} stayBrief={stayBrief}
         format={format} />
     </CaptionLibrary>
   </div>;

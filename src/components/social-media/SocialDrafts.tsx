@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { usePropertyGalleries, useSocialDrafts } from '@/hooks/api';
 import { socialDraftsApi } from '@/lib/services';
 import type { PropertyImage, SavedSocialDraft, SocialDraftFields, SocialPlatform, SocialPost } from '@/types';
+import { sameStay } from './StayPicker';
 import { captionSummary } from './socialText';
 import { villaTime } from './PublishingSchedule';
 import { CampaignTag } from './SocialCampaigns';
@@ -16,9 +17,9 @@ import styles from './SocialMediaPage.module.css';
 type Restore = (draft?: SavedSocialDraft, photos?: PropertyImage[], file?: File) => void;
 
 function changed(fields: SocialDraftFields, saved?: SavedSocialDraft) {
-  if (!saved) return fields.type !== 'PHOTO' || !!fields.caption || fields.instagramcaption != null || fields.facebookcaption != null || !!fields.imageids.length ||
+  if (!saved) return !!fields.stay || fields.type !== 'PHOTO' || !!fields.caption || fields.instagramcaption != null || fields.facebookcaption != null || !!fields.imageids.length ||
     !!fields.instagramid || !!fields.facebookid || !!fields.campaignid || fields.publishlocal !== null;
-  return fields.type !== saved.type || fields.caption !== saved.caption ||
+  return !sameStay(fields.stay, saved.stay) || fields.type !== saved.type || fields.caption !== saved.caption ||
     !!fields.instagramtracking !== !!saved.instagramtracking || !!fields.facebooktracking !== !!saved.facebooktracking ||
     (fields.instagramcaption ?? null) !== (saved.instagramcaption ?? null) ||
     (fields.facebookcaption ?? null) !== (saved.facebookcaption ?? null) ||

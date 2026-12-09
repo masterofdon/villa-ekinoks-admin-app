@@ -1,0 +1,15 @@
+.picker, .options, .selected, .options button { display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px; }
+.picker { padding: 12px 14px; background: var(--wash); border: 1px solid var(--line); border-radius: 12px; }
+.toggle, .actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.toggle, .actions > button { color: var(--olive-dark); font-weight: 550; }
+.toggle svg:last-child { margin-left: auto; }
+.toggle[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
+.options { max-height: 310px; overflow-y: auto; padding: 2px; }
+.options button { text-align: left; gap: 4px; background: white; border: 1px solid var(--line); padding: 12px; border-radius: 9px; }
+.options button:hover, .options button[aria-pressed="true"] { border-color: var(--olive); background: var(--sage); }
+.picker small, .actions { font-size: 13px; overflow-wrap: anywhere; color: var(--subtle); }
+.picker strong { font-size: 14px; color: var(--olive-dark); }
+.picker small[role="alert"] { color: var(--danger); }
+.actions select { appearance: auto; padding: 7px; border-radius: 7px; background: white; color: var(--ink); }
+.picker button { cursor: pointer; }
+.picker button:disabled { cursor: default; }

@@ -17,6 +17,7 @@ type Props = Pick<CaptionRequest, 'format' | 'instagram' | 'facebook'> & {
   photos: PropertyImage[];
   caption: string;
   goal?: string | null;
+  stayBrief?: string;
   disabled: boolean;
   onChange: (value: string) => void;
 };
@@ -31,7 +32,7 @@ function failure(error: unknown) {
   return 'Could not generate captions. Your post is unchanged. Please try again.';
 }
 
-function AssistantDialog({ villaid, photos, caption, goal, format, instagram, facebook, disabled, onChange, close }: Props & {
+function AssistantDialog({ villaid, photos, caption, goal, stayBrief, format, instagram, facebook, disabled, onChange, close }: Props & {
   close: () => void;
 }) {
   const [modal, context] = Modal.useModal();
@@ -39,7 +40,7 @@ function AssistantDialog({ villaid, photos, caption, goal, format, instagram, fa
   const results = useRef<HTMLDivElement>(null);
   const [editingKey, setEditingKey] = useState<SocialCaptionKey>();
   const [mode, setMode] = useState<CaptionRequest['mode']>('WRITE');
-  const [brief, setBrief] = useState('');
+  const [brief, setBrief] = useState(stayBrief ?? '');
   const [includePhotos, setIncludePhotos] = useState(false);
   const visual = mode === 'WRITE' && includePhotos && photos.length > 0;
   const [language, setLanguage] = useState('English');
@@ -112,7 +113,8 @@ function AssistantDialog({ villaid, photos, caption, goal, format, instagram, fa
             aria-pressed={mode === key} onClick={() => {
               setMode(key);
               if (key !== 'WRITE') setIncludePhotos(false);
-              if (key !== 'WRITE' && !brief.trim()) setBrief(caption);
+              if (key !== 'WRITE' && (!brief.trim() || brief === stayBrief)) setBrief(caption);
+              if (key === 'WRITE' && !brief.trim() && stayBrief) setBrief(stayBrief);
             }}>{modes[key]}</button>)}
         </div>
         {mode === 'WRITE' && photos.length > 0 && <section className={styles.visual}>

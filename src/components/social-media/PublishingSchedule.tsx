@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/Button';
 import { useChangeSocialSchedule } from '@/hooks/api';
 import { villaTimeZone } from '@/lib/date-utils';
 import type { ScheduledPost } from '@/types';
+import { stayLabel } from './StayPicker';
 import { PostCaptions } from './PostCaptions';
 import { TimeSuggestions } from './PostingTimes';
 import { CampaignTag } from './SocialCampaigns';
@@ -108,6 +109,7 @@ function Summary({ post }: { post: ScheduledPost }) {
     <div>
       <ScheduleTime instant={post.scheduledat} />
       <CampaignTag id={post.campaignid} />
+      {post.stay && <small>Promoted stay · {stayLabel(post.stay)}</small>}
       <div className={styles.channels}>
         {format}
         {post.instagramid && <span><Instagram size={14} /> Instagram · {post.instagramid}</span>}

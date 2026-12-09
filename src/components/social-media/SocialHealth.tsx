@@ -25,6 +25,7 @@ const descriptions: Record<SocialAlert['reason'], [string, string]> = {
   FAILED: ['Publishing failed', 'Review the delivery details and verify the other channel before posting again.'],
   UNKNOWN: ['Delivery unconfirmed', 'Check the destination directly. Open the post to confirm delivery or review a retry.'],
   ACCOUNT_CHANGED: ['Schedule needs new approval', 'The saved account changed or was removed. Choose Edit post, check the destinations and approve the replacement.'],
+  SCHEDULE_STAY: ['Promoted stay changed', 'The dates, price or campaign are no longer available as approved. Check the post and update or cancel it before delivery.'],
   SCHEDULE_ACCESS: ['Schedule at risk', 'Check the account warning before delivery. Replacing a token requires a fresh review and approval.'],
   SCHEDULE_EXPIRY: ['Access ends before delivery', 'Renew access, then choose Edit post and approve the replacement.'],
 };
@@ -99,7 +100,7 @@ export function SocialNotifications({ villaid, className }: { villaid: string; c
           : summary.isPending ? <p role="status">Loading notifications…</p> : !alerts.length && <p>No current alerts.</p>}
         {read.isError && <p role="alert">Could not mark notifications read. Try again.</p>}
         {[...unread, ...alerts.filter(item => item.read)].map(item => <article key={item.id} data-unread={!item.read}>
-          <div className={styles.row}><strong>{names[item.platform]}{item.type && ' · ' + item.type.toLowerCase()}</strong>
+          <div className={styles.row}><strong>{item.reason === 'SCHEDULE_STAY' ? 'Stay promotion' : names[item.platform]}{item.type && ' · ' + item.type.toLowerCase()}</strong>
             {!item.read && <button type="button" disabled={read.isPending} onClick={() => read.mutate([item.id])}>Mark read</button>}
           </div>
           <b>{descriptions[item.reason][0]}</b>

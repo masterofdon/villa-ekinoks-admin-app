@@ -11,9 +11,10 @@ import { Card, CardContent, CardTitle } from '@/components/ui';
 import { Button } from '@/components/ui/Button';
 import { useCaptionKey, useContentPlanner } from '@/hooks/api';
 import type { PlanFormat, PropertyImage, SavedSocialDraft, SaveSocialPlan, SocialCaptionKey,
-  SocialPlanIdea, SocialPlanRequest, SocialPosts } from '@/types';
+  SocialPlanIdea, SocialPlanRequest, SocialPosts, SocialStay } from '@/types';
 import { CaptionKeyEditor } from './CaptionKeyEditor';
 import { GalleryPhotos } from './GalleryPhotos';
+import { StayPicker, stayLabel } from './StayPicker';
 import { villaInput } from './PublishingSchedule';
 import { CampaignField, useCampaigns } from './SocialCampaigns';
 import { captionLimit, textLength } from './socialText';
@@ -61,9 +62,10 @@ function availability(startdate: string, period: SocialPlanRequest['period'], ti
     .filter(day => !busy.has(day) && day + 'T' + time > now && (!from || day >= from) && (!until || day <= until));
 }
 
-function problem(idea: SocialPlanIdea, selected: Row[], now: string, busy: Set<string>) {
+function problem(idea: SocialPlanIdea, selected: Row[], now: string, busy: Set<string>, stay?: SocialStay | null) {
   const day = idea.publishlocal.slice(0, 10);
   if (!idea.publishlocal || idea.publishlocal <= now) return 'Choose a future time in Istanbul.';
+  if (stay && day.replace(/-/g, '') > stay.startdate) return 'Choose a time on or before check-in.';
   if (busy.has(day) || selected.some(row => row.idea !== idea && row.idea.publishlocal.startsWith(day))) {
     return 'This day already has a post or draft. Choose another day.';
   }
@@ -86,6 +88,7 @@ export function ContentPlanner({ villaid, accounts, active, drafts, onEdit, open
   const [time, setTime] = useState('18:30');
   const [campaignid, setCampaign] = useState('');
   const [brief, setBrief] = useState('');
+  const [stay, setStay] = useState<SocialStay | null>(null);
   const [language, setLanguage] = useState('English');
   const [tone, setTone] = useState<SocialPlanRequest['tone']>('Warm');
   const [hashtags, setHashtags] = useState(false);
@@ -105,15 +108,17 @@ export function ContentPlanner({ villaid, accounts, active, drafts, onEdit, open
   const busy = generate.isPending || save.isPending || opening || !!editingKey;
   const occupied = new Set((accounts.scheduled ?? []).map(post => villaInput(post.scheduledat).slice(0, 10)));
   for (const draft of drafts ?? []) if (draft.publishlocal) occupied.add(draft.publishlocal.slice(0, 10));
-  const free = availability(startdate, period, time, now, occupied, campaign?.startdate, campaign?.enddate);
+  const free = availability(startdate, period, time, now, occupied, campaign?.startdate, campaign?.enddate)
+    .filter(day => !stay || day.replace(/-/g, '') <= stay.startdate);
+  const instructions = brief.trim() || (stay ? 'Invite guests to book the selected stay with varied, specific calls to action.' : '');
   const preview = free.length >= count ? Array.from({ length: count }, (_, i) =>
     free[count === 1 ? 0 : Math.round(i * (free.length - 1) / (count - 1))]) : [];
-  const valid = key.data?.configured && !key.isError && brief.trim() && textLength(brief) <= 3000 && startdate >= today &&
+  const valid = key.data?.configured && !key.isError && instructions && textLength(brief) <= 3000 && startdate >= today &&
     (ig || fb) && rotation.length > 0 && preview.length && (!visual || photos.length > 0) &&
     (!campaignid || (campaign && !campaign.archived));
   const selected = plan?.rows.filter(row => row.selected && !row.savedId) ?? [];
   const unsaved = plan?.rows.filter(row => !row.savedId) ?? [];
-  const canSave = selected.length > 0 && selected.every(row => !problem(row.idea, selected, now, occupied));
+  const canSave = selected.length > 0 && selected.every(row => !problem(row.idea, selected, now, occupied, plan?.stay));
 
   useEffect(() => () => request.current?.abort(), []);
   useEffect(() => {
@@ -127,11 +132,11 @@ export function ContentPlanner({ villaid, accounts, active, drafts, onEdit, open
     const controller = new AbortController();
     request.current = controller;
     const chosen = visual ? photos : [];
-    const settings = { campaignid: campaignid || null, instagramid: ig ? accounts.instagramid : null,
+    const settings = { stay, campaignid: campaignid || null, instagramid: ig ? accounts.instagramid : null,
       facebookid: fb ? accounts.facebookid : null, language, photos: chosen, campaign: campaign?.name };
     save.reset();
     generate.mutate({
-      request: { period, startdate, count, time, formats: rotation, brief: brief.trim(), language, tone,
+      request: { stay, period, startdate, count, time, formats: rotation, brief: instructions, language, tone,
         hashtags, instagram: ig, facebook: fb, campaignid: settings.campaignid, imageids: chosen.map(photo => photo.id) },
       signal: controller.signal,
     }, { onSuccess: ideas => {
@@ -155,7 +160,7 @@ export function ContentPlanner({ villaid, accounts, active, drafts, onEdit, open
   function saveIdeas() {
     if (!plan || !canSave || busy) return;
     const { campaignid, instagramid, facebookid } = plan;
-    save.mutate({ campaignid, instagramid, facebookid, ideas: selected.map(row => row.idea) }, {
+    save.mutate({ stay: plan.stay, campaignid, instagramid, facebookid, ideas: selected.map(row => row.idea) }, {
       onSuccess: saved => {
         const ids = new Map(saved.map(draft => [draft.publishlocal, draft.id]));
         setPlan(current => current && ({ ...current, rows: current.rows.map(row => row.selected ?
@@ -178,6 +183,18 @@ export function ContentPlanner({ villaid, accounts, active, drafts, onEdit, open
         {key.data && !key.data.configured && <small>Add an OpenAI key for this villa to generate a plan.</small>}
         {editingKey && <CaptionKeyEditor villaid={villaid} current={editingKey} onClose={() => setEditingKey(undefined)} />}
         <fieldset className={styles.form} disabled={busy}>
+          <StayPicker villaid={villaid} stay={stay} onChange={next => {
+            setStay(next);
+            if (!next) return;
+            const checkIn = dayjs.utc(next.startdate).format(dateFormat);
+            const first = startdate > checkIn ? today : startdate;
+            if (first !== startdate) setStart(first);
+            const slots = availability(first, period, time, now, occupied, campaign?.startdate, campaign?.enddate)
+              .filter(day => day <= checkIn);
+            if (slots.length && slots.length < count) setCount(slots.length);
+          }} />
+          {stay && <small>The planner will promote these dates and the accommodation total. Posts must run by check-in.
+            Facebook drafts include a booking link by default. Change it in the editor before approval.</small>}
           <div className={styles.period} role="group" aria-label="Planning period">
             {(['WEEK', 'MONTH'] as const).map(value => <button key={value} type="button" aria-pressed={period === value}
               onClick={() => { setPeriod(value); if (value === 'WEEK') setCount(Math.min(count, 7)); }}>
@@ -193,7 +210,7 @@ export function ContentPlanner({ villaid, accounts, active, drafts, onEdit, open
           </div>
           <CampaignField value={campaignid} onChange={setCampaign} />
           {campaign?.goal && <small dir="auto">Campaign goal · {campaign.goal}</small>}
-          <label className={styles.field}>What should this series cover?
+          <label className={styles.field}>What should this series cover?{stay && ' (optional)'}
             <textarea rows={4} dir="auto" value={brief} onChange={e => setBrief(e.target.value)}
               placeholder="A quiet week at the villa. Show morning coffee, the garden and sunset. Invite guests to ask about dates." />
             <small>{textLength(brief).toLocaleString()} / 3,000 · Include only verified facts and offers.</small>
@@ -227,11 +244,11 @@ export function ContentPlanner({ villaid, accounts, active, drafts, onEdit, open
             Use selected gallery photos</label>
           {visual && <GalleryPhotos planning villaid={villaid} photos={photos} onChange={setPhotos} disabled={busy} />}
         </fieldset>
-        <small>Generate sends your brief, villa name, proposed dates, settings{campaign && ', campaign name and goal'}
+        <small>Generate sends your brief, villa name, proposed dates, settings{stay && ', stay dates and total price'}{campaign && ', campaign name and goal'}
           {visual && ' and ' + photos.length + ' resized photo links'} to OpenAI. Leave out guest details. API charges may apply.</small>
         {(free.length < count || startdate < today) && <p className={styles.error} role="alert">
           {startdate < today ? 'Choose today or a later date.' :
-            'Only ' + free.length + ' days available. Check the campaign dates, time or number of posts.'}
+            'Only ' + free.length + ' days available. Check the stay, campaign dates, time or number of posts.'}
         </p>}
         {generate.isError && <p role="alert" className={styles.error}>{errorMessage(generate.error, 'Could not generate the plan. Try again later.')}</p>}
         <Button disabled={busy || !valid} onClick={generatePlan}>
@@ -259,6 +276,7 @@ export function ContentPlanner({ villaid, accounts, active, drafts, onEdit, open
               <strong>{plan.rows.length - unsaved.length} of {plan.rows.length} saved</strong>
             </div>
             <small>{[plan.campaign, plan.language, plan.instagramid && 'Instagram', plan.facebookid && 'Facebook'].filter(Boolean).join(' · ')}</small>
+            {plan.stay && <strong>Promoted stay · {stayLabel(plan.stay)}</strong>}
             <small>Check facts and edit the suggestions. Unsaved ideas stay here while you switch tabs on this page. Refreshing clears them.</small>
             {unsaved.length > 0 && <div className={styles.bar}>
               <label className={styles.check}><input type="checkbox" disabled={busy} checked={selected.length === unsaved.length}
@@ -273,7 +291,7 @@ export function ContentPlanner({ villaid, accounts, active, drafts, onEdit, open
             {plan.rows.map((row, i) => {
               const idea = row.idea;
               const saved = drafts?.find(draft => draft.id === row.savedId);
-              const issue = row.selected && problem(idea, selected, now, occupied);
+              const issue = row.selected && problem(idea, selected, now, occupied, plan.stay);
               function patch(fields: Partial<SocialPlanIdea>) {
                 update((item, index) => i === index ? { ...item, idea: { ...item.idea, ...fields } } : item);
               }

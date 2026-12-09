@@ -408,7 +408,10 @@ export const useSaveSpecialDiscount = (villaid: string) => {
   return useMutation({
     mutationFn: ({ id, ...fields }: Omit<Save_SpecialDiscount_WC_MLS_XAction, 'villaid'> & { id?: string }) =>
       specialDiscountsApi.save({ ...fields, villaid }, id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['special-discounts', villaid] }),
+    onSuccess: () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['special-discounts', villaid] }),
+      queryClient.invalidateQueries({ queryKey: ['social-stays', villaid] }),
+    ]),
   });
 };
 
@@ -1291,6 +1294,18 @@ export function usePostingTimes(villaid: string) {
     enabled: !!villaid && !!ownerid && authApi.isAuthenticated(),
     retry: false,
     staleTime: 5 * 60_000,
+  });
+}
+
+export function useSocialStays(villaid: string, enabled = true) {
+  const ownerid = authApi.getCurrentVillaAdminUser()?.id;
+  return useQuery({
+    queryKey: ['social-stays', villaid, ownerid],
+    queryFn: ({ signal }) => socialPostsApi.stays(villaid, signal),
+    enabled: enabled && !!villaid && !!ownerid && authApi.isAuthenticated(),
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+    retry: false,
   });
 }
 

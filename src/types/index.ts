@@ -937,6 +937,7 @@ export type PlanFormat = SocialPostType | 'CAROUSEL';
 
 export type SocialPlanRequest = Pick<CaptionRequest, 'brief' | 'language' | 'tone' | 'hashtags' | 'instagram' | 'facebook' | 'imageids'> & {
   campaignid: string | null;
+  stay?: SocialStay | null;
   startdate: string;
   time: string;
   period: 'WEEK' | 'MONTH';
@@ -954,6 +955,7 @@ export type SocialPlanIdea = {
 };
 
 export type SaveSocialPlan = {
+  stay?: SocialStay | null;
   campaignid: string | null;
   instagramid: string | null;
   facebookid: string | null;
@@ -996,7 +998,7 @@ export type SocialHealthAccount = {
 export type SocialAlert = {
   id: string;
   platform: SocialPlatform;
-  reason: Exclude<SocialHealthStatus, 'CONNECTED'> | 'EXPIRING' | 'STALE' | 'FAILED' | 'UNKNOWN' | 'ACCOUNT_CHANGED' | 'SCHEDULE_EXPIRY' | 'SCHEDULE_ACCESS';
+  reason: Exclude<SocialHealthStatus, 'CONNECTED'> | 'EXPIRING' | 'STALE' | 'FAILED' | 'UNKNOWN' | 'ACCOUNT_CHANGED' | 'SCHEDULE_EXPIRY' | 'SCHEDULE_ACCESS' | 'SCHEDULE_STAY';
   time: number;
   postid: string | null;
   type: SocialPostType | null;
@@ -1098,6 +1100,18 @@ export type SaveSocialCampaign = Pick<SocialCampaign, 'name' | 'goal' | 'startda
   version?: number;
 };
 
+export type SocialStay = {
+  startdate: string;
+  enddate: string;
+  amount: string;
+  currency: string;
+  staycampaignid: string | null;
+};
+
+export type SocialStays = {
+  options: { stay: SocialStay; name: string | null; nights: number; gap: boolean; lastminute: boolean }[];
+};
+
 export type SocialConversion = {
   postid: string;
   platform: SocialPlatform;
@@ -1116,6 +1130,7 @@ export type SocialConversion = {
 };
 
 export type SocialCaptions = {
+  stay?: SocialStay | null;
   instagramtracking?: boolean | null;
   facebooktracking?: boolean | null;
   instagramlink?: string | null;

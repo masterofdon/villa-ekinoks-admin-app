@@ -9,7 +9,7 @@ import { Card, CardContent, CardTitle } from '@/components/ui';
 import { Button } from '@/components/ui/Button';
 import { usePublishSocialPost, useReviewSocialPost, useSocialHealth, useSocialPosts } from '@/hooks/api';
 import { authApi } from '@/lib/services';
-import type { InstagramFraming, PropertyImage, SavedSocialDraft, SocialCaptions, SocialPlatform, SocialPost, SocialPosts, SocialPostType } from '@/types';
+import type { InstagramFraming, PropertyImage, SavedSocialDraft, SocialCaptions, SocialPlatform, SocialPost, SocialPosts, SocialPostType, SocialStay } from '@/types';
 import { PlatformCaptionEditor } from './PlatformCaptionEditor';
 import { PostCaptions } from './PostCaptions';
 import { ContentCalendar } from './ContentCalendar';
@@ -21,7 +21,8 @@ import { SocialAccountsPanel } from './SocialAccountsPanel';
 import { SocialAnalytics } from './SocialAnalytics';
 import { CampaignField, CampaignFilter, CampaignManager, CampaignProvider, CampaignTag, useCampaigns } from './SocialCampaigns';
 import { DraftControls, useDraftEditor } from './SocialDrafts';
-import { captionFor, captionLimit, textLength } from './socialText';
+import { sameStay, StayPicker, stayBrief, stayLabel } from './StayPicker';
+import { appendText, captionFor, captionLimit, textLength } from './socialText';
 import styles from './SocialMediaPage.module.css';
 
 const formats = {
@@ -108,6 +109,10 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
   const [target, setTarget] = useState<{ id: string; time: number; key: number }>();
   const { summary: health } = useSocialHealth(villaid);
   const [campaignid, setCampaignid] = useState('');
+  const [stay, setStay] = useState<SocialStay | null>(null);
+  const scheduledStays = accounts.scheduled?.filter(post => post.stay) ?? [];
+  const atRisk = scheduledStays.filter(post =>
+    health.data?.alerts.some(alert => alert.reason === 'SCHEDULE_STAY' && alert.postid === post.id));
   const currentCampaign = campaigns.list.data?.find(item => item.id === campaignid);
   const [modal, context] = Modal.useModal();
   const navigation = useRef<HTMLElement>(null);
@@ -156,7 +161,7 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
   const snapshot = review.data;
   const gallerySelection = video?.sources ?? photos;
   const drafts = useDraftEditor(villaid, {
-    type, ...captions, ...tracking, imageids: gallerySelection.map(item => item.id), instagramframing: type === 'PHOTO' ? framing : null,
+    type, ...captions, ...tracking, stay, imageids: gallerySelection.map(item => item.id), instagramframing: type === 'PHOTO' ? framing : null,
     instagramid: instagram ? instagramSelection : null, facebookid: facebook ? facebookSelection : null,
     publishlocal: timing.value, campaignid: campaignid || null,
   }, video?.file, restore);
@@ -195,6 +200,7 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
   const requested = review.variables;
   const wrongCaptions = snapshot && requested && (
     snapshot.type !== requested.type || snapshot.caption !== requested.caption ||
+    !sameStay(snapshot.stay, requested.stay) ||
     !!snapshot.instagramtracking !== !!requested.instagramtracking ||
     !!snapshot.facebooktracking !== !!requested.facebooktracking ||
     (requested.instagramtracking && !snapshot.instagramlink) || (requested.facebooktracking && !snapshot.facebooklink) ||
@@ -203,7 +209,8 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
     (snapshot.instagramid ?? null) !== (requested.instagram ? instagramSelection : null) ||
     (snapshot.facebookid ?? null) !== (requested.facebook ? facebookSelection : null));
   const checked = !scheduleChanged && !wrongChange && (!change?.unconfirmed || verifiedAbsent) && timing.valid && !wrongCaptions && !wrongTime && !wrongCampaign && mediaCheck === '' && facebookCheck === '' && !missingFrame && !missingSlides;
-  const canReview = !scheduleChanged && (!replacement || timing.later) && (!retry || (!timing.later && !changedAccount)) &&
+  const lateStay = !!stay && !!timing.value && timing.value.slice(0, 10).replace(/-/g, '') > stay.startdate;
+  const canReview = !lateStay && !scheduleChanged && (!replacement || timing.later) && (!retry || (!timing.later && !changedAccount)) &&
     !currentCampaign?.archived && !drafts.stale && !missingPhotos && timing.valid && (instagram || facebook) && (!instagram || accounts.instagramid) && (!facebook || accounts.facebookid)
     && !draftTooLong && !overLimit.length && (type === 'TEXT' ? facebookText.trim() : type === 'PHOTO' ? (carousel || (photo && !!photoRatio)) && !invalidPhoto : video && !fileError);
 
@@ -248,6 +255,7 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
     setType(draft?.type ?? 'PHOTO');
     setCaptions({ caption: draft?.caption ?? '', instagramcaption: draft?.instagramcaption, facebookcaption: draft?.facebookcaption });
     setCampaignid(draft?.campaignid ?? '');
+    setStay(draft?.stay ?? null);
     setPhotos(draft?.type === 'PHOTO' ? images : []);
     setPhotoRatio(undefined);
     setFraming(draft?.instagramframing ?? 'FIT');
@@ -340,7 +348,7 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
     setMediaCheck(type === 'TEXT' ? '' : null);
     setFacebookCheck((frame || carouselFrame) && facebook ? null : '');
     publish.reset();
-    review.mutate({ type, ...tracking, caption: captions.caption, postchange: change,
+    review.mutate({ type, stay, ...tracking, caption: captions.caption, postchange: change,
       instagramcaption: instagram ? captions.instagramcaption : null,
       facebookcaption: facebook ? captions.facebookcaption : null,
       campaignid: campaignid || null, imageid: photo?.id, video: video?.file, instagram, facebook,
@@ -380,6 +388,18 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
           <Icon size={16} /> {name}{name === 'Create post' && drafts.dirty && <span aria-label="Unsaved edits">•</span>}
         </button>)}
       </nav>
+      {scheduledStays.length > 0 && health.isError && <p className={styles.warning} role="alert">
+        Could not check scheduled stays. Availability will be checked again before sending.
+      </p>}
+      {atRisk.map(post => <div key={post.id} className={styles.warning} role="alert">
+        <strong>Scheduled for {villaTime(post.scheduledat)} · {stayLabel(post.stay!)}</strong>
+        <p>The dates, price or campaign changed. Delivery will stop if the stay still differs at send time.</p>
+        <Button type="button" size="sm" variant="outline" disabled={busy || !!snapshot} onClick={() => {
+          campaigns.setFilter('');
+          setTarget(previous => ({ time: post.scheduledat, id: post.id, key: (previous?.key ?? 0) + 1 }));
+          setSection('Calendar');
+        }}>Review in calendar</Button>
+      </div>)}
       {section === 'Campaigns' && <CampaignManager create={id => startOn(null, id)} open={(target, campaign) => {
         campaigns.setFilter(campaign.id);
         setSection(target);
@@ -425,6 +445,14 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
               </p>}
               <fieldset disabled={busy || !!snapshot} className={styles.controls}>
                 <CampaignField value={campaignid} onChange={setCampaignid} date={timing.value?.slice(0, 10)} />
+                <StayPicker villaid={villaid} stay={stay} onChange={next => {
+                  setStay(next);
+                  if (next && !stay && !story) setLinkFacebook(true);
+                }} onInsert={story ? undefined : text => setCaptions(previous => ({
+                  ...previous, caption: appendText(previous.caption, text),
+                }))} />
+                {stay && <small>Check the dates and total in your caption. Choose which channels include the link below.
+                  You can copy each channel’s link from History after publishing.</small>}
                 <div className={styles.formats} role="group" aria-label="Post format">
                   {(Object.keys(formats) as SocialPostType[]).map(key => {
                     const { icon: Icon, name } = formats[key];
@@ -501,7 +529,7 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
                 </div>}
                 {!story && <PlatformCaptionEditor key={creatorKey} villaid={villaid} type={type} photos={gallerySelection}
                   captions={captions} onChange={setCaptions} disabled={busy || !!snapshot}
-                  instagram={instagram} facebook={facebook} goal={currentCampaign?.goal} />}
+                  instagram={instagram} facebook={facebook} goal={currentCampaign?.goal} stayBrief={stay ? stayBrief(stay) : undefined} />}
                 {!story && (instagram || facebook) && <fieldset>
                   <legend>Add a booking link to the caption</legend>
                   <div className={styles.channels}>
@@ -523,6 +551,7 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
                 {type === 'TEXT' && facebook && !facebookText.trim() && <small>Facebook text posts need a message.</small>}
                 {retry ? <small>Publish now · Only after you review and approve the retry.</small> :
                   <PublishingTime timing={timing} villaid={villaid} instagram={instagram} facebook={facebook} replacement={replacement} />}
+                {lateStay && <p role="alert" className={styles.error}>Schedule this post on or before check-in.</p>}
                 {timing.later && <small>Publishing starts at the selected time. Meta may take a few minutes to finish.
                   If the server misses the time by more than an hour, the post will be marked failed.
                   {videoFormat && ' Approval saves a private copy of the video until sending starts or you cancel.'}</small>}
@@ -586,8 +615,14 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
           </label>}
           {requestedTime != null && <ScheduleTime instant={requestedTime} />}
           {snapshot.campaignid && <div>Private campaign · <CampaignTag id={snapshot.campaignid} /></div>}
+          {snapshot.stay && <div className={styles.planNote}>
+            <strong>Promoted stay · {stayLabel(snapshot.stay)}</strong>
+            <small>{snapshot.stay.staycampaignid ? 'Direct stay campaign' : 'Availability for these dates'} ·
+              Dates and total will be checked again before publishing.</small>
+            {!snapshot.facebooktracking && !snapshot.instagramtracking && <small>No link in the caption. Copy the link from History after delivery.</small>}
+          </div>}
           {wrongCaptions && <p role="alert" className={styles.error}>
-            The server did not confirm the selected format, destinations and captions. Go back and review again.
+            The server did not confirm the selected format, destinations, stay and captions. Go back and review again.
           </p>}
           {wrongCampaign && <p role="alert" className={styles.error}>The campaign was not confirmed. Go back and review again.</p>}
           <p>{requestedTime != null ? 'At this time, publishing will start on the following accounts.' : 'This will be public on the following accounts.'}</p>
