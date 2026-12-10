@@ -10,10 +10,11 @@ import { Card, CardContent, CardTitle } from '@/components/ui';
 import { Button } from '@/components/ui/Button';
 import { usePostingTimes, useSocialAnalytics, useSocialConversions, useSocialInsights } from '@/hooks/api';
 import { villaTimeZone } from '@/lib/date-utils';
-import type { SocialInsightIssue, SocialPost } from '@/types';
+import type { PlannerSuggestion, SocialInsightIssue, SocialPost } from '@/types';
 import { engagement, formats, publications, ranked, sortLabels, total } from './analyticsMetrics';
 import type { PerformanceRow, Sort } from './analyticsMetrics';
 import { captionFor } from './socialText';
+import { PerformanceRecommendations, type RecommendationReport } from './PerformanceRecommendations';
 import { SocialConversions } from './SocialConversions';
 import { PerformanceHistory } from './PerformanceHistory';
 import { BestTimes } from './PostingTimes';
@@ -176,11 +177,15 @@ function Breakdown({ rows, villaid }: { rows: PerformanceRow[]; villaid: string 
   </CardContent></Card>;
 }
 
-export function SocialAnalytics({ villaid, recent }: { villaid: string; recent: SocialPost[] }) {
+export function SocialAnalytics({ villaid, recent, onPlan, report, onReport }: {
+  report?: RecommendationReport; onReport: (report: RecommendationReport) => void;
+  villaid: string; recent: SocialPost[]; onPlan: (idea: PlannerSuggestion) => void;
+}) {
   const { filter } = useCampaigns();
-  const [days, setDays] = useState(filter ? 90 : 30);
-  const [channel, setChannel] = useState('');
-  const [format, setFormat] = useState('');
+  const last = report?.campaignid === filter ? report : undefined;
+  const [days, setDays] = useState(last?.days ?? (filter ? 90 : 30));
+  const [channel, setChannel] = useState(last?.channel ?? '');
+  const [format, setFormat] = useState(last?.format ?? '');
   const [today, setToday] = useState(() => villaInput(Date.now()).slice(0, 10));
   const start = dayjs.tz(today, villaTimeZone).subtract(days - 1, 'day');
   const end = dayjs.tz(today, villaTimeZone).add(1, 'day');
@@ -249,6 +254,9 @@ export function SocialAnalytics({ villaid, recent }: { villaid: string; recent: 
             'Last checked ' + villaTime(lastCheck) + ' · Results may be cached for one minute.'}</small>}
         </>}
     </CardContent></Card>
+    <PerformanceRecommendations key={JSON.stringify([villaid, from, until, channel, format, filter])}
+      report={report} onReport={onReport} days={days}
+      villaid={villaid} from={from} until={until} channel={channel} format={format} campaignid={filter} onPlan={onPlan} />
     <SocialConversions query={conversions} channel={channel} format={format} />
     {format !== 'Story' && <BestTimes query={times} channel={channel} format={format} from={from} until={until} />}
     {rows.length > 0 && <Breakdown rows={rows} villaid={villaid} />}

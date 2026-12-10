@@ -10,14 +10,14 @@ import { CalendarDays, Check, KeyRound, Save, Sparkles } from 'lucide-react';
 import { Card, CardContent, CardTitle } from '@/components/ui';
 import { Button } from '@/components/ui/Button';
 import { useCaptionKey, useContentPlanner } from '@/hooks/api';
-import type { PlanFormat, PropertyImage, SavedSocialDraft, SaveSocialPlan, SocialCaptionKey,
+import type { PlanFormat, PlannerSuggestion, PropertyImage, SavedSocialDraft, SaveSocialPlan, SocialCaptionKey,
   SocialPlanIdea, SocialPlanRequest, SocialPosts, SocialStay } from '@/types';
 import { CaptionKeyEditor } from './CaptionKeyEditor';
 import { GalleryPhotos } from './GalleryPhotos';
 import { StayPicker, stayLabel } from './StayPicker';
 import { villaInput } from './PublishingSchedule';
 import { CampaignField, useCampaigns } from './SocialCampaigns';
-import { captionLimit, textLength } from './socialText';
+import { appendText, captionLimit, textLength } from './socialText';
 import styles from './ContentPlanner.module.css';
 
 dayjs.extend(utc);
@@ -41,6 +41,8 @@ type Props = {
   villaid: string;
   accounts: SocialPosts;
   active: boolean;
+  suggestion?: PlannerSuggestion;
+  clearSuggestion: () => void;
   drafts?: SavedSocialDraft[];
   onEdit: (draft: SavedSocialDraft) => void;
   opening: boolean;
@@ -75,7 +77,7 @@ function problem(idea: SocialPlanIdea, selected: Row[], now: string, busy: Set<s
   }
 }
 
-export function ContentPlanner({ villaid, accounts, active, drafts, onEdit, opening, openError }: Props) {
+export function ContentPlanner({ villaid, accounts, active, drafts, onEdit, opening, openError, suggestion, clearSuggestion }: Props) {
   const key = useCaptionKey(villaid);
   const { generate, save } = useContentPlanner(villaid);
   const campaigns = useCampaigns();
@@ -110,6 +112,7 @@ export function ContentPlanner({ villaid, accounts, active, drafts, onEdit, open
   for (const draft of drafts ?? []) if (draft.publishlocal) occupied.add(draft.publishlocal.slice(0, 10));
   const free = availability(startdate, period, time, now, occupied, campaign?.startdate, campaign?.enddate)
     .filter(day => !stay || day.replace(/-/g, '') <= stay.startdate);
+  const suggestedBrief = suggestion ? appendText(brief, suggestion.brief) : '';
   const instructions = brief.trim() || (stay ? 'Invite guests to book the selected stay with varied, specific calls to action.' : '');
   const preview = free.length >= count ? Array.from({ length: count }, (_, i) =>
     free[count === 1 ? 0 : Math.round(i * (free.length - 1) / (count - 1))]) : [];
@@ -183,6 +186,22 @@ export function ContentPlanner({ villaid, accounts, active, drafts, onEdit, open
         {key.data && !key.data.configured && <small>Add an OpenAI key for this villa to generate a plan.</small>}
         {editingKey && <CaptionKeyEditor villaid={villaid} current={editingKey} onClose={() => setEditingKey(undefined)} />}
         <fieldset className={styles.form} disabled={busy}>
+          {suggestion && <section className={styles.idea} aria-label="Performance recommendation">
+            <div className={styles.bar}>
+              <strong>{suggestion.platform === 'INSTAGRAM' ? 'Instagram' : 'Facebook'} · {formats[suggestion.format]}</strong>
+              <Button type="button" size="sm" variant="outline" onClick={clearSuggestion}>Dismiss</Button>
+            </div>
+            <b>{suggestion.title}</b>
+            <p>{suggestion.brief}</p>
+            <div className={styles.bar}>
+              <Button type="button" size="sm" disabled={textLength(suggestedBrief) > 3000} onClick={() => {
+                setBrief(suggestedBrief);
+                clearSuggestion();
+              }}>{brief.trim() ? 'Append to brief' : 'Use this brief'}</Button>
+              <small>{textLength(suggestedBrief) > 3000 ? 'Shorten the brief to fit 3,000 characters.' :
+                'Review the channels and formats below. Your current selections stay the same.'}</small>
+            </div>
+          </section>}
           <StayPicker villaid={villaid} stay={stay} onChange={next => {
             setStay(next);
             if (!next) return;

@@ -9,6 +9,7 @@ import type {
   SocialCaptionKey,
   CaptionRequest,
   SocialPlanRequest,
+  SocialRecommendationRequest,
   SaveSocialPlan,
   SaveSocialCampaign,
   SocialPost,
@@ -1135,6 +1136,14 @@ export function useManageCaptionKey(villaid: string, readKey: () => string) {
     onSettled: refresh, retry: false, gcTime: 0, networkMode: 'always',
   });
   return { save, remove };
+}
+
+export function usePerformanceRecommendations(villaid: string) {
+  return useMutation({
+    mutationFn: ({ request, signal }: { request: SocialRecommendationRequest; signal: AbortSignal }) =>
+      socialCaptionsApi.recommendations(villaid, request, signal),
+    retry: false, gcTime: 0, networkMode: 'always',
+  });
 }
 
 export function useContentPlanner(villaid: string) {

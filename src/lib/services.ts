@@ -7,6 +7,8 @@ import type {
   SocialCaptionKey,
   CaptionRequest,
   SocialPlanRequest,
+  SocialRecommendationRequest,
+  SocialRecommendations,
   SocialPlanIdea,
   SaveSocialPlan,
   SaveSocialAccount,
@@ -1075,6 +1077,11 @@ export const socialAccountsApi = {
 };
 
 export const socialCaptionsApi = {
+  recommendations: async (villaid: string, request: SocialRecommendationRequest, signal: AbortSignal) => {
+    const response = await api.post<GenericApiResponse<SocialRecommendations>>('/social-captions/recommendations',
+      { ...request, villaid }, { signal, timeout: 55_000 });
+    return response.data.object;
+  },
   plan: async (villaid: string, request: SocialPlanRequest, signal: AbortSignal) => {
     const response = await api.post<GenericApiResponse<{ ideas: SocialPlanIdea[] }>>('/social-captions/plan',
       { ...request, villaid }, { signal, timeout: 55_000 });

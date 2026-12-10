@@ -9,7 +9,7 @@ import { Card, CardContent, CardTitle } from '@/components/ui';
 import { Button } from '@/components/ui/Button';
 import { usePublishSocialPost, useReviewSocialPost, useSocialHealth, useSocialPosts } from '@/hooks/api';
 import { authApi } from '@/lib/services';
-import type { InstagramFraming, PropertyImage, SavedSocialDraft, SocialCaptions, SocialPlatform, SocialPost, SocialPosts, SocialPostType, SocialStay } from '@/types';
+import type { InstagramFraming, PlannerSuggestion, PropertyImage, SavedSocialDraft, SocialCaptions, SocialPlatform, SocialPost, SocialPosts, SocialPostType, SocialStay } from '@/types';
 import { PlatformCaptionEditor } from './PlatformCaptionEditor';
 import { PostCaptions } from './PostCaptions';
 import { ContentCalendar } from './ContentCalendar';
@@ -18,6 +18,7 @@ import { CarouselPreview, GalleryPhotos } from './GalleryPhotos';
 import { PublishingTime, ScheduleTime, usePublishingTime, villaTime } from './PublishingSchedule';
 import { ReelCreator } from './ReelCreator';
 import { SocialAccountsPanel } from './SocialAccountsPanel';
+import type { RecommendationReport } from './PerformanceRecommendations';
 import { SocialAnalytics } from './SocialAnalytics';
 import { CampaignField, CampaignFilter, CampaignManager, CampaignProvider, CampaignTag, useCampaigns } from './SocialCampaigns';
 import { DraftControls, useDraftEditor } from './SocialDrafts';
@@ -104,6 +105,8 @@ function errorText(error: unknown, fallback: string) {
 function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
   villaid: string; accounts: SocialPosts; refreshPosts: () => void;
 }) {
+  const [report, setReport] = useState<RecommendationReport>();
+  const [suggestion, setSuggestion] = useState<PlannerSuggestion>();
   const [section, setSection] = useState<typeof sections[number]['name']>('Create post');
   const campaigns = useCampaigns();
   const [target, setTarget] = useState<{ id: string; time: number; key: number }>();
@@ -408,9 +411,15 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
       {section !== 'Create post' && section !== 'Campaigns' && section !== 'AI planner' && <CampaignFilter />}
       <div hidden={section !== 'AI planner'}>
         <ContentPlanner villaid={villaid} accounts={accounts} active={section === 'AI planner'}
+          suggestion={suggestion} clearSuggestion={() => setSuggestion(undefined)}
           drafts={drafts.list.data} onEdit={editDraft} opening={drafts.busy} openError={drafts.error} />
       </div>
-      {section === 'Analytics' && <SocialAnalytics villaid={villaid} recent={accounts.posts} />}
+      {section === 'Analytics' && <SocialAnalytics villaid={villaid} recent={accounts.posts}
+        report={report} onReport={setReport} onPlan={idea => {
+          setSuggestion(idea);
+          setSection('AI planner');
+          navigation.current?.scrollIntoView({ block: 'start' });
+        }} />}
       {(section === 'Calendar' || section === 'History') && <ContentCalendar key={target?.key} target={target} villaid={villaid} history={section === 'History'} accounts={accounts}
         drafts={drafts} refreshPosts={refreshPosts} onCreate={startOn} onEdit={editDraft} onDuplicate={duplicate} onChangePost={changePost} />}
       <div ref={editor} hidden={section !== 'Create post'} className={styles.editor}>

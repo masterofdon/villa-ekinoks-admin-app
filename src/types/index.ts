@@ -935,6 +935,40 @@ export type CaptionRequest = {
 
 export type PlanFormat = SocialPostType | 'CAROUSEL';
 
+export type RecommendationGoal = 'REACH' | 'ENGAGEMENT' | 'BOOKINGS';
+
+export type SocialRecommendationRequest = {
+  from: number;
+  until: number;
+  goal: RecommendationGoal;
+  platform?: SocialPlatform;
+  format?: PlanFormat;
+  campaignid?: string;
+};
+
+export type PerformanceEvidence = {
+  platform: SocialPlatform;
+  format: PlanFormat;
+  posts: number;
+  score: number;
+  reach?: number;
+  interactions?: number;
+  visits?: number;
+  searches?: number;
+  inquiries?: number;
+  checkouts?: number;
+  converted?: number;
+  bookings?: number;
+};
+
+export type SocialRecommendations = {
+  generatedat: number;
+  evidence: PerformanceEvidence[];
+  ideas: { source: number; title: string; rationale: string; experiment: string; brief: string }[];
+};
+
+export type PlannerSuggestion = Pick<PerformanceEvidence, 'platform' | 'format'> & { title: string; brief: string };
+
 export type SocialPlanRequest = Pick<CaptionRequest, 'brief' | 'language' | 'tone' | 'hashtags' | 'instagram' | 'facebook' | 'imageids'> & {
   campaignid: string | null;
   stay?: SocialStay | null;
