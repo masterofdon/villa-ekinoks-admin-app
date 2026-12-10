@@ -4,7 +4,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import Image from 'next/image';
 import { Modal } from 'antd';
 import { isAxiosError } from 'axios';
-import { CalendarClock, CalendarDays, BarChart3, CircleDashed, Clapperboard, Facebook, Film, History, ImageIcon, Instagram, Megaphone, PenLine, Save, Send, Sparkles, Type } from 'lucide-react';
+import { CalendarClock, CalendarDays, BarChart3, CircleDashed, Clapperboard, Facebook, Film, History, ImageIcon, Instagram, Megaphone, MessagesSquare, PenLine, Save, Send, Sparkles, Type } from 'lucide-react';
 import { Card, CardContent, CardTitle } from '@/components/ui';
 import { Button } from '@/components/ui/Button';
 import { usePublishSocialPost, useReviewSocialPost, useSocialHealth, useSocialPosts } from '@/hooks/api';
@@ -19,6 +19,7 @@ import { PublishingTime, ScheduleTime, usePublishingTime, villaTime } from './Pu
 import { ReelCreator } from './ReelCreator';
 import { SocialAccountsPanel } from './SocialAccountsPanel';
 import type { RecommendationReport } from './PerformanceRecommendations';
+import { SocialInbox } from './SocialInbox';
 import { SocialAnalytics } from './SocialAnalytics';
 import { CampaignField, CampaignFilter, CampaignManager, CampaignProvider, CampaignTag, useCampaigns } from './SocialCampaigns';
 import { DraftControls, useDraftEditor } from './SocialDrafts';
@@ -36,7 +37,7 @@ const formats = {
 
 const sections = [
   { name: 'Create post', icon: PenLine }, { name: 'AI planner', icon: Sparkles }, { name: 'Calendar', icon: CalendarDays }, { name: 'History', icon: History },
-  { name: 'Analytics', icon: BarChart3 }, { name: 'Campaigns', icon: Megaphone },
+  { name: 'Inbox', icon: MessagesSquare }, { name: 'Analytics', icon: BarChart3 }, { name: 'Campaigns', icon: Megaphone },
 ] as const;
 
 function frameFor(ratio: number) {
@@ -408,12 +409,14 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
         setSection(target);
         navigation.current?.scrollIntoView({ block: 'start' });
       }} />}
-      {section !== 'Create post' && section !== 'Campaigns' && section !== 'AI planner' && <CampaignFilter />}
+      {section !== 'Create post' && section !== 'Campaigns' && section !== 'AI planner' && section !== 'Inbox' && <CampaignFilter />}
       <div hidden={section !== 'AI planner'}>
         <ContentPlanner villaid={villaid} accounts={accounts} active={section === 'AI planner'}
           suggestion={suggestion} clearSuggestion={() => setSuggestion(undefined)}
           drafts={drafts.list.data} onEdit={editDraft} opening={drafts.busy} openError={drafts.error} />
       </div>
+      {section === 'Inbox' && <SocialInbox key={JSON.stringify([accounts.instagramid, accounts.facebookid])}
+        villaid={villaid} accounts={accounts} />}
       {section === 'Analytics' && <SocialAnalytics villaid={villaid} recent={accounts.posts}
         report={report} onReport={setReport} onPlan={idea => {
           setSuggestion(idea);

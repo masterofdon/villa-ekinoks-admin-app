@@ -16,6 +16,7 @@
 @media (max-width: 790px) {
   .tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .tabs button { grid-column: span 2; }
+  .tabs button:last-child { grid-column: 1 / -1; }
   .tabs button { font-size: 13px; flex: 1; justify-content: center; white-space: nowrap; }
   .tabs button svg { display: none; }
 }

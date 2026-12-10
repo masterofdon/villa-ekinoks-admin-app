@@ -1,6 +1,6 @@
 import type { MinimumNightsUpdate } from '@/lib/services';
 import { useEffect } from 'react';
-import { socialCampaignsApi, socialCaptionsApi, socialDraftsApi, socialMusicApi, socialHealthApi, socialStudioApi, socialTemplatesApi } from '@/lib/services';
+import { socialCampaignsApi, socialInboxApi, socialCaptionsApi, socialDraftsApi, socialMusicApi, socialHealthApi, socialStudioApi, socialTemplatesApi } from '@/lib/services';
 import { useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { socialAccountsApi, socialPostsApi, chatApi, villaAdminsApi, authApi, dashboardApi, villasApi, villaPricingApi, villaStatsApi, villaBookingsApi, guestbookApi, specialDiscountsApi, discountCodesApi, servicableItemsApi, villaFacilitiesApi, villaNearbyServicesApi, propertyGalleriesApi, villaRatePlansApi, parityRatesApi, propertyRentablesApi } from '@/lib/services';
 import { createUploadProgressSSE, getStageMessage } from '@/lib/upload-progress-sse';
@@ -10,6 +10,7 @@ import type {
   CaptionRequest,
   SocialPlanRequest,
   SocialRecommendationRequest,
+  InboxSource, InboxRequest, InboxReply,
   SaveSocialPlan,
   SaveSocialCampaign,
   SocialPost,
@@ -1136,6 +1137,34 @@ export function useManageCaptionKey(villaid: string, readKey: () => string) {
     onSettled: refresh, retry: false, gcTime: 0, networkMode: 'always',
   });
   return { save, remove };
+}
+
+export function useSocialInbox(villaid: string, sources: InboxSource[]) {
+  const ownerid = authApi.getCurrentVillaAdminUser()?.id;
+  return useQueries({
+    queries: sources.map(source => ({
+      queryKey: ['social-inbox', villaid, ownerid, source],
+      queryFn: ({ signal }: { signal: AbortSignal }) => socialInboxApi.list(villaid, source, signal),
+      enabled: !!villaid && !!ownerid && authApi.isAuthenticated(),
+      retry: false, gcTime: 0, refetchOnWindowFocus: false, refetchOnReconnect: false,
+    })),
+  });
+}
+
+export function useInboxReply(villaid: string) {
+  const quote = useMutation({
+    mutationFn: ({ start, end }: { start: string; end: string }) => socialInboxApi.quote(villaid, start, end),
+    retry: false, gcTime: 0, networkMode: 'always',
+  });
+  const suggest = useMutation({
+    mutationFn: (request: InboxRequest) => socialInboxApi.suggest(villaid, request),
+    retry: false, gcTime: 0, networkMode: 'always',
+  });
+  const reply = useMutation({
+    mutationFn: (request: InboxReply) => socialInboxApi.reply(villaid, request),
+    retry: false, gcTime: 0, networkMode: 'always',
+  });
+  return { quote, suggest, reply };
 }
 
 export function usePerformanceRecommendations(villaid: string) {

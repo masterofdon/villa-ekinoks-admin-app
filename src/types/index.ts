@@ -935,6 +935,18 @@ export type CaptionRequest = {
 
 export type PlanFormat = SocialPostType | 'CAROUSEL';
 
+export type InboxSource = { platform: SocialPlatform; postid?: string; after?: string };
+export type InboxThread = {
+  revision: string;
+  lines: { author: string; text: string; sentat: number; own: boolean }[];
+  status: 'OPEN' | 'ANSWERED' | 'UNCONFIRMED' | 'VIEW_ONLY' | 'EXPIRED';
+  expiresat?: number | null;
+};
+export type InboxPage = { threads: InboxThread[]; after?: string | null };
+export type InboxQuote = { stay: SocialStay; url: string };
+export type InboxRequest = InboxSource & { revision: string; stay?: SocialStay };
+export type InboxReply = InboxRequest & { message: string; approved: true };
+
 export type RecommendationGoal = 'REACH' | 'ENGAGEMENT' | 'BOOKINGS';
 
 export type SocialRecommendationRequest = {

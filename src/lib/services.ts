@@ -8,6 +8,7 @@ import type {
   CaptionRequest,
   SocialPlanRequest,
   SocialRecommendationRequest,
+  InboxSource, InboxPage, InboxRequest, InboxQuote, InboxReply,
   SocialRecommendations,
   SocialPlanIdea,
   SaveSocialPlan,
@@ -1073,6 +1074,29 @@ export const socialAccountsApi = {
   },
   disconnect: async (villaid: string, { id, version }: SocialAccount) => {
     await api.delete<GenericApiResponse<null>>(`/social-accounts/${id}`, { params: { villaid, version } });
+  },
+};
+
+export const socialInboxApi = {
+  list: async (villaid: string, source: InboxSource, signal: AbortSignal) => {
+    const result = await api.get<GenericApiResponse<InboxPage>>('/social-inbox',
+      { params: { villaid, ...source }, signal, timeout: 36_000 });
+    return result.data.object;
+  },
+  quote: async (villaid: string, startdate: string, enddate: string) => {
+    const result = await api.get<GenericApiResponse<InboxQuote>>('/social-inbox/quote',
+      { params: { villaid, startdate, enddate }, timeout: 15_000 });
+    return result.data.object;
+  },
+  suggest: async (villaid: string, request: InboxRequest) => {
+    const result = await api.post<GenericApiResponse<{ message: string }>>('/social-inbox/suggest',
+      { ...request, villaid }, { timeout: 85_000 });
+    return result.data.object.message;
+  },
+  reply: async (villaid: string, request: InboxReply) => {
+    const result = await api.post<GenericApiResponse<boolean>>('/social-inbox/reply',
+      { ...request, villaid }, { timeout: 50_000 });
+    if (result.data.object !== true) throw new Error('Unconfirmed delivery');
   },
 };
 
