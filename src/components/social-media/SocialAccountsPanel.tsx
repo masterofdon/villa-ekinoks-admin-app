@@ -22,7 +22,7 @@ const platforms = {
   FACEBOOK: {
     name: 'Facebook Page', icon: Facebook, idLabel: 'Facebook Page ID',
     tokenLabel: 'Page access token',
-    help: 'Use the numeric Page ID and a Page token with permission to publish posts. For analytics, include read_insights and pages_read_engagement.',
+    help: 'Use the numeric Page ID and a Page token with permission to publish posts. For analytics, include read_insights and pages_read_engagement. Reaction and comment totals also require pages_read_user_content.',
   },
 };
 
@@ -102,7 +102,7 @@ function AccountEditor({ villaid, platform, account, onClose }: Editor & { villa
         {error && <p role="alert" className={styles.error}>{error}</p>}
         {account && <div className={styles.disconnect}>
           <p>Changing credentials or disconnecting invalidates open reviews and can interrupt pending posts.</p>
-          <Popconfirm title={`Disconnect ${name}?`} description="This removes the saved credentials for this villa. Published posts remain online."
+          <Popconfirm title={`Disconnect ${name}?`} description="This removes the saved credentials and growth history for direct posts on this account. Published posts remain online."
             okText="Disconnect" cancelText="Cancel" okButtonProps={{ danger: true }} onConfirm={remove}>
             <button disabled={pending} type="button">Disconnect account</button>
           </Popconfirm>

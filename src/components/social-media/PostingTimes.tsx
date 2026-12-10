@@ -22,7 +22,7 @@ function Heatmap({ samples, platform }: { samples: SocialPostingSample[]; platfo
   const { slots, best, max } = postingPattern(samples);
   const selected = (index == null ? undefined : slots.get(index)) ?? best ?? slots.values().next().value;
   if (!samples.length) return <p className={styles.empty}>
-    No comparable {channels[platform]} posts yet. A first-day reading needs positive reach, likes or reactions, and comments.
+    No comparable {channels[platform]} posts yet. A first-day reading needs positive reach and reported counts for reactions and comments. Posts first synced after 26 hours cannot qualify.
   </p>;
   return <>
     <div className={styles.callout}>
@@ -69,17 +69,20 @@ function Heatmap({ samples, platform }: { samples: SocialPostingSample[]; platfo
 
 type MapProps = {
   query: ReturnType<typeof usePostingTimes>;
+  source: string;
   channel: string;
   format: string;
   from: number;
   until: number;
 };
 
-export function BestTimes({ query, channel, format, from, until }: MapProps) {
+export function BestTimes({ query, source, channel, format, from, until }: MapProps) {
   const { filter } = useCampaigns();
   const [choice, setChoice] = useState<SocialPlatform>('INSTAGRAM');
   const platform = platforms.find(p => p === channel) ?? choice;
-  const samples = (query.data ?? []).filter(s => matchesCampaign(s, filter) && s.platform === platform && s.sentat >= from && s.sentat < until &&
+  const samples = (query.data ?? []).filter(s =>
+    (!source || (source === 'direct') === !!s.direct) && matchesCampaign(s, filter) &&
+    s.platform === platform && s.sentat >= from && s.sentat < until &&
     (!format || publicationFormat(s.type, platform, s.carousel) === format));
   return <Card><CardContent className={styles.panel}>
     <div className={styles.heading}>
@@ -91,12 +94,12 @@ export function BestTimes({ query, channel, format, from, until }: MapProps) {
         </button>;
       })}</div>}
     </div>
-    <small>{channels[platform]} · Istanbul time · Engagement measured 24–26 hours after sending.
+    <small>{channels[platform]} · Istanbul time · Engagement measured 24–26 hours after publication.
       {query.isSuccess && samples.length > 0 && ` ${samples.length} comparable ${samples.length === 1 ? 'post' : 'posts'}. Select a colored cell for details.`}</small>
     {query.isError ? <div className={styles.heading}>Posting history is unavailable.
       <Button variant="outline" size="sm" type="button" onClick={() => void query.refetch()}>Retry</Button></div>
       : query.isPending ? <small>Loading history…</small> :
-        <Heatmap key={platform + format + from + filter} samples={samples} platform={platform} />}
+        <Heatmap key={platform + source + format + from + filter} samples={samples} platform={platform} />}
     {query.isSuccess && until - from < 14 * 86_400_000 &&
       <small>Choose 30 or 90 days above to compare the same weekday across several weeks.</small>}
   </CardContent></Card>;

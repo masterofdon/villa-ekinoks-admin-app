@@ -120,7 +120,8 @@ export function PerformanceHistory({ villaid, row, close }: { villaid: string; r
     <div className={styles.body}>
       <div>
         <strong>{row.platform === 'INSTAGRAM' ? 'Instagram' : 'Facebook'} · {row.format}</strong>
-        <small>Sent {villaTime(row.time)}</small>
+        <small>Published {villaTime(row.time)}</small>
+        {row.direct && <small>Daily history starts when this post was first synced. Earlier readings are unavailable.</small>}
         <p dir="auto">{captionFor(row.post, row.platform) || 'No caption'}</p>
       </div>
       {history.isPending ? <p role="status">Loading readings…</p> :

@@ -1009,6 +1009,7 @@ export type SaveSocialPlan = {
 };
 
 export type SocialPostingSample = {
+  direct?: boolean;
   campaignid?: string | null;
   platform: SocialPlatform;
   sentat: number;

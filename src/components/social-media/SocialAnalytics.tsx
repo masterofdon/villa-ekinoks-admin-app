@@ -111,7 +111,7 @@ function CampaignComparison({ rows }: { rows: PerformanceRow[] }) {
 function Notices({ rows }: { rows: PerformanceRow[] }) {
   const flags = new Set(rows.map(row => row.metrics?.issue));
   const permissions = [...new Set(rows.filter(row => row.metrics?.issue === 'PERMISSION')
-    .map(row => row.platform === 'INSTAGRAM' ? 'instagram_manage_insights' : 'read_insights'))];
+    .map(row => row.platform === 'INSTAGRAM' ? 'instagram_manage_insights' : 'read_insights and pages_read_user_content'))];
   const notices = [
     permissions.length > 0 && 'Check ' + permissions.join(' and ') + ' plus pages_read_engagement in the affected account permissions. Review scheduled posts before replacing a token.',
     flags.has('TOKEN') && 'Reconnect the affected account under Create post. Check scheduled posts before replacing a token.',
@@ -140,9 +140,10 @@ function PostCell({ row, open }: { row: PerformanceRow; open: () => void }) {
       <small>{villaTime(time)}</small>
       <CampaignTag id={post.campaignid} />
       {status && <span className={styles.issue}>{status}</span>}
-      {row.direct ? row.permalink && <a className={styles.growth} href={row.permalink} target="_blank" rel="noopener noreferrer">
+      <button type="button" className={styles.growth} onClick={open}><BarChart3 size={13} /> Growth</button>
+      {row.direct && row.permalink && <a className={styles.growth} href={row.permalink} target="_blank" rel="noopener noreferrer">
         View on {channels[platform]} ↗
-      </a> : <button type="button" className={styles.growth} onClick={open}><BarChart3 size={13} /> Growth</button>}
+      </a>}
     </div>
   </div>;
 }
@@ -269,7 +270,7 @@ export function SocialAnalytics({ villaid, accounts, onPlan, report, onReport }:
         </select>
       </div>
       <small>{panelOnly ? 'Campaigns include panel posts only.' :
-        'Direct posts are published outside this panel on the connected Instagram account or Facebook Page.'} Each post shows lifetime results.</small>
+        'Direct posts sync automatically from the connected accounts. Growth tracks daily readings for the first 90 days after publication.'} Each post shows lifetime results.</small>
       {feeds.map(({ platform, query }) => {
         const issue = query.data?.pages.find(page => page.issue)?.issue;
         const name = channels[platform];
@@ -301,13 +302,13 @@ export function SocialAnalytics({ villaid, accounts, onPlan, report, onReport }:
         </>}
     </CardContent></Card>
     {includePanel && <>
-      {origin === '' && <small>Recommendations, booking conversions and best times use posts published through the admin panel.</small>}
+      {origin === '' && <small>AI recommendations and booking conversions use admin panel posts only.</small>}
       <PerformanceRecommendations key={JSON.stringify([villaid, from, until, channel, format, filter])}
         report={report} onReport={onReport} days={days}
         villaid={villaid} from={from} until={until} channel={channel} format={format} campaignid={filter} onPlan={onPlan} />
       <SocialConversions query={conversions} channel={channel} format={format} />
-      {format !== 'Story' && <BestTimes query={times} channel={channel} format={format} from={from} until={until} />}
     </>}
+    {format !== 'Story' && <BestTimes query={times} source={origin} channel={channel} format={format} from={from} until={until} />}
     {rows.length > 0 && <Breakdown rows={rows} villaid={villaid} />}
   </section>;
 }
