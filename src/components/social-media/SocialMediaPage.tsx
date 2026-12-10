@@ -417,7 +417,7 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
       </div>
       {section === 'Inbox' && <SocialInbox key={JSON.stringify([accounts.instagramid, accounts.facebookid])}
         villaid={villaid} accounts={accounts} />}
-      {section === 'Analytics' && <SocialAnalytics villaid={villaid} recent={accounts.posts}
+      {section === 'Analytics' && <SocialAnalytics villaid={villaid} accounts={accounts}
         report={report} onReport={setReport} onPlan={idea => {
           setSuggestion(idea);
           setSection('AI planner');

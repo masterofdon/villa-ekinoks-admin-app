@@ -18,6 +18,7 @@ import type {
   SocialStays,
   SocialPosts,
   SocialPlatform,
+  DirectSocialPosts,
   SocialInsights,
   SocialPostingSample,
   SocialMediaUsage,
@@ -1286,6 +1287,13 @@ export const socialPostsApi = {
   conversions: async (villaid: string, from: number, until: number, signal: AbortSignal) => {
     const response = await api.get<GenericApiResponse<SocialConversion[]>>('/social-posts/conversions', {
       params: { villaid, from, until }, signal,
+    });
+    return response.data.object;
+  },
+  direct: async (villaid: string, platform: SocialPlatform, from: number, until: number,
+    after: string | undefined, signal: AbortSignal) => {
+    const response = await api.get<GenericApiResponse<DirectSocialPosts>>('/social-posts/analytics/direct', {
+      params: { villaid, platform, from, until, after }, signal,
     });
     return response.data.object;
   },

@@ -1021,6 +1021,23 @@ export type SocialPostingSample = {
 
 export type SocialInsightIssue = 'ACCOUNT' | 'KEY' | 'TOKEN' | 'PERMISSION' | 'RATE_LIMIT' | 'UNAVAILABLE' | 'PARTIAL';
 
+export type DirectSocialPost = {
+  id: string;
+  type: Exclude<SocialPostType, 'STORY'>;
+  carousel: boolean;
+  caption: string;
+  imageurl: string | null;
+  permalink: string | null;
+  publishedat: number;
+  metrics: SocialInsights;
+};
+
+export type DirectSocialPosts = {
+  posts: DirectSocialPost[];
+  after?: string | null;
+  issue?: SocialInsightIssue | null;
+};
+
 export type SocialInsights = {
   checkedat: number;
   views: number | null;

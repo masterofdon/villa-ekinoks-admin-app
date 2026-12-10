@@ -8,10 +8,10 @@ import utc from 'dayjs/plugin/utc';
 import { BarChart3, Clapperboard, Facebook, Film, ImageIcon, Instagram, RefreshCw, Type } from 'lucide-react';
 import { Card, CardContent, CardTitle } from '@/components/ui';
 import { Button } from '@/components/ui/Button';
-import { usePostingTimes, useSocialAnalytics, useSocialConversions, useSocialInsights } from '@/hooks/api';
+import { useDirectSocialPosts, usePostingTimes, useSocialAnalytics, useSocialConversions, useSocialInsights } from '@/hooks/api';
 import { villaTimeZone } from '@/lib/date-utils';
-import type { PlannerSuggestion, SocialInsightIssue, SocialPost } from '@/types';
-import { engagement, formats, publications, ranked, sortLabels, total } from './analyticsMetrics';
+import type { PlannerSuggestion, SocialInsightIssue, SocialPosts } from '@/types';
+import { directRows, engagement, formats, publications, ranked, sortLabels, total } from './analyticsMetrics';
 import type { PerformanceRow, Sort } from './analyticsMetrics';
 import { captionFor } from './socialText';
 import { PerformanceRecommendations, type RecommendationReport } from './PerformanceRecommendations';
@@ -25,6 +25,7 @@ import styles from './SocialAnalytics.module.css';
 dayjs.extend(utc);
 dayjs.extend(timezone);
 
+const villaToday = () => villaInput(Date.now()).slice(0, 10);
 const channels = { INSTAGRAM: 'Instagram', FACEBOOK: 'Facebook' };
 const issues: Record<SocialInsightIssue, string> = {
   ACCOUNT: 'Original account disconnected',
@@ -135,11 +136,13 @@ function PostCell({ row, open }: { row: PerformanceRow; open: () => void }) {
     </span>
     <div>
       <strong title={caption}>{caption || 'No caption'}</strong>
-      <span><Channel size={13} /> {channels[platform]} · {format}</span>
+      <span><Channel size={13} /> {channels[platform]} · {format} · {row.direct ? 'Direct' : 'Admin panel'}</span>
       <small>{villaTime(time)}</small>
       <CampaignTag id={post.campaignid} />
       {status && <span className={styles.issue}>{status}</span>}
-      <button type="button" className={styles.growth} onClick={open}><BarChart3 size={13} /> Growth</button>
+      {row.direct ? row.permalink && <a className={styles.growth} href={row.permalink} target="_blank" rel="noopener noreferrer">
+        View on {channels[platform]} ↗
+      </a> : <button type="button" className={styles.growth} onClick={open}><BarChart3 size={13} /> Growth</button>}
     </div>
   </div>;
 }
@@ -177,36 +180,57 @@ function Breakdown({ rows, villaid }: { rows: PerformanceRow[]; villaid: string 
   </CardContent></Card>;
 }
 
-export function SocialAnalytics({ villaid, recent, onPlan, report, onReport }: {
+export function SocialAnalytics({ villaid, accounts, onPlan, report, onReport }: {
   report?: RecommendationReport; onReport: (report: RecommendationReport) => void;
-  villaid: string; recent: SocialPost[]; onPlan: (idea: PlannerSuggestion) => void;
+  villaid: string; accounts: SocialPosts; onPlan: (idea: PlannerSuggestion) => void;
 }) {
   const { filter } = useCampaigns();
   const last = report?.campaignid === filter ? report : undefined;
   const [days, setDays] = useState(last?.days ?? (filter ? 90 : 30));
   const [channel, setChannel] = useState(last?.channel ?? '');
   const [format, setFormat] = useState(last?.format ?? '');
-  const [today, setToday] = useState(() => villaInput(Date.now()).slice(0, 10));
+  const [today, setToday] = useState(villaToday);
   const start = dayjs.tz(today, villaTimeZone).subtract(days - 1, 'day');
   const end = dayjs.tz(today, villaTimeZone).add(1, 'day');
   const from = start.valueOf();
   const until = end.valueOf();
+  const [source, setSource] = useState('');
+  const panelOnly = !!filter && filter !== 'none';
+  const origin = panelOnly || format === 'Story' ? 'panel' : source;
+  const includePanel = origin !== 'direct';
+  const showIg = origin !== 'panel' && !!accounts.instagramid && (!channel || channel === 'INSTAGRAM');
+  const showFb = origin !== 'panel' && !!accounts.facebookid && (!channel || channel === 'FACEBOOK');
+  const instagram = useDirectSocialPosts(villaid, 'INSTAGRAM', accounts.instagramid, from, until, showIg);
+  const facebook = useDirectSocialPosts(villaid, 'FACEBOOK', accounts.facebookid, from, until, showFb);
+  const feeds = [
+    { platform: 'INSTAGRAM' as const, query: instagram, visible: showIg },
+    { platform: 'FACEBOOK' as const, query: facebook, visible: showFb },
+  ].filter(feed => feed.visible);
+  const loadingDirect = feeds.some(({ query }) => query.isFetching);
   const posts = useSocialAnalytics(villaid, from, until);
   const times = usePostingTimes(villaid);
   const conversions = useSocialConversions(villaid, from, until);
-  const fallback = !posts.data && posts.isError;
-  const scoped = (posts.data ?? (fallback ? recent : [])).filter(post => matchesCampaign(post, filter));
-  const selected = publications(scoped, from, until)
+  const fallback = includePanel && !posts.data && posts.isError;
+  const scoped = (posts.data ?? (fallback ? accounts.posts : [])).filter(post => matchesCampaign(post, filter));
+  const selected = publications(includePanel ? scoped : [], from, until)
     .filter(row => (!channel || row.platform === channel) && (!format || row.format === format));
   const queries = useSocialInsights(villaid, posts.data ? selected : []);
-  const rows = selected.map((item, index) => ({
+  const panelRows = selected.map((item, index) => ({
     ...item, metrics: queries[index]?.data, loading: !!queries[index]?.isFetching, failed: !!queries[index]?.isError,
   }));
+  const rows: PerformanceRow[] = [...panelRows, ...feeds.flatMap(({ platform, query }) =>
+    directRows(query.data?.pages.flatMap(page => page.posts) ?? [], platform, format))];
+  const waiting = (includePanel && posts.isPending) || loadingDirect;
+  const incomplete = feeds.some(({ query }) => query.hasNextPage || query.isError || query.data?.pages.some(page => page.issue));
+  const emptyMessage = fallback ? 'No matching posts in recent history.' : incomplete ? 'No matching posts loaded yet.'
+    : origin === 'direct' && !feeds.length ? 'Connect the selected social account to see direct posts.'
+    : 'No published posts match these filters.';
   const pending = queries.filter(query => query.isFetching).length;
   const lastCheck = rows.reduce((latest, row) => Math.max(latest, row.metrics?.checkedat ?? 0), 0);
 
   function refresh() {
-    setToday(villaInput(Date.now()).slice(0, 10));
+    setToday(villaToday());
+    for (const { query } of feeds) void query.refetch();
     void posts.refetch();
     void times.refetch();
     void conversions.refetch();
@@ -218,7 +242,7 @@ export function SocialAnalytics({ villaid, recent, onPlan, report, onReport }: {
       <div className={styles.heading}>
         <div><CardTitle>Performance analytics</CardTitle>
           <small>{start.format('D MMM YYYY')} – {end.subtract(1, 'day').format('D MMM YYYY')} · Istanbul</small></div>
-        <Button type="button" variant="outline" size="sm" onClick={refresh} disabled={posts.isFetching || conversions.isFetching || pending > 0}>
+        <Button type="button" variant="outline" size="sm" onClick={refresh} disabled={loadingDirect || posts.isFetching || conversions.isFetching || pending > 0}>
           <RefreshCw size={14} /> Refresh
         </Button>
       </div>
@@ -228,6 +252,12 @@ export function SocialAnalytics({ villaid, recent, onPlan, report, onReport }: {
           {[7, 30, 90].map(period => <button type="button" key={period} aria-pressed={period === days}
             onClick={() => setDays(period)}>{period} days</button>)}
         </div>
+        <select aria-label="Post source" value={origin} disabled={panelOnly || format === 'Story'}
+          onChange={event => setSource(event.target.value)}>
+          <option value="">All sources</option>
+          <option value="panel">Admin panel</option>
+          <option value="direct">Direct posts</option>
+        </select>
         <select aria-label="Channel" value={channel} onChange={event => setChannel(event.target.value)}>
           <option value="">All channels</option>
           {Object.entries(channels).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
@@ -238,27 +268,46 @@ export function SocialAnalytics({ villaid, recent, onPlan, report, onReport }: {
           <option value="Story">Story</option>
         </select>
       </div>
-      <small>The dates select posts sent through this panel. Each post shows its lifetime results.</small>
-      {posts.isError && <div className={styles.notice} role="alert">
-        {fallback ? 'Full analytics are unavailable. Showing recent published posts only, without metrics.' : 'Could not refresh the post list. Showing the last available results.'}
+      <small>{panelOnly ? 'Campaigns include panel posts only.' :
+        'Direct posts are published outside this panel on the connected Instagram account or Facebook Page.'} Each post shows lifetime results.</small>
+      {feeds.map(({ platform, query }) => {
+        const issue = query.data?.pages.find(page => page.issue)?.issue;
+        const name = channels[platform];
+        return <div key={platform} className={styles.source} role="status">
+          {query.isFetching ? <small>Loading {name} posts…</small> :
+            query.isError || issue ? <span className={styles.notice}>
+              {name} · {issue === 'PARTIAL' ? 'Some posts could not be read' : issue ? issues[issue] : 'Could not load direct posts'}. Totals may be incomplete.
+              {' '}<button type="button" className={styles.growth} onClick={() => void query.refetch()}>Retry</button>
+            </span> : null}
+          {query.hasNextPage && !query.isFetching && <>
+            <small>Totals include loaded posts. More {name} posts are available.</small>
+            <Button type="button" size="sm" variant="outline" onClick={() => void query.fetchNextPage()}>Load more {name} posts</Button>
+          </>}
+        </div>;
+      })}
+      {includePanel && posts.isError && <div className={styles.notice} role="alert">
+        {fallback ? 'Panel analytics are unavailable. Showing recent panel posts without metrics.' : 'Could not refresh the post list. Showing the last available results.'}
       </div>}
-      {format === 'Story' ? null : posts.isPending ? <p role="status">Loading published posts…</p> : !rows.length ?
-        <div className={styles.empty}><BarChart3 size={24} />{fallback ? 'No matching posts in recent history.' : 'No published posts match these filters.'}</div>
+      {format === 'Story' ? null : waiting && !rows.length ? <p role="status">Loading published posts…</p> : !rows.length ?
+        <div className={styles.empty}><BarChart3 size={24} />{emptyMessage}</div>
         : <>
           <Summary rows={rows} />
           <Notices rows={rows} />
-          <CampaignComparison rows={rows} />
+          <CampaignComparison rows={panelRows} />
           <ReachComparison rows={rows} by="channel" />
           <ReachComparison rows={rows} by="format" />
           {(pending > 0 || lastCheck > 0) && <small role="status">{pending ? `Checking results · ${queries.length - pending} of ${queries.length} complete` :
             'Last checked ' + villaTime(lastCheck) + ' · Results may be cached for one minute.'}</small>}
         </>}
     </CardContent></Card>
-    <PerformanceRecommendations key={JSON.stringify([villaid, from, until, channel, format, filter])}
-      report={report} onReport={onReport} days={days}
-      villaid={villaid} from={from} until={until} channel={channel} format={format} campaignid={filter} onPlan={onPlan} />
-    <SocialConversions query={conversions} channel={channel} format={format} />
-    {format !== 'Story' && <BestTimes query={times} channel={channel} format={format} from={from} until={until} />}
+    {includePanel && <>
+      {origin === '' && <small>Recommendations, booking conversions and best times use posts published through the admin panel.</small>}
+      <PerformanceRecommendations key={JSON.stringify([villaid, from, until, channel, format, filter])}
+        report={report} onReport={onReport} days={days}
+        villaid={villaid} from={from} until={until} channel={channel} format={format} campaignid={filter} onPlan={onPlan} />
+      <SocialConversions query={conversions} channel={channel} format={format} />
+      {format !== 'Story' && <BestTimes query={times} channel={channel} format={format} from={from} until={until} />}
+    </>}
     {rows.length > 0 && <Breakdown rows={rows} villaid={villaid} />}
   </section>;
 }

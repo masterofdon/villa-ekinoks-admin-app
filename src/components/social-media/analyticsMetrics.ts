@@ -1,8 +1,12 @@
-import type { SocialInsights, SocialPlatform, SocialPost, SocialPostType } from '@/types';
+import type { DirectSocialPost, SocialCaptions, SocialInsights, SocialPlatform, SocialPost, SocialPostType } from '@/types';
 
 export const formats = ['Photo', 'Carousel', 'Reel', 'Video', 'Text'] as const;
 type Format = typeof formats[number];
-type Publication = { id: string; post: SocialPost; platform: SocialPlatform; format: Format; time: number };
+type AnalyticsPost = SocialCaptions & Pick<SocialPost, 'type' | 'imageurl' | 'photos' | 'videothumbnail' | 'campaignid'>;
+type Publication = {
+  id: string; post: AnalyticsPost; platform: SocialPlatform; format: Format; time: number;
+  direct?: boolean; permalink?: string | null;
+};
 export type PerformanceRow = Publication & { metrics?: SocialInsights; loading: boolean; failed: boolean };
 
 export function publicationFormat(type: SocialPostType, platform: SocialPlatform, carousel: boolean): Format | 'Story' {
@@ -25,6 +29,20 @@ export function publications(posts: SocialPost[], from: number, until: number) {
     }
   }
   return result;
+}
+
+export function directRows(posts: DirectSocialPost[], platform: SocialPlatform, format: string): PerformanceRow[] {
+  const seen = new Set<string>();
+  const rows: PerformanceRow[] = [];
+  for (const post of posts) {
+    if (seen.has(post.id)) continue;
+    seen.add(post.id);
+    const kind = publicationFormat(post.type, platform, post.carousel);
+    if (kind === 'Story' || (format && format !== kind)) continue;
+    rows.push({ id: post.id, post, platform, format: kind, time: post.publishedat, direct: true,
+      permalink: post.permalink, metrics: post.metrics, failed: false, loading: false });
+  }
+  return rows;
 }
 
 export function total(rows: PerformanceRow[], field: 'views' | 'reach') {

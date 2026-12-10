@@ -1358,6 +1358,22 @@ export function useSocialConversions(villaid: string, from: number, until: numbe
   });
 }
 
+export function useDirectSocialPosts(villaid: string, platform: SocialPlatform, accountid: string | null,
+  from: number, until: number, enabled: boolean) {
+  const ownerid = authApi.getCurrentVillaAdminUser()?.id;
+  return useInfiniteQuery({
+    queryKey: ['social-posts', villaid, ownerid, 'direct', platform, accountid, from, until],
+    enabled: enabled && !!accountid && !!villaid && !!ownerid && authApi.isAuthenticated(),
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam, signal }) => socialPostsApi.direct(villaid, platform, from, until, pageParam, signal),
+    getNextPageParam: (last, _pages, _param, params) =>
+      last.after && !params.includes(last.after) ? last.after : undefined,
+    retry: false,
+    refetchOnWindowFocus: false,
+    staleTime: 60_000,
+  });
+}
+
 export function useSocialAnalytics(villaid: string, from: number, until: number) {
   const ownerid = authApi.getCurrentVillaAdminUser()?.id;
   return useQuery({
