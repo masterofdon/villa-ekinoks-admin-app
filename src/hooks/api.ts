@@ -12,7 +12,7 @@ import type {
   CaptionRequest,
   SocialPlanRequest,
   SocialRecommendationRequest,
-  InboxSource, InboxRequest, InboxReply,
+  GuestInquiry, SaveInquiry, InboxSource, InboxRequest, InboxReply,
   SaveSocialPlan,
   SaveSocialCampaign,
   SocialPost,
@@ -1175,6 +1175,40 @@ export function useManageCaptionKey(villaid: string, readKey: () => string) {
     onSettled: refresh, retry: false, gcTime: 0, networkMode: 'always',
   });
   return { save, remove };
+}
+
+export function useInboxRecords(villaid: string) {
+  const ownerid = authApi.getCurrentVillaAdminUser()?.id;
+  const shared = {
+    enabled: !!villaid && !!ownerid && authApi.isAuthenticated(),
+    retry: false, gcTime: 0, refetchOnWindowFocus: false,
+  };
+  const posts = useQuery({
+    ...shared, queryKey: ['social-inbox', villaid, ownerid, 'posts'],
+    queryFn: ({ signal }) => socialInboxApi.posts(villaid, signal),
+  });
+  const inquiries = useQuery({
+    ...shared, queryKey: ['social-inbox', villaid, ownerid, 'inquiries'],
+    queryFn: ({ signal }) => socialInboxApi.inquiries(villaid, signal),
+  });
+  return { posts, inquiries };
+}
+
+export function useSaveInquiry(villaid: string) {
+  const client = useQueryClient();
+  const ownerid = authApi.getCurrentVillaAdminUser()?.id;
+  const queryKey = ['social-inbox', villaid, ownerid, 'inquiries'];
+  return useMutation({
+    mutationFn: (request: SaveInquiry) => socialInboxApi.saveInquiry(villaid, request),
+    retry: false, gcTime: 0, networkMode: 'always',
+    onSuccess: async saved => {
+      await client.cancelQueries({ queryKey });
+      client.setQueryData<GuestInquiry[]>(queryKey, old =>
+        [saved, ...(old ?? []).filter(item => item.threadkey !== saved.threadkey)]);
+      void client.invalidateQueries({ queryKey });
+    },
+    onError: () => { void client.invalidateQueries({ queryKey }); },
+  });
 }
 
 export function useSocialInbox(villaid: string, sources: InboxSource[]) {

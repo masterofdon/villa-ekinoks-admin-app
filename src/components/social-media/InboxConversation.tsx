@@ -5,23 +5,24 @@ import { Modal } from 'antd';
 import { ArrowLeft, CalendarRange, Send, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { useCaptionKey, useInboxReply } from '@/hooks/api';
-import type { InboxReply } from '@/types';
+import type { GuestInquiry, InboxReply } from '@/types';
 import { inboxError, inboxStatus, type InboxRow } from './inboxHelpers';
+import { InquiryEditor, inquiryDate, stages } from './GuestInquiries';
 import { villaInput, villaTime } from './PublishingSchedule';
 import { stayLabel } from './StayPicker';
 import { textLength } from './socialText';
 import styles from './SocialInbox.module.css';
 
-type Props = { villaid: string; row: InboxRow; onClose: (sent: boolean) => void };
+type Props = { villaid: string; row: InboxRow; inquiry?: GuestInquiry; recordsReady: boolean; onClose: (sent: boolean) => void };
 
-export function InboxConversation({ villaid, row, onClose }: Props) {
+export function InboxConversation({ villaid, row, inquiry, recordsReady, onClose }: Props) {
   const { thread, source } = row;
   const { quote, suggest, reply } = useInboxReply(villaid);
   const key = useCaptionKey(villaid);
   const [message, setMessage] = useState('');
   const [quoteChanged, setQuoteChanged] = useState(false);
-  const [start, setStart] = useState('');
-  const [end, setEnd] = useState('');
+  const [start, setStart] = useState(inquiryDate(inquiry?.startdate));
+  const [end, setEnd] = useState(inquiryDate(inquiry?.enddate));
   const [review, setReview] = useState<Omit<InboxReply, 'approved'>>();
   const [today] = useState(() => villaInput(Date.now()).slice(0, 10));
   const pending = quote.isPending || suggest.isPending || reply.isPending;
@@ -60,6 +61,11 @@ export function InboxConversation({ villaid, row, onClose }: Props) {
       {!isPublic && thread.expiresat && status === 'OPEN' && <small>
         Private replies close at {villaTime(thread.expiresat)} · Istanbul
       </small>}
+      <details className={styles.dates} hidden={!!review}>
+        <summary>{inquiry ? 'Guest inquiry · ' + stages[inquiry.stage] : 'Track guest inquiry'}</summary>
+        {recordsReady ? <InquiryEditor villaid={villaid} item={inquiry} row={row} stay={quote.data?.stay} /> :
+          <small>Inquiry records are unavailable. Refresh the inbox to try again.</small>}
+      </details>
       {status !== 'OPEN' ? <div className={styles.notice}>
         {status === 'EXPIRED' ? 'The 24-hour reply window is closed.' :
           status === 'ANSWERED' ? 'This conversation has been answered.' :

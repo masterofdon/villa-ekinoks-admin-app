@@ -44,3 +44,20 @@
   .icon { width: 30px; height: 30px; }
   .meta { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; }
 }
+
+.views, .stages { display: flex; flex-wrap: wrap; gap: 6px; }
+.views { border-bottom: 1px solid var(--line); }
+.views button, .stages button { padding: 9px 13px; font-size: 14px; color: var(--subtle); font-weight: 550; }
+.views button { border-bottom: 2px solid transparent; }
+.views button[aria-pressed="true"] { border-color: var(--olive); color: var(--olive-dark); }
+.stages button { display: inline-flex; gap: 9px; align-items: center; border: 1px solid var(--line); border-radius: 10px; }
+.stages b { font-variant-numeric: tabular-nums; }
+.stages button[aria-pressed="true"] { color: white; background: var(--olive-dark); border-color: var(--olive-dark); }
+.editor { display: grid; gap: 12px; min-width: 0; padding: 14px; background: var(--wash); border: 1px solid var(--line); border-radius: 12px; }
+.dates .editor { margin-top: 12px; }
+.fields { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); }
+.editor label { min-width: 0; font-size: 13px; }
+.editor input, .editor textarea, .editor select { width: 100%; font-weight: 400; }
+.editor select { padding: 9px 12px; color: var(--ink); background: white; border: 1px solid var(--line); border-radius: 9px; }
+.editor select:focus-visible { outline: 2px solid var(--olive); outline-offset: 3px; }
+.editor > button { justify-self: start; }

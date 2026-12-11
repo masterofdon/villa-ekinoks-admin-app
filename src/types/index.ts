@@ -936,7 +936,29 @@ export type CaptionRequest = {
 export type PlanFormat = SocialPostType | 'CAROUSEL';
 
 export type InboxSource = { platform: SocialPlatform; postid?: string; after?: string };
+export type InboxPost = {
+  platform: SocialPlatform; postid: string; type: SocialPostType; publishedat: number; direct: boolean;
+};
+export type InquiryStage = 'NEW' | 'CONTACTED' | 'QUOTED' | 'BOOKED' | 'LOST';
+export type GuestInquiry = {
+  threadkey: string;
+  version: number;
+  platform: SocialPlatform;
+  postid?: string | null;
+  guest: string;
+  stage: InquiryStage;
+  notes?: string | null;
+  startdate?: string | null;
+  enddate?: string | null;
+  bookingcode?: string | null;
+  createdat: number;
+  updatedat: number;
+};
+export type SaveInquiry = Omit<GuestInquiry, 'version' | 'createdat' | 'updatedat'> & {
+  version?: number; after?: string; revision?: string;
+};
 export type InboxThread = {
+  threadkey?: string | null;
   revision: string;
   lines: { author: string; text: string; sentat: number; own: boolean }[];
   status: 'OPEN' | 'ANSWERED' | 'UNCONFIRMED' | 'VIEW_ONLY' | 'EXPIRED';

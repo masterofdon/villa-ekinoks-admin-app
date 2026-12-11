@@ -1,0 +1,160 @@
+'use client';
+
+import { useState } from 'react';
+import { Modal } from 'antd';
+import { ChevronRight, Globe2, LockKeyhole } from 'lucide-react';
+import { Button } from '@/components/ui/Button';
+import { useSaveInquiry } from '@/hooks/api';
+import type { GuestInquiry, InquiryStage, SocialStay } from '@/types';
+import { inboxError, type InboxRow } from './inboxHelpers';
+import { villaTime } from './PublishingSchedule';
+import styles from './SocialInbox.module.css';
+
+export const stages: Record<InquiryStage, string> = {
+  NEW: 'New', CONTACTED: 'Contacted', QUOTED: 'Quoted', BOOKED: 'Booked', LOST: 'Lost',
+};
+const stageKeys = Object.keys(stages) as InquiryStage[];
+
+export function inquiryDate(date?: string | null) {
+  return date ? date.slice(0, 4) + '-' + date.slice(4, 6) + '-' + date.slice(6) : '';
+}
+
+function origin(item: GuestInquiry) {
+  const name = item.platform === 'INSTAGRAM' ? 'Instagram' : 'Facebook';
+  return name + (item.postid ? item.postid.startsWith('direct-') ? ' · Direct post comment' : ' · Panel post comment' : ' · Private message');
+}
+
+type EditorProps = {
+  villaid: string;
+  item?: GuestInquiry;
+  row?: InboxRow;
+  stay?: SocialStay;
+  onSaved?: () => void;
+};
+
+export function InquiryEditor({ villaid, item, row, stay, onSaved }: EditorProps) {
+  const save = useSaveInquiry(villaid);
+  // Keep the version the owner started editing, even if a background refresh changes the list.
+  const [original, setOriginal] = useState(item);
+  const [guest, setGuest] = useState(item?.guest ?? row?.thread.lines.find(line => !line.own)?.author.slice(0, 120) ?? '');
+  const [stage, setStage] = useState<InquiryStage>(item?.stage ?? 'NEW');
+  const [notes, setNotes] = useState(item?.notes ?? '');
+  const [start, setStart] = useState(inquiryDate(item?.startdate));
+  const [end, setEnd] = useState(inquiryDate(item?.enddate));
+  const [code, setCode] = useState(item?.bookingcode ?? '');
+  const [saved, setSaved] = useState(false);
+  const stale = item != null && item.version !== original?.version && !save.isPending;
+  const invalid = !!start !== !!end || (!!start && end <= start);
+  const platform = original?.platform ?? row?.source.platform;
+  const threadkey = original?.threadkey ?? row?.thread.threadkey;
+  if (!platform || !threadkey) return <small>Tracking requires a conversation ID from Meta.</small>;
+
+  return <fieldset className={styles.editor} disabled={save.isPending} onChange={() => setSaved(false)}>
+    <div className={styles.fields}>
+      <label>Guest name<input dir="auto" maxLength={120} value={guest} onChange={event => setGuest(event.target.value)} /></label>
+      <label>Inquiry stage<select value={stage} onChange={event => setStage(event.target.value as InquiryStage)}>
+        {stageKeys.map(key => <option key={key} value={key}>{stages[key]}</option>)}
+      </select></label>
+      <label>Requested check-in<input type="date" value={start} onChange={event => setStart(event.target.value)} /></label>
+      <label>Requested check-out<input type="date" min={start || undefined} value={end} onChange={event => setEnd(event.target.value)} /></label>
+    </div>
+    {invalid && <small role="alert">Choose both dates with check-out after check-in, or clear both.</small>}
+    {stay && <Button type="button" size="sm" variant="outline" onClick={() => {
+      setStart(inquiryDate(stay.startdate));
+      setEnd(inquiryDate(stay.enddate));
+      setSaved(false);
+    }}>Use dates from checked stay</Button>}
+    {stage === 'BOOKED' ? <label>Booking code (optional)
+      <input maxLength={100} value={code} onChange={event => setCode(event.target.value.trim())} />
+      <small>Check the guest matches. Only confirmed or completed bookings at this villa can be linked.</small>
+    </label> : original?.bookingcode && <small>Saving this stage removes the link to {original.bookingcode}. The reservation stays unchanged.</small>}
+    <label>Private notes<textarea rows={3} maxLength={2000} dir="auto" value={notes} placeholder="Guest preferences or next steps"
+      onChange={event => setNotes(event.target.value)} /></label>
+    <small>Visible only to the villa owner. Saving won’t send a message or reserve dates.</small>
+    {stale && <div role="alert" className={styles.warning}>This inquiry changed. Reopen it to get the latest details.</div>}
+    {!stale && save.isError && <div role="alert" className={styles.warning}>
+      {inboxError(save.error, 'Could not save this inquiry. Refresh and check the list before trying again.')}
+    </div>}
+    <div className={styles.bar}>
+      <Button type="button" size="sm" disabled={save.isPending || stale || !guest.trim() || invalid} onClick={() => {
+        setSaved(false);
+        save.mutate({
+          threadkey, platform, postid: original?.postid ?? row?.source.postid, version: original?.version,
+          after: original ? undefined : row?.source.after, revision: original ? undefined : row?.thread.revision,
+          guest: guest.trim(), stage, notes: notes.trim(), bookingcode: stage === 'BOOKED' && code ? code : null,
+          startdate: start.replace(/-/g, '') || null, enddate: end.replace(/-/g, '') || null,
+        }, { onSuccess: record => {
+          setOriginal(record);
+          setCode(record.bookingcode ?? '');
+          setSaved(true);
+          onSaved?.();
+        } });
+      }}>{save.isPending ? 'Saving…' : original ? 'Save changes' : 'Save inquiry'}</Button>
+      {saved && <small role="status">Inquiry saved</small>}
+    </div>
+  </fieldset>;
+}
+
+type ListProps = {
+  villaid: string;
+  items: GuestInquiry[];
+  rows: InboxRow[];
+  open: (row: InboxRow) => void;
+};
+
+export function GuestInquiries({ villaid, items, rows, open }: ListProps) {
+  const [stage, setStage] = useState<InquiryStage | ''>('');
+  const [channel, setChannel] = useState('');
+  const [search, setSearch] = useState('');
+  const [editing, setEditing] = useState<GuestInquiry>();
+  const [notice, setNotice] = useState('');
+  const matching = items.filter(item => (!channel || item.platform === channel) &&
+    [item.guest, item.notes, item.bookingcode].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
+  const visible = matching.filter(item => !stage || stage === item.stage);
+  const linked = editing && rows.find(row => row.thread.threadkey === editing.threadkey);
+  return <>
+    <div className={styles.filters}>
+      <select aria-label="Inquiry channel" value={channel} onChange={event => setChannel(event.target.value)}>
+        <option value="">All channels</option><option value="INSTAGRAM">Instagram</option><option value="FACEBOOK">Facebook</option>
+      </select>
+      <input type="search" aria-label="Search inquiries" placeholder="Search guest, notes or booking code"
+        value={search} onChange={event => setSearch(event.target.value)} />
+    </div>
+    <div className={styles.stages} role="group" aria-label="Filter by inquiry stage">
+      <button type="button" aria-pressed={!stage} onClick={() => setStage('')}>All <b>{matching.length}</b></button>
+      {stageKeys.map(key => <button key={key} type="button" aria-pressed={stage === key} onClick={() => setStage(key)}>
+        {stages[key]} <b>{matching.filter(item => item.stage === key).length}</b>
+      </button>)}
+    </div>
+    {notice && <small role="status">{notice}</small>}
+    {!visible.length && <div className={styles.empty}>{items.length ? 'No inquiries match these filters.' :
+      'Open a conversation and choose Track guest inquiry to save your first inquiry.'}</div>}
+    <div className={styles.list}>{visible.map(item => {
+      const Icon = item.postid ? Globe2 : LockKeyhole;
+      return <button type="button" key={item.threadkey} className={styles.row} onClick={() => { setEditing(item); setNotice(''); }}>
+        <span className={styles.icon}><Icon size={18} /></span>
+        <span className={styles.preview}>
+          <small>{origin(item)}</small>
+          <b dir="auto">{item.guest}</b>
+          <span>{item.startdate ? inquiryDate(item.startdate) + ' → ' + inquiryDate(item.enddate) : 'Dates undecided'}
+            {item.bookingcode && ' · ' + item.bookingcode}</span>
+        </span>
+        <span className={styles.meta}><small>Updated {villaTime(item.updatedat)}</small>
+          <span data-open={item.stage === 'BOOKED'}>{stages[item.stage]}</span>
+        </span>
+      </button>;
+    })}</div>
+    {editing && <Modal open title="Guest inquiry" footer={null} width={570} maskClosable={false} onCancel={() => setEditing(undefined)}>
+      <div className={styles.conversation}>
+        <div className={styles.bar}>
+          <strong>{origin(editing)}</strong>
+          {linked && <Button type="button" size="sm" variant="outline" onClick={() => {
+            setEditing(undefined); open(linked);
+          }}>Open conversation <ChevronRight size={14} /></Button>}
+        </div>
+        {!linked && <small>The original conversation isn’t in the loaded inbox. You can still update the inquiry.</small>}
+        <InquiryEditor villaid={villaid} item={editing} onSaved={() => { setEditing(undefined); setNotice('Inquiry updated.'); }} />
+      </div>
+    </Modal>}
+  </>;
+}
