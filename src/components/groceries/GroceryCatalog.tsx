@@ -1,12 +1,14 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { Alert, Drawer, Select, Spin, Table } from 'antd';
 import { Boxes, FolderTree, History, Layers, ListFilter, Package, Pencil, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { SearchToolbar } from '@/components/ui/SearchToolbar';
 import { useCatalogAccess, useCatalogHistory, useCatalogList, useCurrentUser } from '@/hooks/api';
 import type { Catalog, CatalogRecord, Resource } from '@/types/groceries';
+import { ProductRequestReview } from './ProductRequestReview';
 import { CatalogEditor } from './CatalogEditor';
 import styles from './catalog.module.css';
 
@@ -31,7 +33,7 @@ export function GroceryCatalog() {
 }
 
 function CatalogWorkspace({ admin }: { admin: string }) {
-  const [active, setActive] = useState<Resource>('products');
+  const [active, setActive] = useState<Resource | 'requests'>('products');
   const products = useCatalogList(admin, 'products');
   const categories = useCatalogList(admin, 'categories');
   const collections = useCatalogList(admin, 'collections');
@@ -45,17 +47,18 @@ function CatalogWorkspace({ admin }: { admin: string }) {
   };
   return (
     <section className={styles.page}>
-      <header className={styles.heading}><h2>Grocery catalog</h2><p>Shared across all villas</p></header>
+      <header className={styles.heading}><h2>Grocery catalog</h2><p>Shared across all villas</p><Link href="/groceries/providers">Manage grocery providers</Link></header>
       <nav className={styles.tabs} aria-label="Catalog sections">
         {sections.map(({ key, label, icon: Icon }) => (
           <button key={key} aria-current={key === active ? 'page' : undefined} onClick={() => setActive(key)}>
             <Icon size={16} />{label}
           </button>
         ))}
+        <button aria-current={active === 'requests' ? 'page' : undefined} onClick={() => setActive('requests')}>Product requests</button>
       </nav>
       {failed.length > 0 && <Alert showIcon type="error" message="Some catalog data could not be refreshed."
         action={<Button size="sm" variant="outline" onClick={() => failed.forEach(query => void query.refetch())}>Retry</Button>} />}
-      {queries.some(query => !query.data)
+      {active === 'requests' ? <ProductRequestReview admin={admin} products={catalog.products} /> : queries.some(query => !query.data)
         ? !failed.length && <div className={styles.empty} role="status"><Spin /> Loading catalog…</div>
         : <CatalogList key={active} admin={admin} resource={active} catalog={catalog} navigate={setActive} />}
     </section>
