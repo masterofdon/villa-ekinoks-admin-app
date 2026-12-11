@@ -1,3 +1,4 @@
+import type { ChannelFeed } from "@/types";
 import type { Catalog, CatalogChange, CatalogRevision, Resource } from '@/types/groceries';
 import api, { publicApi } from '@/lib/api';
 import { isAxiosError } from 'axios';
@@ -1439,4 +1440,17 @@ export const socialPostsApi = {
       `/social-posts/${change.id}/${change.action}`, null, { params: { villaid, version: change.version, ...timing } });
     return response.data.object;
   },
+};
+
+const feedsPath = (villaid: string) => `/villas/${encodeURIComponent(villaid)}/channel-calendars`;
+export const channelFeedsApi = {
+  async list(villaid: string) {
+    const response = await api.get<GenericApiResponse<ChannelFeed[]>>(feedsPath(villaid));
+    return response.data.object;
+  },
+  connect: (villaid: string, channel: string, url: string) =>
+    api.post(feedsPath(villaid), { channel, url }),
+  disconnect: (villaid: string, id: string) => api.delete(`${feedsPath(villaid)}/${id}`),
+  dismiss: (villaid: string, id: string, key: string) =>
+    api.post(`${feedsPath(villaid)}/${id}/blocks/${key}/dismiss`),
 };

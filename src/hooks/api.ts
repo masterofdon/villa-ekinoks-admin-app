@@ -1,4 +1,4 @@
-import { groceryCatalogApi } from '@/lib/services';
+import { channelFeedsApi, groceryCatalogApi } from '@/lib/services';
 import type { Resource } from '@/types/groceries';
 import type { MinimumNightsUpdate } from '@/lib/services';
 import { useEffect } from 'react';
@@ -1660,3 +1660,12 @@ export const useChangeSocialSchedule = (villaid: string) => {
     ]),
   });
 };
+
+export function useChannelFeeds(villaid: string) {
+  return useQuery({
+    queryKey: ['channel-feeds', villaid],
+    queryFn: () => channelFeedsApi.list(villaid),
+    enabled: !!villaid,
+    refetchInterval: 60_000,
+  });
+}

@@ -153,29 +153,32 @@ function MinimumNightsForm({ villaId, saved, period, hasOverrides, fallback }: {
 
 interface CalendarManagementPageProps {
   initialPricing?: VillaPricingWithVillaBooking;
+  initialMonth?: CalendarFocus;
+  onMonthChange?: (focus: CalendarFocus) => void;
 }
 
 export const CalendarManagementPage: React.FC<CalendarManagementPageProps> = ({
-  initialPricing
+  initialPricing, initialMonth, onMonthChange
 }) => {
   // The calendar always opens on the current date; only the view mode is remembered
   const [viewMode, setViewMode] = useState<CalendarViewMode>(readSavedViewMode);
   const [focus, setFocus] = useState<CalendarFocus>(() => {
     const today = new Date();
-    return { year: today.getFullYear(), month: today.getMonth() };
+    return initialMonth ?? { year: today.getFullYear(), month: today.getMonth() };
   });
   // Changing this object makes the active view scroll to that month/year
   const [scrollTarget, setScrollTarget] = useState<CalendarScrollTarget>(() => {
     const today = new Date();
-    return {
+    return initialMonth ?? {
       year: today.getFullYear(),
       month: viewMode === 'year' ? YEAR_VIEW_OPEN_MONTH : today.getMonth()
     };
   });
   const [yearRange, setYearRange] = useState(() => {
     const todayYear = new Date().getFullYear();
-    return { start: todayYear - 1, end: todayYear + 2 };
+    return { start: Math.min(todayYear, focus.year) - 1, end: Math.max(todayYear, focus.year) + 2 };
   });
+  useEffect(() => { onMonthChange?.(focus); }, [focus, onMonthChange]);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
   // Selection state

@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useState } from 'react';
+import { isAxiosError } from 'axios';
 import { useCreateManualBooking, useCurrentVillaPricing, useServicableItems } from '@/hooks/api';
 import {
+  ChannelBookingSource,
   Create_VillaBookingManual_WC_MLS_XAction,
   Create_VillaBookingAdditionalService_WC_MLS_XAction,
 } from '@/types';
@@ -16,6 +18,7 @@ import styles from './CreateManualBookingDrawer.module.css';
 interface CreateManualBookingDrawerProps {
   isOpen: boolean;
   preserveDraft?: boolean;
+  source?: ChannelBookingSource;
   onClose: () => void;
   onSuccess: () => void;
 }
@@ -46,6 +49,7 @@ const initialBooking = {
 export const CreateManualBookingDrawer: React.FC<CreateManualBookingDrawerProps> = ({
   isOpen,
   preserveDraft = false,
+  source,
   onClose,
   onSuccess,
 }) => {
@@ -63,17 +67,18 @@ export const CreateManualBookingDrawer: React.FC<CreateManualBookingDrawerProps>
       submitLabel="Create Booking"
       pending={createManualBookingMutation.isPending}
     >
-      <ManualBookingForm formId={formId} createBooking={createManualBookingMutation} onSuccess={onSuccess} />
+      <ManualBookingForm source={source} formId={formId} createBooking={createManualBookingMutation} onSuccess={onSuccess} />
     </FormDrawer>
   );
 };
 
-function ManualBookingForm({ formId, createBooking, onSuccess }: {
+function ManualBookingForm({ formId, createBooking, onSuccess, source }: {
+  source?: ChannelBookingSource;
   formId: string;
   createBooking: ReturnType<typeof useCreateManualBooking>;
   onSuccess: () => void;
 }) {
-  const [formData, setFormData] = useState(initialBooking);
+  const [formData, setFormData] = useState(() => source ? { ...initialBooking, startdate: source.arrival, enddate: source.departure, origin: source.channel } : initialBooking);
   const [additionalServices, setAdditionalServices] = useState<AdditionalServiceRow[]>([]);
   const [nextServiceId, setNextServiceId] = useState(0);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -181,6 +186,8 @@ function ManualBookingForm({ formId, createBooking, onSuccess }: {
       );
 
       const bookingData: Omit<Create_VillaBookingManual_WC_MLS_XAction, 'villaid'> = {
+        feedid: source?.feedid,
+        blockkey: source?.blockkey,
         inquiroremail: formData.inquiroremail.trim(),
         inquirorname: formData.inquirorname.trim(),
         inquirorlastname: formData.inquirorlastname.trim(),
@@ -204,7 +211,8 @@ function ManualBookingForm({ formId, createBooking, onSuccess }: {
     } catch (error) {
       console.error('Failed to create manual booking:', error);
       setErrors({
-        submit: error instanceof Error ? error.message : 'Failed to create booking',
+        submit: isAxiosError(error) ? error.response?.data?.message || error.message
+          : error instanceof Error ? error.message : 'Failed to create booking',
       });
     }
   };
@@ -330,6 +338,7 @@ function ManualBookingForm({ formId, createBooking, onSuccess }: {
             <Label htmlFor="startdate">Check-in Date</Label>
             <Input
               id="startdate"
+              readOnly={!!source}
               type="date"
               value={formData.startdate}
               onChange={(e) => handleChange('startdate', e.target.value)}
@@ -343,6 +352,7 @@ function ManualBookingForm({ formId, createBooking, onSuccess }: {
             <Label htmlFor="enddate">Check-out Date{minimumNights > 1 && ` (min. ${minimumNights} nights)`}</Label>
             <Input
               id="enddate"
+              readOnly={!!source}
               type="date"
               min={firstDeparture}
               value={formData.enddate}
@@ -389,7 +399,7 @@ function ManualBookingForm({ formId, createBooking, onSuccess }: {
               id="origin"
               value={formData.origin}
               onChange={value => handleChange('origin', value)}
-              disabled={createBooking.isPending}
+              disabled={!!source || createBooking.isPending}
               className={styles.input}
             />
           </div>

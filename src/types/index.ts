@@ -765,7 +765,32 @@ export type Create_ParityRate_WC_MLS_XAction_Response = {
   id: string;
 }
 
+export type ChannelBlock = {
+  arrival: string;
+  departure: string;
+  reviewed: boolean;
+  bookingId?: string;
+};
+
+export type ChannelFeed = {
+  id: string;
+  channel: string;
+  refreshed: string;
+  failed: boolean;
+  blocks: Record<string, ChannelBlock>;
+};
+
+export type ChannelBookingSource = {
+  feedid: string;
+  blockkey: string;
+  channel: string;
+  arrival: string;
+  departure: string;
+};
+
 export type Create_VillaBookingManual_WC_MLS_XAction = {
+  feedid?: string;
+  blockkey?: string;
 
   villaid: string;
   inquiroremail: string;

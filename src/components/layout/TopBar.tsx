@@ -6,7 +6,7 @@ import { Avatar, Badge, Dropdown } from 'antd';
 import type { MenuProps } from 'antd';
 import { CalendarDays, LogOut, Menu, MessageSquare, PanelLeft, Settings } from 'lucide-react';
 import { authApi } from '@/lib/services';
-import { useChatEvents, useChatUnreadCount, useCurrentUser, useLogout } from '@/hooks/api';
+import { useChannelFeeds, useChatEvents, useChatUnreadCount, useCurrentUser, useLogout } from '@/hooks/api';
 import { villaTimeZone } from '@/lib/date-utils';
 import { SocialNotifications } from '@/components/social-media/SocialHealth';
 import PageBreadcrumb from './PageBreadcrumb';
@@ -38,6 +38,9 @@ const TopBar = ({ collapsed, toggleSidebar, openNavigation }: TopBarProps) => {
   const { data: user } = useCurrentUser();
   const logoutMutation = useLogout();
   const villaid = authApi.getCurrentVillaAdminUser()?.villa.id ?? '';
+  const { data: feeds = [] } = useChannelFeeds(villaid);
+  const pendingBlocks = feeds.reduce((count, feed) =>
+    count + Object.values(feed.blocks).filter(block => !block.reviewed).length, 0);
   useChatEvents(villaid);
   const { data: unread = 0 } = useChatUnreadCount(villaid);
 
@@ -92,6 +95,12 @@ const TopBar = ({ collapsed, toggleSidebar, openNavigation }: TopBarProps) => {
         <PageBreadcrumb />
       </div>
       <VillaClock />
+      {pendingBlocks > 0 && (
+        <button type="button" className={styles.chat} aria-label={`Review ${pendingBlocks} new calendar blocks`}
+          title="Review new calendar blocks" onClick={() => router.push('/calendar?review=1')}>
+          <Badge count={pendingBlocks} size="small"><CalendarDays size={20} /></Badge>
+        </button>
+      )}
       {villaid && <SocialNotifications key={villaid} villaid={villaid} className={styles.chat} />}
       {villaid && (
         <button type="button" className={styles.chat} aria-label={`Live chat, ${unread} unread`}
