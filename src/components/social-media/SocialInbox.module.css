@@ -61,6 +61,14 @@
 .editor select { padding: 9px 12px; color: var(--ink); background: white; border: 1px solid var(--line); border-radius: 9px; }
 .editor select:focus-visible { outline: 2px solid var(--olive); outline-offset: 3px; }
 .editor > button { justify-self: start; }
+.sourcePicker, .sourceChoices { display: grid; min-width: 0; gap: 8px; }
+.sourceChoices { max-height: 260px; overflow-y: auto; }
+.sourceChoices > button { border: 1px solid var(--line); border-radius: 8px; background: white; text-align: start; padding: 8px; }
+.sourceChoices > button[aria-pressed="true"] { border-color: var(--olive); }
+.sourcePreview { display: grid; grid-template-columns: 48px minmax(0, 1fr); align-items: center; gap: 10px; }
+.sourcePreview img { width: 48px; height: 48px; object-fit: cover; border-radius: 5px; }
+.sourcePreview strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.sourcePreview small { display: block; }
 .reservation, .reservationResults { display: grid; gap: 8px; min-width: 0; }
 .reservation > button { justify-self: start; }
 .reservationResults { max-height: 220px; overflow-y: auto; }

@@ -945,7 +945,12 @@ export type InquiryReservation = { id: string; bookingcode: string; guest: strin
 export type OutcomeCounts = { inquiries: number; quoted: number; bookings: number };
 export type SocialPostOutcome = OutcomeCounts & { postid: string; platform: SocialPlatform; campaignid?: string | null };
 export type InquiryChannel = { platform: SocialPlatform; inquiries: number; quoted: number; reservations: number };
+export type InquirySourcePost = {
+  id: string; type: SocialPostType; publishedat: number; caption?: string | null; thumbnail?: string | null; campaignid?: string | null;
+};
+export type InquirySourcePage = { posts: InquirySourcePost[]; after?: string | null; issue?: SocialInsightIssue | null };
 export type GuestInquiry = {
+  manualpostid?: string | null;
   bookingid?: string | null;
   followupat?: number | null;
   threadkey: string;
@@ -961,8 +966,8 @@ export type GuestInquiry = {
   createdat: number;
   updatedat: number;
 };
-export type SaveInquiry = Omit<GuestInquiry, 'followupat' | 'version' | 'createdat' | 'updatedat'> & {
-  version?: number; after?: string; revision?: string;
+export type SaveInquiry = Omit<GuestInquiry, 'manualpostid' | 'followupat' | 'version' | 'createdat' | 'updatedat'> & {
+  version?: number; after?: string; revision?: string; sourcechange?: { postid: string | null };
 };
 export type InboxThread = {
   threadkey?: string | null;

@@ -9,7 +9,7 @@ import type {
   CaptionRequest,
   SocialPlanRequest,
   SocialRecommendationRequest,
-  SocialPostOutcome, InquiryChannel, InquiryReservation, FollowupAction, GuestInquiry, SaveInquiry, InboxPost, InboxSource, InboxPage, InboxRequest, InboxQuote, InboxReply,
+  InquirySourcePage, InquirySourcePost, SocialPostOutcome, InquiryChannel, InquiryReservation, FollowupAction, GuestInquiry, SaveInquiry, InboxPost, InboxSource, InboxPage, InboxRequest, InboxQuote, InboxReply,
   SocialRecommendations,
   SocialPlanIdea,
   SaveSocialPlan,
@@ -1109,6 +1109,17 @@ export const socialAccountsApi = {
 };
 
 export const socialInboxApi = {
+  sourcePosts: async (villaid: string, platform: SocialPlatform, direct: boolean, from: number, until: number,
+    after: string | undefined, signal: AbortSignal) => {
+    const { data } = await api.get<GenericApiResponse<InquirySourcePage>>('/social-inbox/inquiries/source-posts',
+      { params: { villaid, platform, direct, from, until, after }, signal, timeout: 36_000 });
+    return data.object;
+  },
+  sourcePost: async (villaid: string, platform: SocialPlatform, postid: string, signal: AbortSignal) => {
+    const { data } = await api.get<GenericApiResponse<InquirySourcePost>>('/social-inbox/inquiries/source-post',
+      { params: { villaid, platform, postid }, signal });
+    return data.object;
+  },
   postOutcomes: async (villaid: string, signal: AbortSignal) => {
     const { data } = await api.get<GenericApiResponse<SocialPostOutcome[]>>('/social-inbox/inquiries/post-outcomes',
       { params: { villaid }, signal });

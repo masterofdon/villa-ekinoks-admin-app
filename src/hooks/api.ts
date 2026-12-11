@@ -1194,6 +1194,30 @@ export function useInboxRecords(villaid: string) {
   return { posts, inquiries };
 }
 
+export function useInquirySourcePosts(villaid: string, platform: SocialPlatform, direct: boolean,
+  from: number, until: number, open: boolean) {
+  const ownerid = authApi.getCurrentVillaAdminUser()?.id;
+  return useInfiniteQuery({
+    queryKey: ['social-posts', villaid, ownerid, 'inquiry-sources', platform, direct, from, until],
+    queryFn: ({ pageParam, signal }) => socialInboxApi.sourcePosts(villaid, platform, direct, from, until, pageParam, signal),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last, _pages, _param, params) =>
+      last.after && !params.includes(last.after) ? last.after : undefined,
+    enabled: open && !!villaid && !!ownerid && authApi.isAuthenticated(),
+    retry: false, refetchOnWindowFocus: false,
+  });
+}
+
+export function useInquirySourcePost(villaid: string, platform: SocialPlatform, id: string | null) {
+  const ownerid = authApi.getCurrentVillaAdminUser()?.id;
+  return useQuery({
+    queryKey: ['social-posts', villaid, ownerid, 'inquiry-source', platform, id],
+    queryFn: ({ signal }) => socialInboxApi.sourcePost(villaid, platform, id!, signal),
+    enabled: !!id && !!villaid && !!ownerid && authApi.isAuthenticated(),
+    retry: false, refetchOnWindowFocus: false,
+  });
+}
+
 export function useInquiryReservations(villaid: string, term: string) {
   const ownerid = authApi.getCurrentVillaAdminUser()?.id;
   return useQuery({

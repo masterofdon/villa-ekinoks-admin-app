@@ -7,6 +7,7 @@ import { ChevronRight, Globe2, LockKeyhole } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { useInquiryFollowup, useInquiryReservations, useSaveInquiry } from '@/hooks/api';
 import type { GuestInquiry, InquiryReservation, InquiryStage, SocialStay } from '@/types';
+import { InquirySourcePicker } from './InquirySourcePicker';
 import { inboxError, type InboxRow } from './inboxHelpers';
 import { villaTime } from './PublishingSchedule';
 import styles from './SocialInbox.module.css';
@@ -88,12 +89,14 @@ export function InquiryEditor({ villaid, item, row, stay, onSaved }: EditorProps
   const [notes, setNotes] = useState(item?.notes ?? '');
   const [start, setStart] = useState(inquiryDate(item?.startdate));
   const [end, setEnd] = useState(inquiryDate(item?.enddate));
+  const [sourceId, setSourceId] = useState(item?.manualpostid ?? null);
   const [reservation, setReservation] = useState<ReservationLink | undefined>(
     item?.bookingcode ? { id: item.bookingid, bookingcode: item.bookingcode } : undefined);
   const [saved, setSaved] = useState(false);
   const stale = item != null && item.version !== original?.version && !save.isPending;
   const invalid = !!start !== !!end || (!!start && end <= start);
   const platform = original?.platform ?? row?.source.platform;
+  const commentPost = original?.postid ?? row?.source.postid ?? null;
   const threadkey = original?.threadkey ?? row?.thread.threadkey;
   if (!platform || !threadkey) return <small>Tracking requires a conversation ID from Meta.</small>;
 
@@ -106,6 +109,8 @@ export function InquiryEditor({ villaid, item, row, stay, onSaved }: EditorProps
       <label>Requested check-in<input type="date" value={start} onChange={event => setStart(event.target.value)} /></label>
       <label>Requested check-out<input type="date" min={start || undefined} value={end} onChange={event => setEnd(event.target.value)} /></label>
     </div>
+    <InquirySourcePicker villaid={villaid} platform={platform} commentPost={commentPost} value={sourceId}
+      onChange={id => { setSourceId(id); setSaved(false); }} />
     {invalid && <small role="alert">Choose both dates with check-out after check-in, or clear both.</small>}
     {stay && <Button type="button" size="sm" variant="outline" onClick={() => {
       setStart(inquiryDate(stay.startdate));
@@ -128,11 +133,13 @@ export function InquiryEditor({ villaid, item, row, stay, onSaved }: EditorProps
         save.mutate({
           threadkey, platform, postid: original?.postid ?? row?.source.postid, version: original?.version,
           after: original ? undefined : row?.source.after, revision: original ? undefined : row?.thread.revision,
+          sourcechange: !commentPost && sourceId !== (original?.manualpostid ?? null) ? { postid: sourceId } : undefined,
           guest: guest.trim(), stage, notes: notes.trim(), bookingcode: stage === 'BOOKED' ? reservation?.bookingcode : null,
           bookingid: stage === 'BOOKED' ? reservation?.id : null,
           startdate: start.replace(/-/g, '') || null, enddate: end.replace(/-/g, '') || null,
         }, { onSuccess: record => {
           setOriginal(record);
+          setSourceId(record.manualpostid ?? null);
           setReservation(record.bookingcode ? { ...reservation, bookingcode: record.bookingcode, id: record.bookingid } : undefined);
           setSaved(true);
           onSaved?.();
@@ -203,7 +210,7 @@ export function GuestInquiries({ villaid, items, rows, open, initialInquiry }: L
       return <div key={item.threadkey}><button type="button" className={styles.row} onClick={() => { setEditing(item); setNotice(''); }}>
         <span className={styles.icon}><Icon size={18} /></span>
         <span className={styles.preview}>
-          <small>{origin(item)}</small>
+          <small>{origin(item)}{item.manualpostid && ' · Source linked by owner'}</small>
           <b dir="auto">{item.guest}</b>
           <span>{item.startdate ? inquiryDate(item.startdate) + ' → ' + inquiryDate(item.enddate) : 'Dates undecided'}
             {item.bookingcode && ' · ' + item.bookingcode}</span>
