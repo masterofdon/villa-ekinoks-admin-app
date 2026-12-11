@@ -1,5 +1,4 @@
 import type { ChannelFeed } from "@/types";
-import type { Catalog, CatalogChange, CatalogRevision, Resource } from '@/types/groceries';
 import api, { publicApi } from '@/lib/api';
 import { isAxiosError } from 'axios';
 import { videoThumbnail } from './social-video-thumbnail';
@@ -115,35 +114,6 @@ import type {
 } from '@/types';
 import { imageCacheService } from './image-cache';
 import { clearSession, storeSession } from './auth-session';
-
-export const groceryCatalogApi = {
-  async access() {
-    const { data } = await api.get<GenericApiResponse<boolean>>('/fmcg/catalog/access');
-    return data.object === true;
-  },
-
-  async list<R extends Resource>(resource: R, signal: AbortSignal) {
-    const rows: Catalog[R][number][] = [];
-    const limit = 100;
-    for (let offset = 0; ; offset += limit) {
-      const { data } = await api.get<GenericApiResponse<Catalog[R]>>(`/fmcg/catalog/${resource}`, {
-        params: { limit, offset }, signal,
-      });
-      rows.push(...data.object);
-      if (data.object.length < limit) return rows;
-    }
-  },
-
-  async history(resource: Resource, id: string) {
-    const { data } = await api.get<GenericApiResponse<CatalogRevision[]>>(`/fmcg/catalog/${resource}/${id}/history`);
-    return data.object;
-  },
-
-  async save({ resource, id, input }: CatalogChange) {
-    const { data } = await api.put<GenericApiResponse<CatalogChange['input']>>(`/fmcg/catalog/${resource}/${id}`, input);
-    return data.object;
-  },
-};
 
 export const villaAdminsApi = {
   list: async (villaid: string) => {
