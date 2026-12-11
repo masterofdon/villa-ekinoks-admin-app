@@ -61,3 +61,7 @@
 .editor select { padding: 9px 12px; color: var(--ink); background: white; border: 1px solid var(--line); border-radius: 9px; }
 .editor select:focus-visible { outline: 2px solid var(--olive); outline-offset: 3px; }
 .editor > button { justify-self: start; }
+
+.followup { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; margin-bottom: 10px; border-radius: 9px; background: var(--wash); }
+.followup[data-due="true"] { background: var(--sand); }
+.followup > span { display: grid; flex: 1 1 185px; gap: 3px; font-size: 13px; }

@@ -940,7 +940,9 @@ export type InboxPost = {
   platform: SocialPlatform; postid: string; type: SocialPostType; publishedat: number; direct: boolean;
 };
 export type InquiryStage = 'NEW' | 'CONTACTED' | 'QUOTED' | 'BOOKED' | 'LOST';
+export type FollowupAction = 'SNOOZE' | 'COMPLETE';
 export type GuestInquiry = {
+  followupat?: number | null;
   threadkey: string;
   version: number;
   platform: SocialPlatform;
@@ -954,7 +956,7 @@ export type GuestInquiry = {
   createdat: number;
   updatedat: number;
 };
-export type SaveInquiry = Omit<GuestInquiry, 'version' | 'createdat' | 'updatedat'> & {
+export type SaveInquiry = Omit<GuestInquiry, 'followupat' | 'version' | 'createdat' | 'updatedat'> & {
   version?: number; after?: string; revision?: string;
 };
 export type InboxThread = {
@@ -1090,7 +1092,10 @@ export type SocialAlert = {
   type: SocialPostType | null;
   read: boolean;
 };
-export type SocialHealth = { accounts: SocialHealthAccount[]; alerts: SocialAlert[] };
+export type InquiryFollowup = Pick<GuestInquiry, 'threadkey' | 'guest' | 'stage' | 'platform'> & {
+  id: string; time: number; read: boolean;
+};
+export type SocialHealth = { accounts: SocialHealthAccount[]; alerts: SocialAlert[]; followups?: InquiryFollowup[] };
 
 export type SocialAccount = {
   id: string;

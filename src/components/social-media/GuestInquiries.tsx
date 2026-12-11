@@ -1,10 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Modal } from 'antd';
 import { ChevronRight, Globe2, LockKeyhole } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { useSaveInquiry } from '@/hooks/api';
+import { useInquiryFollowup, useSaveInquiry } from '@/hooks/api';
 import type { GuestInquiry, InquiryStage, SocialStay } from '@/types';
 import { inboxError, type InboxRow } from './inboxHelpers';
 import { villaTime } from './PublishingSchedule';
@@ -96,13 +96,22 @@ export function InquiryEditor({ villaid, item, row, stay, onSaved }: EditorProps
 }
 
 type ListProps = {
+  initialInquiry?: string;
   villaid: string;
   items: GuestInquiry[];
   rows: InboxRow[];
   open: (row: InboxRow) => void;
 };
 
-export function GuestInquiries({ villaid, items, rows, open }: ListProps) {
+export function GuestInquiries({ villaid, items, rows, open, initialInquiry }: ListProps) {
+  const followup = useInquiryFollowup(villaid);
+  const [focused, setFocused] = useState(initialInquiry);
+  const [dueOnly, setDueOnly] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
   const [stage, setStage] = useState<InquiryStage | ''>('');
   const [channel, setChannel] = useState('');
   const [search, setSearch] = useState('');
@@ -110,15 +119,23 @@ export function GuestInquiries({ villaid, items, rows, open }: ListProps) {
   const [notice, setNotice] = useState('');
   const matching = items.filter(item => (!channel || item.platform === channel) &&
     [item.guest, item.notes, item.bookingcode].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
-  const visible = matching.filter(item => !stage || stage === item.stage);
+  const due = (item: GuestInquiry) => item.followupat != null && item.followupat <= now;
+  const scoped = matching.filter(item => (!stage || stage === item.stage) && (!focused || item.threadkey === focused));
+  const dueCount = scoped.filter(due).length;
+  const visible = dueOnly ? scoped.filter(due).sort((a, b) => a.followupat! - b.followupat!) : scoped;
   const linked = editing && rows.find(row => row.thread.threadkey === editing.threadkey);
   return <>
+    {focused && <div className={styles.bar}><strong>Selected inquiry</strong>
+      <Button type="button" size="sm" variant="outline" onClick={() => setFocused(undefined)}>Show all inquiries</Button>
+    </div>}
     <div className={styles.filters}>
       <select aria-label="Inquiry channel" value={channel} onChange={event => setChannel(event.target.value)}>
         <option value="">All channels</option><option value="INSTAGRAM">Instagram</option><option value="FACEBOOK">Facebook</option>
       </select>
       <input type="search" aria-label="Search inquiries" placeholder="Search guest, notes or booking code"
         value={search} onChange={event => setSearch(event.target.value)} />
+      <label><input type="checkbox" checked={dueOnly} onChange={event => setDueOnly(event.target.checked)} />
+        Follow-ups due ({dueCount})</label>
     </div>
     <div className={styles.stages} role="group" aria-label="Filter by inquiry stage">
       <button type="button" aria-pressed={!stage} onClick={() => setStage('')}>All <b>{matching.length}</b></button>
@@ -127,11 +144,15 @@ export function GuestInquiries({ villaid, items, rows, open }: ListProps) {
       </button>)}
     </div>
     {notice && <small role="status">{notice}</small>}
+    {followup.isError && <p role="alert" className={styles.warning}>
+      {inboxError(followup.error, 'Could not change the follow-up. Refresh and try again.')}
+    </p>}
     {!visible.length && <div className={styles.empty}>{items.length ? 'No inquiries match these filters.' :
       'Open a conversation and choose Track guest inquiry to save your first inquiry.'}</div>}
     <div className={styles.list}>{visible.map(item => {
       const Icon = item.postid ? Globe2 : LockKeyhole;
-      return <button type="button" key={item.threadkey} className={styles.row} onClick={() => { setEditing(item); setNotice(''); }}>
+      const timing = due(item) ? 'Due' : 'Scheduled';
+      return <div key={item.threadkey}><button type="button" className={styles.row} onClick={() => { setEditing(item); setNotice(''); }}>
         <span className={styles.icon}><Icon size={18} /></span>
         <span className={styles.preview}>
           <small>{origin(item)}</small>
@@ -142,7 +163,19 @@ export function GuestInquiries({ villaid, items, rows, open }: ListProps) {
         <span className={styles.meta}><small>Updated {villaTime(item.updatedat)}</small>
           <span data-open={item.stage === 'BOOKED'}>{stages[item.stage]}</span>
         </span>
-      </button>;
+      </button>
+      {item.followupat != null && <div className={styles.followup} data-due={due(item)}>
+        <span><b>{item.stage === 'QUOTED' ? 'Quote follow-up' : 'Reply follow-up'}</b>
+          <small>{timing} {villaTime(item.followupat)}</small></span>
+        {due(item) && <Button type="button" variant="outline" size="sm" disabled={followup.isPending}
+          onClick={() => followup.mutate({ item, action: 'SNOOZE' }, { onSuccess: () => setNotice('Follow-up snoozed for 24 hours.') })}>
+          Snooze 24 hours
+        </Button>}
+        <Button type="button" variant="outline" size="sm" disabled={followup.isPending}
+          onClick={() => followup.mutate({ item, action: 'COMPLETE' }, { onSuccess: () => setNotice('Follow-up completed.') })}>
+          Mark done
+        </Button>
+      </div>}</div>;
     })}</div>
     {editing && <Modal open title="Guest inquiry" footer={null} width={570} maskClosable={false} onCancel={() => setEditing(undefined)}>
       <div className={styles.conversation}>

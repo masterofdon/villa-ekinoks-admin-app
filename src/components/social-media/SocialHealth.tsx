@@ -72,33 +72,46 @@ export function SocialNotifications({ villaid, className }: { villaid: string; c
   const router = useRouter();
   const pathname = usePathname();
   const alerts = summary.data?.alerts ?? [];
+  const followups = summary.data?.followups ?? [];
   const unread = alerts.filter(alert => !alert.read);
+  const unreadIds = [...unread, ...followups.filter(item => !item.read)].map(item => item.id);
   function visit(item: SocialAlert) {
-    setOpen(false);
     const section = item.reason === 'FAILED' || item.reason === 'UNKNOWN' ? 'history' : 'calendar';
     const target = item.postid ? '#social-' + section + '-' + item.time + '-' + item.postid : '#social-accounts';
+    navigate(target);
+  }
+  function navigate(target: string) {
+    setOpen(false);
     if (pathname !== '/social-media') router.push('/social-media' + target);
     else if (window.location.hash === target) window.dispatchEvent(new Event('hashchange'));
     else window.location.hash = target;
   }
   return <>
     <button type="button" className={className} title="Social notifications"
-      aria-label={'Social notifications, ' + unread.length + ' unread'} onClick={() => setOpen(true)}>
-      <Badge count={unread.length} size="small" color="var(--danger)"><Bell size={20} /></Badge>
+      aria-label={'Social notifications, ' + unreadIds.length + ' unread'} onClick={() => setOpen(true)}>
+      <Badge count={unreadIds.length} size="small" color="var(--danger)"><Bell size={20} /></Badge>
     </button>
     <Drawer open={open} onClose={() => setOpen(false)} title="Social notifications" width={430}>
       <div className={styles.inbox}>
         <div className={styles.row}>
-          <strong>{unread.length} unread</strong>
-          {unread.length > 0 && <Button size="sm" variant="outline" disabled={read.isPending}
-            onClick={() => read.mutate(unread.slice(0, 500).map(item => item.id))}>
-            <Check size={14} />{unread.length > 500 ? 'Mark first 500 read' : 'Mark all read'}
+          <strong>{unreadIds.length} unread</strong>
+          {unreadIds.length > 0 && <Button size="sm" variant="outline" disabled={read.isPending}
+            onClick={() => read.mutate(unreadIds.slice(0, 500))}>
+            <Check size={14} />{unreadIds.length > 500 ? 'Mark first 500 read' : 'Mark all read'}
           </Button>}
         </div>
-        <small>Current account and schedule warnings, plus delivery issues from the last 30 days. All times are in Istanbul.</small>
+        <small>All times are in Istanbul.</small>
         {summary.isError ? <div role="alert">Could not refresh notifications. <button type="button" onClick={() => void summary.refetch()}>Retry</button></div>
-          : summary.isPending ? <p role="status">Loading notifications…</p> : !alerts.length && <p>No current alerts.</p>}
+          : summary.isPending ? <p role="status">Loading notifications…</p> : !alerts.length && !followups.length && <p>No current alerts.</p>}
         {read.isError && <p role="alert">Could not mark notifications read. Try again.</p>}
+        {followups.map(item => <article key={item.id} data-unread={!item.read}>
+          <div className={styles.row}><strong>{names[item.platform]} · Guest inquiry</strong>
+            {!item.read && <button type="button" disabled={read.isPending} onClick={() => read.mutate([item.id])}>Mark read</button>}
+          </div>
+          <b>{item.stage === 'QUOTED' ? 'Outstanding quote' : 'Unanswered inquiry'} · <bdi>{item.guest}</bdi></b>
+          <small>Due {date.format(item.time)}</small>
+          <button type="button" onClick={() => navigate('#social-inquiry-' + item.threadkey)}>View follow-up</button>
+        </article>)}
         {[...unread, ...alerts.filter(item => item.read)].map(item => <article key={item.id} data-unread={!item.read}>
           <div className={styles.row}><strong>{item.reason === 'SCHEDULE_STAY' ? 'Stay promotion' : names[item.platform]}{item.type && ' · ' + item.type.toLowerCase()}</strong>
             {!item.read && <button type="button" disabled={read.isPending} onClick={() => read.mutate([item.id])}>Mark read</button>}

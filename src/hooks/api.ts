@@ -12,7 +12,7 @@ import type {
   CaptionRequest,
   SocialPlanRequest,
   SocialRecommendationRequest,
-  GuestInquiry, SaveInquiry, InboxSource, InboxRequest, InboxReply,
+  FollowupAction, GuestInquiry, SaveInquiry, InboxSource, InboxRequest, InboxReply,
   SaveSocialPlan,
   SaveSocialCampaign,
   SocialPost,
@@ -1188,7 +1188,7 @@ export function useInboxRecords(villaid: string) {
     queryFn: ({ signal }) => socialInboxApi.posts(villaid, signal),
   });
   const inquiries = useQuery({
-    ...shared, queryKey: ['social-inbox', villaid, ownerid, 'inquiries'],
+    ...shared, refetchInterval: 60_000, queryKey: ['social-inbox', villaid, ownerid, 'inquiries'],
     queryFn: ({ signal }) => socialInboxApi.inquiries(villaid, signal),
   });
   return { posts, inquiries };
@@ -1206,8 +1206,23 @@ export function useSaveInquiry(villaid: string) {
       client.setQueryData<GuestInquiry[]>(queryKey, old =>
         [saved, ...(old ?? []).filter(item => item.threadkey !== saved.threadkey)]);
       void client.invalidateQueries({ queryKey });
+      void client.invalidateQueries({ queryKey: ['social-health', villaid, ownerid] });
     },
     onError: () => { void client.invalidateQueries({ queryKey }); },
+  });
+}
+
+export function useInquiryFollowup(villaid: string) {
+  const client = useQueryClient();
+  const ownerid = authApi.getCurrentVillaAdminUser()?.id;
+  return useMutation({
+    mutationFn: ({ item, action }: { item: GuestInquiry; action: FollowupAction }) =>
+      socialInboxApi.followup(villaid, item, action),
+    retry: false,
+    onSettled: () => Promise.all([
+      client.invalidateQueries({ queryKey: ['social-inbox', villaid, ownerid, 'inquiries'] }),
+      client.invalidateQueries({ queryKey: ['social-health', villaid, ownerid] }),
+    ]),
   });
 }
 
@@ -1224,6 +1239,8 @@ export function useSocialInbox(villaid: string, sources: InboxSource[]) {
 }
 
 export function useInboxReply(villaid: string) {
+  const client = useQueryClient();
+  const ownerid = authApi.getCurrentVillaAdminUser()?.id;
   const quote = useMutation({
     mutationFn: ({ start, end }: { start: string; end: string }) => socialInboxApi.quote(villaid, start, end),
     retry: false, gcTime: 0, networkMode: 'always',
@@ -1234,6 +1251,10 @@ export function useInboxReply(villaid: string) {
   });
   const reply = useMutation({
     mutationFn: (request: InboxReply) => socialInboxApi.reply(villaid, request),
+    onSuccess: () => Promise.all([
+      client.invalidateQueries({ queryKey: ['social-inbox', villaid, ownerid, 'inquiries'] }),
+      client.invalidateQueries({ queryKey: ['social-health', villaid, ownerid] }),
+    ]),
     retry: false, gcTime: 0, networkMode: 'always',
   });
   return { quote, suggest, reply };

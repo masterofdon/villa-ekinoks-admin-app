@@ -106,6 +106,7 @@ function errorText(error: unknown, fallback: string) {
 function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
   villaid: string; accounts: SocialPosts; refreshPosts: () => void;
 }) {
+  const [inquiryTarget, setInquiryTarget] = useState<{ id: string; sequence: number }>();
   const [report, setReport] = useState<RecommendationReport>();
   const [suggestion, setSuggestion] = useState<PlannerSuggestion>();
   const [section, setSection] = useState<typeof sections[number]['name']>('Create post');
@@ -283,6 +284,13 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
       showEditor();
       return;
     }
+    const inquiry = /^#social-inquiry-([a-f0-9]{64})$/.exec(hash);
+    if (inquiry) {
+      setInquiryTarget(previous => ({ id: inquiry[1], sequence: (previous?.sequence ?? 0) + 1 }));
+      setSection('Inbox');
+      navigation.current?.scrollIntoView({ block: 'start' });
+      return;
+    }
     const match = /^#social-(calendar|history)-(\d{1,15})-([a-f0-9-]{36})$/i.exec(hash);
     if (!match) return;
     campaigns.setFilter('');
@@ -387,6 +395,7 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
             if (name === 'Campaigns') void campaigns.list.refetch();
             drafts.clearError();
             setTarget(undefined);
+            setInquiryTarget(undefined);
             setSection(name);
           }}>
           <Icon size={16} /> {name}{name === 'Create post' && drafts.dirty && <span aria-label="Unsaved edits">•</span>}
@@ -415,8 +424,8 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
           suggestion={suggestion} clearSuggestion={() => setSuggestion(undefined)}
           drafts={drafts.list.data} onEdit={editDraft} opening={drafts.busy} openError={drafts.error} />
       </div>
-      {section === 'Inbox' && <SocialInbox key={JSON.stringify([accounts.instagramid, accounts.facebookid])}
-        villaid={villaid} accounts={accounts} />}
+      {section === 'Inbox' && <SocialInbox key={JSON.stringify([accounts.instagramid, accounts.facebookid, inquiryTarget])}
+        villaid={villaid} accounts={accounts} initialInquiry={inquiryTarget?.id} />}
       {section === 'Analytics' && <SocialAnalytics villaid={villaid} accounts={accounts}
         report={report} onReport={setReport} onPlan={idea => {
           setSuggestion(idea);

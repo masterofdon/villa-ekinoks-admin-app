@@ -20,9 +20,9 @@ function last(thread: InboxThread) {
   return thread.lines[thread.lines.length - 1];
 }
 
-export function SocialInbox({ villaid, accounts }: { villaid: string; accounts: SocialPosts }) {
+export function SocialInbox({ villaid, accounts, initialInquiry }: { villaid: string; accounts: SocialPosts; initialInquiry?: string }) {
   const { posts, inquiries } = useInboxRecords(villaid);
-  const [tracking, setTracking] = useState(false);
+  const [tracking, setTracking] = useState(!!initialInquiry);
   const [origin, setOrigin] = useState('');
   const [platform, setPlatform] = useState<SocialPlatform | ''>('');
   const [kind, setKind] = useState('');
@@ -126,7 +126,7 @@ export function SocialInbox({ villaid, accounts }: { villaid: string; accounts: 
     {inquiries.isError && <div role="alert" className={styles.warning}>Could not refresh guest inquiries. Refresh to try again.</div>}
     {notice && <div role="status" className={styles.notice}>{notice}</div>}
     {tracking && inquiries.isPending && <small role="status">Loading inquiries…</small>}
-    {tracking && inquiries.data && <GuestInquiries villaid={villaid} items={inquiries.data} rows={sorted} open={setActive} />}
+    {tracking && inquiries.data && <GuestInquiries initialInquiry={initialInquiry} villaid={villaid} items={inquiries.data} rows={sorted} open={setActive} />}
     {!tracking && <>
       <div className={styles.filters}>
         <select aria-label="Inbox channel" value={platform} onChange={e => setPlatform(e.target.value as SocialPlatform | '')}>
