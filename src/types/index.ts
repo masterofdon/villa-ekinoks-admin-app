@@ -941,7 +941,10 @@ export type InboxPost = {
 };
 export type InquiryStage = 'NEW' | 'CONTACTED' | 'QUOTED' | 'BOOKED' | 'LOST';
 export type FollowupAction = 'SNOOZE' | 'COMPLETE';
+export type InquiryReservation = { id: string; bookingcode: string; guest: string; startdate: string; enddate: string };
+export type InquiryChannel = { platform: SocialPlatform; inquiries: number; quoted: number; reservations: number };
 export type GuestInquiry = {
+  bookingid?: string | null;
   followupat?: number | null;
   threadkey: string;
   version: number;

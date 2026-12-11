@@ -1,11 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { Modal } from 'antd';
 import { ChevronRight, Globe2, LockKeyhole } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { useInquiryFollowup, useSaveInquiry } from '@/hooks/api';
-import type { GuestInquiry, InquiryStage, SocialStay } from '@/types';
+import { useInquiryFollowup, useInquiryReservations, useSaveInquiry } from '@/hooks/api';
+import type { GuestInquiry, InquiryReservation, InquiryStage, SocialStay } from '@/types';
 import { inboxError, type InboxRow } from './inboxHelpers';
 import { villaTime } from './PublishingSchedule';
 import styles from './SocialInbox.module.css';
@@ -22,6 +23,52 @@ export function inquiryDate(date?: string | null) {
 function origin(item: GuestInquiry) {
   const name = item.platform === 'INSTAGRAM' ? 'Instagram' : 'Facebook';
   return name + (item.postid ? item.postid.startsWith('direct-') ? ' · Direct post comment' : ' · Panel post comment' : ' · Private message');
+}
+
+type ReservationLink = { id?: string | null; bookingcode: string; guest?: string; startdate?: string; enddate?: string };
+
+function ReservationPicker({ villaid, value, onChange }: {
+  villaid: string; value?: ReservationLink; onChange: (value?: InquiryReservation) => void;
+}) {
+  const [query, setQuery] = useState('');
+  const [term, setTerm] = useState('');
+  const search = useInquiryReservations(villaid, term);
+  const input = query.trim();
+  const matches = term && term === input;
+  function choose(reservation?: InquiryReservation) {
+    onChange(reservation);
+    setQuery('');
+    setTerm('');
+  }
+  return <div className={styles.reservation}>
+    {value ? <>
+      <div><strong>Selected reservation · {value.bookingcode}</strong>
+        {value.startdate && <small>{value.guest || 'Guest name unavailable'} · {inquiryDate(value.startdate)} → {inquiryDate(value.enddate)}</small>}
+      </div>
+      <div className={styles.actions}>
+        {value.id && <Link href={'/bookings/' + encodeURIComponent(value.id)} target="_blank" rel="noopener noreferrer">View reservation</Link>}
+        <Button type="button" size="sm" variant="outline" onClick={() => choose()}>Remove selection</Button>
+      </div>
+    </> : <>
+      <label>Find a reservation (optional)
+        <input type="search" maxLength={100} value={query} placeholder="Guest name or booking code"
+          onChange={event => setQuery(event.target.value)} onKeyDown={event => {
+            if (event.key === 'Enter') { event.preventDefault(); if (input.length >= 2) setTerm(input); }
+          }} />
+      </label>
+      <Button type="button" size="sm" variant="outline" disabled={input.length < 2}
+        onClick={() => setTerm(input)}>Search reservations</Button>
+      {matches && (search.isError ? <small role="alert">Could not load reservations. <button type="button" onClick={() => void search.refetch()}>Retry</button></small>
+        : search.isPending ? <small role="status">Searching reservations…</small>
+        : !search.data?.length ? <small role="status">No confirmed or completed reservation matches this search.</small>
+        : <><div className={styles.reservationResults} aria-label="Matching reservations">
+          {search.data.map(row => <button type="button" key={row.id} onClick={() => choose(row)}>
+            <strong>{row.guest || 'Guest name unavailable'} · {row.bookingcode}</strong>
+            <small>{inquiryDate(row.startdate)} → {inquiryDate(row.enddate)}</small>
+          </button>)}
+        </div>{search.data.length === 20 && <small>Showing 20 matches. Refine the name or booking code to narrow the results.</small>}</>)}
+    </>}
+  </div>;
 }
 
 type EditorProps = {
@@ -41,7 +88,8 @@ export function InquiryEditor({ villaid, item, row, stay, onSaved }: EditorProps
   const [notes, setNotes] = useState(item?.notes ?? '');
   const [start, setStart] = useState(inquiryDate(item?.startdate));
   const [end, setEnd] = useState(inquiryDate(item?.enddate));
-  const [code, setCode] = useState(item?.bookingcode ?? '');
+  const [reservation, setReservation] = useState<ReservationLink | undefined>(
+    item?.bookingcode ? { id: item.bookingid, bookingcode: item.bookingcode } : undefined);
   const [saved, setSaved] = useState(false);
   const stale = item != null && item.version !== original?.version && !save.isPending;
   const invalid = !!start !== !!end || (!!start && end <= start);
@@ -64,10 +112,9 @@ export function InquiryEditor({ villaid, item, row, stay, onSaved }: EditorProps
       setEnd(inquiryDate(stay.enddate));
       setSaved(false);
     }}>Use dates from checked stay</Button>}
-    {stage === 'BOOKED' ? <label>Booking code (optional)
-      <input maxLength={100} value={code} onChange={event => setCode(event.target.value.trim())} />
-      <small>Check the guest matches. Only confirmed or completed bookings at this villa can be linked.</small>
-    </label> : original?.bookingcode && <small>Saving this stage removes the link to {original.bookingcode}. The reservation stays unchanged.</small>}
+    {stage === 'BOOKED' ? <ReservationPicker villaid={villaid} value={reservation} onChange={choice => {
+      setReservation(choice); setSaved(false);
+    }} /> : original?.bookingcode && <small>Saving this stage removes the link to {original.bookingcode}. The reservation stays unchanged.</small>}
     <label>Private notes<textarea rows={3} maxLength={2000} dir="auto" value={notes} placeholder="Guest preferences or next steps"
       onChange={event => setNotes(event.target.value)} /></label>
     <small>Visible only to the villa owner. Saving won’t send a message or reserve dates.</small>
@@ -81,11 +128,12 @@ export function InquiryEditor({ villaid, item, row, stay, onSaved }: EditorProps
         save.mutate({
           threadkey, platform, postid: original?.postid ?? row?.source.postid, version: original?.version,
           after: original ? undefined : row?.source.after, revision: original ? undefined : row?.thread.revision,
-          guest: guest.trim(), stage, notes: notes.trim(), bookingcode: stage === 'BOOKED' && code ? code : null,
+          guest: guest.trim(), stage, notes: notes.trim(), bookingcode: stage === 'BOOKED' ? reservation?.bookingcode : null,
+          bookingid: stage === 'BOOKED' ? reservation?.id : null,
           startdate: start.replace(/-/g, '') || null, enddate: end.replace(/-/g, '') || null,
         }, { onSuccess: record => {
           setOriginal(record);
-          setCode(record.bookingcode ?? '');
+          setReservation(record.bookingcode ? { ...reservation, bookingcode: record.bookingcode, id: record.bookingid } : undefined);
           setSaved(true);
           onSaved?.();
         } });

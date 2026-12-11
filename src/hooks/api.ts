@@ -1194,6 +1194,25 @@ export function useInboxRecords(villaid: string) {
   return { posts, inquiries };
 }
 
+export function useInquiryReservations(villaid: string, term: string) {
+  const ownerid = authApi.getCurrentVillaAdminUser()?.id;
+  return useQuery({
+    queryKey: ['inquiry-reservations', villaid, ownerid, term],
+    queryFn: ({ signal }) => socialInboxApi.reservations(villaid, term, signal),
+    enabled: !!villaid && !!ownerid && authApi.isAuthenticated() && term.length >= 2,
+    retry: false, gcTime: 0,
+  });
+}
+
+export function useInquiryComparison(villaid: string, from: number, until: number) {
+  const ownerid = authApi.getCurrentVillaAdminUser()?.id;
+  return useQuery({
+    queryKey: ['inquiry-comparison', villaid, ownerid, from, until],
+    queryFn: ({ signal }) => socialInboxApi.comparison(villaid, from, until, signal),
+    enabled: !!villaid && !!ownerid && authApi.isAuthenticated(), retry: false,
+  });
+}
+
 export function useSaveInquiry(villaid: string) {
   const client = useQueryClient();
   const ownerid = authApi.getCurrentVillaAdminUser()?.id;
@@ -1205,6 +1224,7 @@ export function useSaveInquiry(villaid: string) {
       await client.cancelQueries({ queryKey });
       client.setQueryData<GuestInquiry[]>(queryKey, old =>
         [saved, ...(old ?? []).filter(item => item.threadkey !== saved.threadkey)]);
+      void client.invalidateQueries({ queryKey: ['inquiry-comparison', villaid, ownerid] });
       void client.invalidateQueries({ queryKey });
       void client.invalidateQueries({ queryKey: ['social-health', villaid, ownerid] });
     },
@@ -1252,6 +1272,7 @@ export function useInboxReply(villaid: string) {
   const reply = useMutation({
     mutationFn: (request: InboxReply) => socialInboxApi.reply(villaid, request),
     onSuccess: () => Promise.all([
+      client.invalidateQueries({ queryKey: ['inquiry-comparison', villaid, ownerid] }),
       client.invalidateQueries({ queryKey: ['social-inbox', villaid, ownerid, 'inquiries'] }),
       client.invalidateQueries({ queryKey: ['social-health', villaid, ownerid] }),
     ]),

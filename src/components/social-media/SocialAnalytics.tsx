@@ -8,7 +8,7 @@ import utc from 'dayjs/plugin/utc';
 import { BarChart3, Clapperboard, Facebook, Film, ImageIcon, Instagram, RefreshCw, Type } from 'lucide-react';
 import { Card, CardContent, CardTitle } from '@/components/ui';
 import { Button } from '@/components/ui/Button';
-import { useDirectSocialPosts, usePostingTimes, useSocialAnalytics, useSocialConversions, useSocialInsights } from '@/hooks/api';
+import { useDirectSocialPosts, useInquiryComparison, usePostingTimes, useSocialAnalytics, useSocialConversions, useSocialInsights } from '@/hooks/api';
 import { villaTimeZone } from '@/lib/date-utils';
 import type { PlannerSuggestion, SocialInsightIssue, SocialPosts } from '@/types';
 import { directRows, engagement, formats, publications, ranked, sortLabels, total } from './analyticsMetrics';
@@ -62,6 +62,27 @@ function Summary({ rows }: { rows: PerformanceRow[] }) {
     <small>Each channel counts separately. Views include plays and vary by format. Reach can count a person across multiple posts.
       Engagement rate divides total likes or reactions and comments by total reach, using only rows with all three counts and positive reach.</small>
   </>;
+}
+
+function InquiryComparison({ query, channel }: { query: ReturnType<typeof useInquiryComparison>; channel: string }) {
+  const rows = query.data?.filter(row => !channel || row.platform === channel);
+  return <Card><CardContent className={styles.panel}>
+    <CardTitle>Inquiry-to-booking comparison</CardTitle>
+    <small>Includes guest inquiries first tracked in the selected period and channel, across all campaigns, post formats and private messages.</small>
+    {query.isError && <p role="alert">Could not refresh inquiry totals. <button className={styles.growth} onClick={() => void query.refetch()}>Retry</button></p>}
+    {query.isPending && <p role="status">Loading inquiry totals…</p>}
+    {rows && <div className={styles.scroll} role="region" aria-label="Inquiry outcomes by channel" tabIndex={0}>
+      <table><thead><tr>{['Channel', 'Inquiries', 'Quoted', 'Linked reservations', 'Booking rate'].map(label =>
+        <th key={label} scope="col">{label}</th>)}</tr></thead>
+        <tbody>{rows.map(row => <tr key={row.platform}><th scope="row">{channels[row.platform]}</th>
+          <td data-label="Inquiries">{number.format(row.inquiries)}</td><td data-label="Quoted">{number.format(row.quoted)}</td>
+          <td data-label="Linked reservations">{number.format(row.reservations)}</td>
+          <td data-label="Booking rate">{row.inquiries ? percent.format(row.reservations / row.inquiries) : '—'}</td>
+        </tr>)}</tbody></table>
+    </div>}
+    <small>Booking rate is linked reservations divided by inquiries. Each confirmed or completed stay counts once, under its earliest linked inquiry.
+      Quotes remain counted after an inquiry changes stage. Earlier quote history may be incomplete.</small>
+  </CardContent></Card>;
 }
 
 function ReachComparison({ rows, by }: { rows: PerformanceRow[]; by: 'channel' | 'format' }) {
@@ -210,6 +231,7 @@ export function SocialAnalytics({ villaid, accounts, onPlan, report, onReport }:
   const loadingDirect = feeds.some(({ query }) => query.isFetching);
   const posts = useSocialAnalytics(villaid, from, until);
   const times = usePostingTimes(villaid);
+  const comparison = useInquiryComparison(villaid, from, until);
   const conversions = useSocialConversions(villaid, from, until);
   const fallback = includePanel && !posts.data && posts.isError;
   const scoped = (posts.data ?? (fallback ? accounts.posts : [])).filter(post => matchesCampaign(post, filter));
@@ -235,6 +257,7 @@ export function SocialAnalytics({ villaid, accounts, onPlan, report, onReport }:
     void posts.refetch();
     void times.refetch();
     void conversions.refetch();
+    void comparison.refetch();
     for (const query of queries) void query.refetch();
   }
 
@@ -243,7 +266,7 @@ export function SocialAnalytics({ villaid, accounts, onPlan, report, onReport }:
       <div className={styles.heading}>
         <div><CardTitle>Performance analytics</CardTitle>
           <small>{start.format('D MMM YYYY')} – {end.subtract(1, 'day').format('D MMM YYYY')} · Istanbul</small></div>
-        <Button type="button" variant="outline" size="sm" onClick={refresh} disabled={loadingDirect || posts.isFetching || conversions.isFetching || pending > 0}>
+        <Button type="button" variant="outline" size="sm" onClick={refresh} disabled={loadingDirect || posts.isFetching || conversions.isFetching || comparison.isFetching || pending > 0}>
           <RefreshCw size={14} /> Refresh
         </Button>
       </div>
@@ -301,6 +324,7 @@ export function SocialAnalytics({ villaid, accounts, onPlan, report, onReport }:
             'Last checked ' + villaTime(lastCheck) + ' · Results may be cached for one minute.'}</small>}
         </>}
     </CardContent></Card>
+    <InquiryComparison query={comparison} channel={channel} />
     {includePanel && <>
       {origin === '' && <small>AI recommendations and booking conversions use admin panel posts only.</small>}
       <PerformanceRecommendations key={JSON.stringify([villaid, from, until, channel, format, filter])}
