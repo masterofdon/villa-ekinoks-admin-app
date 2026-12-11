@@ -1,5 +1,4 @@
-import { channelFeedsApi, groceryCatalogApi } from '@/lib/services';
-import type { Resource } from '@/types/groceries';
+import { channelFeedsApi } from '@/lib/services';
 import type { MinimumNightsUpdate } from '@/lib/services';
 import { useEffect } from 'react';
 import { socialCampaignsApi, socialInboxApi, socialCaptionsApi, socialDraftsApi, socialMusicApi, socialHealthApi, socialStudioApi, socialTemplatesApi } from '@/lib/services';
@@ -155,42 +154,6 @@ export const useCurrentUser = () => {
     retry: false,
   });
 };
-
-// The Ekinoks master catalog is shared across villas. Scope cached records to the signed-in administrator.
-export function useCatalogAccess() {
-  const { data: user } = useCurrentUser();
-  return useQuery({
-    queryKey: ['grocery-catalog-access', user?.id],
-    queryFn: groceryCatalogApi.access,
-    enabled: !!user?.id,
-    retry: false,
-  });
-}
-
-export function useCatalogList<R extends Resource>(admin: string, resource: R) {
-  return useQuery({
-    queryKey: ['grocery-catalog', admin, resource],
-    queryFn: ({ signal }) => groceryCatalogApi.list(resource, signal),
-    retry: false,
-  });
-}
-
-export function useCatalogHistory(admin: string, resource: Resource, id: string) {
-  return useQuery({
-    queryKey: ['grocery-catalog', admin, resource, id, 'history'],
-    queryFn: () => groceryCatalogApi.history(resource, id),
-  });
-}
-
-export function useSaveCatalogRecord(admin: string) {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: groceryCatalogApi.save,
-    onSettled: async (_, __, change) => {
-      await client.invalidateQueries({ queryKey: ['grocery-catalog', admin, change.resource] });
-    },
-  });
-}
 
 // Dashboard hooks
 export const useDashboardStats = () => {
