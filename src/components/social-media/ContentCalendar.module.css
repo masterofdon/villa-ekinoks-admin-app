@@ -11,6 +11,9 @@
 .switch { gap: 2px; border-radius: 9px; background: var(--wash); padding: 3px; }
 .switch button { padding: 6px 13px; font-size: 13px; font-weight: 550; color: var(--subtle); border-radius: 6px; }
 .switch button[aria-pressed="true"] { color: var(--olive-dark); background: white; box-shadow: 0 1px 3px #17261920; }
+.outcomes { display: grid; gap: 8px; overflow-x: auto; }
+.outcomes table { border-collapse: collapse; font-size: 13px; }
+.outcomes th, .outcomes td { text-align: start; padding: 6px; border-bottom: 1px solid var(--line); }
 .layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(170px, 18%); gap: 16px; align-items: start; }
 .grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 12px; }
 .weekday { display: grid; place-items: center; font-size: 12px; font-weight: 600; background: var(--wash); color: var(--subtle); padding: 10px 0; }

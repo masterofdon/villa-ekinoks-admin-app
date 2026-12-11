@@ -8,7 +8,7 @@ import dayjs from 'dayjs';
 import { Archive, ArchiveRestore, CalendarDays, Megaphone, Pencil, Plus, RefreshCw } from 'lucide-react';
 import { Card, CardContent, CardTitle } from '@/components/ui';
 import { Button } from '@/components/ui/Button';
-import { useSocialCampaigns } from '@/hooks/api';
+import { usePostOutcomes, useSocialCampaigns } from '@/hooks/api';
 import type { SocialCampaign, SocialPost } from '@/types';
 import styles from './SocialCampaigns.module.css';
 
@@ -163,11 +163,13 @@ export function PostCampaign({ post, close }: { post: SocialPost; close: () => v
 }
 
 type ManagerProps = {
+  villaid: string;
   create: (id: string) => void;
   open: (section: 'Calendar' | 'History' | 'Analytics', campaign: SocialCampaign) => void;
 };
 
-export function CampaignManager({ create, open }: ManagerProps) {
+export function CampaignManager({ villaid, create, open }: ManagerProps) {
+  const outcomes = usePostOutcomes(villaid);
   const { list, save } = useCampaigns();
   const [editing, setEditing] = useState<SocialCampaign | 'new'>();
   const [archived, setArchived] = useState(false);
@@ -182,10 +184,10 @@ export function CampaignManager({ create, open }: ManagerProps) {
   return <Card><CardContent className={styles.panel}>
     <div className={styles.header}>
       <div><CardTitle>Content campaigns</CardTitle>
-        <small>Group posts around a goal. Counts cover all dates and each published post counts once.</small></div>
+        <small>Counts cover all dates. Inquiries, quotes and bookings follow each post’s current campaign. Each reservation counts once.</small></div>
       <div className={styles.actions}>
-        <Button size="sm" variant="outline" aria-label="Refresh campaigns" disabled={list.isFetching || save.isPending}
-          onClick={() => { save.reset(); void list.refetch(); }}><RefreshCw size={14} /></Button>
+        <Button size="sm" variant="outline" aria-label="Refresh campaigns" disabled={list.isFetching || outcomes.isFetching || save.isPending}
+          onClick={() => { save.reset(); void list.refetch(); void outcomes.refetch(); }}><RefreshCw size={14} /></Button>
         <Button size="sm" disabled={save.isPending} onClick={() => { save.reset(); setEditing('new'); }}>
           <Plus size={14} /> New campaign
         </Button>
@@ -206,6 +208,7 @@ export function CampaignManager({ create, open }: ManagerProps) {
       <div className={styles.empty}><Megaphone size={24} />
         {search.trim() ? 'No matching campaigns.' : archived ? 'No archived campaigns.' : 'Create a campaign to group drafts, scheduled posts and results.'}
       </div>}
+    {outcomes.isError && <p role="alert" className={styles.error}>Could not refresh campaign outcomes. Use Refresh campaigns to retry.</p>}
     <div className={styles.grid}>
       {visible.map(campaign => <article key={campaign.id} className={styles.card}>
         <div>
@@ -215,6 +218,8 @@ export function CampaignManager({ create, open }: ManagerProps) {
         {campaign.goal && <p dir="auto">{campaign.goal}</p>}
         <dl>{(['drafts', 'scheduled', 'published'] as const).map(key =>
           <div key={key}><dt>{key}</dt><dd>{campaign[key]}</dd></div>)}</dl>
+        <dl aria-label={'Lifetime outcomes for ' + campaign.name}>{(['inquiries', 'quoted', 'bookings'] as const).map(key =>
+          <div key={key}><dt>{key}</dt><dd>{outcomes.data ? outcomes.data.campaigns.get(campaign.id)?.[key] ?? 0 : '—'}</dd></div>)}</dl>
         <div className={styles.links}>
           {!archived && <Button size="sm" onClick={() => create(campaign.id)}><Plus size={14} /> Create post</Button>}
           {(['Calendar', 'History', 'Analytics'] as const).map(section =>

@@ -413,7 +413,7 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
           setSection('Calendar');
         }}>Review in calendar</Button>
       </div>)}
-      {section === 'Campaigns' && <CampaignManager create={id => startOn(null, id)} open={(target, campaign) => {
+      {section === 'Campaigns' && <CampaignManager villaid={villaid} create={id => startOn(null, id)} open={(target, campaign) => {
         campaigns.setFilter(campaign.id);
         setSection(target);
         navigation.current?.scrollIntoView({ block: 'start' });

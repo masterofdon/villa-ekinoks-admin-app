@@ -12,7 +12,7 @@ import type {
   CaptionRequest,
   SocialPlanRequest,
   SocialRecommendationRequest,
-  FollowupAction, GuestInquiry, SaveInquiry, InboxSource, InboxRequest, InboxReply,
+  OutcomeCounts, SocialPostOutcome, FollowupAction, GuestInquiry, SaveInquiry, InboxSource, InboxRequest, InboxReply,
   SaveSocialPlan,
   SaveSocialCampaign,
   SocialPost,
@@ -1204,6 +1204,31 @@ export function useInquiryReservations(villaid: string, term: string) {
   });
 }
 
+function indexPostOutcomes(rows: SocialPostOutcome[]) {
+  const posts = new Map<string, OutcomeCounts>();
+  const campaigns = new Map<string, OutcomeCounts>();
+  for (const row of rows) {
+    posts.set(row.platform + '/' + row.postid, row);
+    if (row.campaignid) {
+      const total = campaigns.get(row.campaignid) ?? { inquiries: 0, quoted: 0, bookings: 0 };
+      total.inquiries += row.inquiries;
+      total.quoted += row.quoted;
+      total.bookings += row.bookings;
+      campaigns.set(row.campaignid, total);
+    }
+  }
+  return { posts, campaigns };
+}
+
+export function usePostOutcomes(villaid: string) {
+  const ownerid = authApi.getCurrentVillaAdminUser()?.id;
+  return useQuery({
+    queryKey: ['social-posts', villaid, ownerid, 'outcomes'],
+    queryFn: ({ signal }) => socialInboxApi.postOutcomes(villaid, signal),
+    select: indexPostOutcomes, enabled: !!villaid && !!ownerid && authApi.isAuthenticated(), retry: false,
+  });
+}
+
 export function useInquiryComparison(villaid: string, from: number, until: number) {
   const ownerid = authApi.getCurrentVillaAdminUser()?.id;
   return useQuery({
@@ -1225,6 +1250,7 @@ export function useSaveInquiry(villaid: string) {
       client.setQueryData<GuestInquiry[]>(queryKey, old =>
         [saved, ...(old ?? []).filter(item => item.threadkey !== saved.threadkey)]);
       void client.invalidateQueries({ queryKey: ['inquiry-comparison', villaid, ownerid] });
+      void client.invalidateQueries({ queryKey: ['social-posts', villaid, ownerid, 'outcomes'] });
       void client.invalidateQueries({ queryKey });
       void client.invalidateQueries({ queryKey: ['social-health', villaid, ownerid] });
     },
@@ -1273,6 +1299,7 @@ export function useInboxReply(villaid: string) {
     mutationFn: (request: InboxReply) => socialInboxApi.reply(villaid, request),
     onSuccess: () => Promise.all([
       client.invalidateQueries({ queryKey: ['inquiry-comparison', villaid, ownerid] }),
+      client.invalidateQueries({ queryKey: ['social-posts', villaid, ownerid, 'outcomes'] }),
       client.invalidateQueries({ queryKey: ['social-inbox', villaid, ownerid, 'inquiries'] }),
       client.invalidateQueries({ queryKey: ['social-health', villaid, ownerid] }),
     ]),

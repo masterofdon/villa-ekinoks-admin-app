@@ -1,4 +1,4 @@
-import type { DirectSocialPost, SocialCaptions, SocialInsights, SocialPlatform, SocialPost, SocialPostType } from '@/types';
+import type { OutcomeCounts, DirectSocialPost, SocialCaptions, SocialInsights, SocialPlatform, SocialPost, SocialPostType } from '@/types';
 
 export const formats = ['Photo', 'Carousel', 'Reel', 'Video', 'Text'] as const;
 type Format = typeof formats[number];
@@ -65,12 +65,14 @@ export function engagement(rows: { metrics?: Pick<SocialInsights, 'reactions' | 
   return { value: reach ? actions / reach : null, count };
 }
 
-export const sortLabels = { time: 'Most recent', reach: 'Highest reach', views: 'Most views', rate: 'Highest engagement rate' };
+export const sortLabels = { time: 'Most recent', reach: 'Highest reach', views: 'Most views', rate: 'Highest engagement rate',
+  inquiries: 'Most inquiries', bookings: 'Most bookings' };
 export type Sort = keyof typeof sortLabels;
 
-export function ranked(rows: PerformanceRow[], sort: Sort) {
+export function ranked(rows: PerformanceRow[], sort: Sort, outcomes?: Map<string, OutcomeCounts>) {
   const score = (row: PerformanceRow) => {
     if (sort === 'time') return row.time;
+    if (sort === 'inquiries' || sort === 'bookings') return outcomes?.get(row.platform + '/' + row.id)?.[sort] ?? 0;
     return (sort === 'rate' ? engagement([row]).value : row.metrics?.[sort]) ?? -1;
   };
   return [...rows].sort((a, b) => score(b) - score(a) || b.time - a.time);

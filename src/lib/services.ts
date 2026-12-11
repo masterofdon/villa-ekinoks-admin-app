@@ -9,7 +9,7 @@ import type {
   CaptionRequest,
   SocialPlanRequest,
   SocialRecommendationRequest,
-  InquiryChannel, InquiryReservation, FollowupAction, GuestInquiry, SaveInquiry, InboxPost, InboxSource, InboxPage, InboxRequest, InboxQuote, InboxReply,
+  SocialPostOutcome, InquiryChannel, InquiryReservation, FollowupAction, GuestInquiry, SaveInquiry, InboxPost, InboxSource, InboxPage, InboxRequest, InboxQuote, InboxReply,
   SocialRecommendations,
   SocialPlanIdea,
   SaveSocialPlan,
@@ -1109,6 +1109,11 @@ export const socialAccountsApi = {
 };
 
 export const socialInboxApi = {
+  postOutcomes: async (villaid: string, signal: AbortSignal) => {
+    const { data } = await api.get<GenericApiResponse<SocialPostOutcome[]>>('/social-inbox/inquiries/post-outcomes',
+      { params: { villaid }, signal });
+    return data.object;
+  },
   reservations: async (villaid: string, query: string, signal: AbortSignal) => {
     const { data } = await api.get<GenericApiResponse<InquiryReservation[]>>('/social-inbox/inquiries/reservations',
       { params: { villaid, query }, signal });

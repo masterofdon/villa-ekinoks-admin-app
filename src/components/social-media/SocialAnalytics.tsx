@@ -8,7 +8,7 @@ import utc from 'dayjs/plugin/utc';
 import { BarChart3, Clapperboard, Facebook, Film, ImageIcon, Instagram, RefreshCw, Type } from 'lucide-react';
 import { Card, CardContent, CardTitle } from '@/components/ui';
 import { Button } from '@/components/ui/Button';
-import { useDirectSocialPosts, useInquiryComparison, usePostingTimes, useSocialAnalytics, useSocialConversions, useSocialInsights } from '@/hooks/api';
+import { useDirectSocialPosts, useInquiryComparison, usePostOutcomes, usePostingTimes, useSocialAnalytics, useSocialConversions, useSocialInsights } from '@/hooks/api';
 import { villaTimeZone } from '@/lib/date-utils';
 import type { PlannerSuggestion, SocialInsightIssue, SocialPosts } from '@/types';
 import { directRows, engagement, formats, publications, ranked, sortLabels, total } from './analyticsMetrics';
@@ -175,7 +175,9 @@ const columns = {
 };
 const fields = Object.keys(columns) as Array<keyof typeof columns>;
 
-function Breakdown({ rows, villaid }: { rows: PerformanceRow[]; villaid: string }) {
+function Breakdown({ rows, villaid, outcomes }: {
+  rows: PerformanceRow[]; villaid: string; outcomes: ReturnType<typeof usePostOutcomes>;
+}) {
   const [sort, setSort] = useState<Sort>('reach');
   const [selected, setSelected] = useState<string>();
   const active = rows.find(row => row.id + row.platform === selected);
@@ -188,15 +190,24 @@ function Breakdown({ rows, villaid }: { rows: PerformanceRow[]; villaid: string 
     </div>
     <div className={styles.scroll} role="region" aria-label="Post metrics" tabIndex={0}>
       <table>
-        <thead><tr>{['Post & channel', ...Object.values(columns), 'Engagement rate']
+        <thead><tr>{['Post & channel', ...Object.values(columns), 'Engagement rate', 'Inquiries', 'Quoted', 'Bookings']
           .map(name => <th key={name} scope="col">{name}</th>)}</tr></thead>
-        <tbody>{ranked(rows, sort).map(row => <tr key={row.id + row.platform}>
-          <th scope="row"><PostCell row={row} open={() => setSelected(row.id + row.platform)} /></th>
-          {fields.map(field => <td key={field} data-label={columns[field]}>{display(row.metrics?.[field])}</td>)}
-          <td data-label="Engagement rate">{display(engagement([row]).value, percent)}</td>
-        </tr>)}</tbody>
+        <tbody>{ranked(rows, sort, outcomes.data?.posts).map(row => {
+          const outcome = outcomes.data?.posts.get(row.platform + '/' + row.id);
+          return <tr key={row.id + row.platform}>
+            <th scope="row"><PostCell row={row} open={() => setSelected(row.id + row.platform)} /></th>
+            {fields.map(field => <td key={field} data-label={columns[field]}>{display(row.metrics?.[field])}</td>)}
+            <td data-label="Engagement rate">{display(engagement([row]).value, percent)}</td>
+            <td data-label="Inquiries">{outcomes.data ? display(outcome?.inquiries ?? 0) : '—'}</td>
+            <td data-label="Quoted">{outcomes.data ? display(outcome?.quoted ?? 0) : '—'}</td>
+            <td data-label="Bookings">{outcomes.data ? display(outcome?.bookings ?? 0) : '—'}</td>
+          </tr>;
+        })}</tbody>
       </table>
     </div>
+    {outcomes.isError && <p role="alert">Could not refresh post outcomes. <button className={styles.growth} onClick={() => void outcomes.refetch()}>Retry</button></p>}
+    <small>Inquiries and quotes are lifetime totals from tracked conversations on each post. Each confirmed or completed stay counts once,
+      under the earliest linked inquiry if it has a source post, otherwise under its qualifying paid website visit.</small>
     <small>“—” means the metric is unavailable or still loading. Saves are available for Instagram only. Shares and saves are excluded from the engagement rate.</small>
     {active && <PerformanceHistory villaid={villaid} row={active} close={() => setSelected(undefined)} />}
   </CardContent></Card>;
@@ -231,6 +242,7 @@ export function SocialAnalytics({ villaid, accounts, onPlan, report, onReport }:
   const loadingDirect = feeds.some(({ query }) => query.isFetching);
   const posts = useSocialAnalytics(villaid, from, until);
   const times = usePostingTimes(villaid);
+  const outcomes = usePostOutcomes(villaid);
   const comparison = useInquiryComparison(villaid, from, until);
   const conversions = useSocialConversions(villaid, from, until);
   const fallback = includePanel && !posts.data && posts.isError;
@@ -258,6 +270,7 @@ export function SocialAnalytics({ villaid, accounts, onPlan, report, onReport }:
     void times.refetch();
     void conversions.refetch();
     void comparison.refetch();
+    void outcomes.refetch();
     for (const query of queries) void query.refetch();
   }
 
@@ -270,7 +283,7 @@ export function SocialAnalytics({ villaid, accounts, onPlan, report, onReport }:
           <RefreshCw size={14} /> Refresh
         </Button>
       </div>
-      <small>Stories appear in booking conversions only. See History for delivery details.</small>
+      <small>Open a published Story in History to see its inquiry and booking outcomes.</small>
       <div className={styles.filters}>
         <div className={styles.period} role="group" aria-label="Publishing period">
           {[7, 30, 90].map(period => <button type="button" key={period} aria-pressed={period === days}
@@ -333,6 +346,6 @@ export function SocialAnalytics({ villaid, accounts, onPlan, report, onReport }:
       <SocialConversions query={conversions} channel={channel} format={format} />
     </>}
     {format !== 'Story' && <BestTimes query={times} source={origin} channel={channel} format={format} from={from} until={until} />}
-    {rows.length > 0 && <Breakdown rows={rows} villaid={villaid} />}
+    {rows.length > 0 && <Breakdown rows={rows} villaid={villaid} outcomes={outcomes} />}
   </section>;
 }

@@ -12,7 +12,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { ChevronLeft, ChevronRight, Clapperboard, Copy, Facebook, Film, ImageIcon, Instagram, Plus, RefreshCw, Type } from 'lucide-react';
 import { Card, CardContent, CardTitle } from '@/components/ui';
 import { Button } from '@/components/ui/Button';
-import { useConfirmDelivery, useSocialCalendar } from '@/hooks/api';
+import { useConfirmDelivery, usePostOutcomes, useSocialCalendar } from '@/hooks/api';
 import { villaTimeZone } from '@/lib/date-utils';
 import type { SavedSocialDraft, ScheduledPost, SocialPlatform, SocialPost, SocialPosts, SocialPostStatus } from '@/types';
 import { PostCaptions } from './PostCaptions';
@@ -182,6 +182,23 @@ function Day({ date, today, outside, busy, create, children }: {
       {!past && <Plus size={13} />}
     </button>
     {children}
+  </section>;
+}
+
+function PublishedOutcomes({ post, villaid }: { post: SocialPost; villaid: string }) {
+  const outcomes = usePostOutcomes(villaid);
+  const channels = (['INSTAGRAM', 'FACEBOOK'] as const).filter(platform =>
+    (platform === 'INSTAGRAM' ? post.instagramstatus : post.facebookstatus) === 'PUBLISHED');
+  return <section className={styles.outcomes} aria-label="Lifetime post outcomes">
+    <strong>Lifetime post outcomes</strong>
+    {outcomes.isError && <p role="alert">Could not refresh outcomes. <button type="button" onClick={() => void outcomes.refetch()}>Retry</button></p>}
+    {outcomes.isPending && <small role="status">Loading outcomes…</small>}
+    {outcomes.data && <table><thead><tr><th scope="col">Channel</th><th scope="col">Inquiries</th><th scope="col">Quoted</th><th scope="col">Bookings</th></tr></thead>
+      <tbody>{channels.map(platform => {
+        const row = outcomes.data.posts.get(platform + '/' + post.id);
+        return <tr key={platform}><th scope="row">{platform === 'INSTAGRAM' ? 'Instagram' : 'Facebook'}</th>
+          <td>{row?.inquiries ?? 0}</td><td>{row?.quoted ?? 0}</td><td>{row?.bookings ?? 0}</td></tr>;
+      })}</tbody></table>}
   </section>;
 }
 
@@ -391,6 +408,8 @@ export function ContentCalendar({ villaid, history, target, accounts, refreshPos
           confirm: platform => confirmDelivery(selectedPost, platform),
         }} />
         {confirmation.isError && <p role="alert" className={styles.error}>Could not confirm delivery. Close and refresh History before trying again.</p>}
+        {(selectedPost.instagramstatus === 'PUBLISHED' || selectedPost.facebookstatus === 'PUBLISHED') &&
+          <PublishedOutcomes villaid={villaid} post={selectedPost} />}
         <PostCampaign post={selectedPost} close={() => { setSelected(undefined); setNotice('Campaign updated.'); }} />
         {selectedPost.photos?.length ? <CarouselPreview urls={selectedPost.photos.map(photo => photo.imageurl)} />
           : (selectedPost.imageurl || selectedPost.videothumbnail) && <Image unoptimized alt="Post preview"
