@@ -104,9 +104,9 @@ const MiniMonth = React.memo(function MiniMonth({
               {!info.isClosed && !info.isBooked && info.price && (
                 <span className={styles.miniDayPrice}>{formatCompactPrice(info.price.amount)}</span>
               )}
-              <span className={styles.miniMinimum} aria-label={`Minimum stay in nights: ${info.minimumNights}`}>
+              {info.minimumNights !== undefined && <span className={styles.miniMinimum} aria-label={`Minimum stay in nights: ${info.minimumNights}`}>
                 {info.minimumNights}n
-              </span>
+              </span>}
             </div>
           );
         })}

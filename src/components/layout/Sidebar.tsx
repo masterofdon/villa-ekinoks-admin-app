@@ -8,7 +8,6 @@ import { X } from 'lucide-react';
 import clsx from 'clsx';
 import symbol from '../../../assets/logo/logo-symbol-color.svg';
 import logo from '../../../assets/logo/logo-wide-color.svg';
-import { useCatalogAccess } from '@/hooks/api';
 import { NAVIGATION } from './navigation';
 import styles from './Sidebar.module.css';
 
@@ -21,8 +20,6 @@ interface SidebarProps {
 
 export default function Sidebar({ expanded, onNavigate }: SidebarProps) {
   const pathname = usePathname();
-  const { data: canManageCatalog } = useCatalogAccess();
-  const navigation = NAVIGATION.filter(item => !item.systemOnly || canManageCatalog);
 
   function itemLink(item: typeof NAVIGATION[number]) {
     const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
@@ -46,11 +43,11 @@ export default function Sidebar({ expanded, onNavigate }: SidebarProps) {
         {groups.map(group => (
           <div key={group} className={styles.group}>
             {expanded && <p>{group}</p>}
-            {navigation.filter(item => item.group === group).map(itemLink)}
+            {NAVIGATION.filter(item => item.group === group).map(itemLink)}
           </div>
         ))}
       </nav>
-      <div className={styles.footer}>{navigation.filter(item => !item.group).map(itemLink)}</div>
+      <div className={styles.footer}>{NAVIGATION.filter(item => !item.group).map(itemLink)}</div>
     </aside>
   );
 }

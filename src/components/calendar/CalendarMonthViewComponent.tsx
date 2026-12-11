@@ -143,7 +143,7 @@ const CalendarMonthView: React.FC<CalendarMonthViewComponentProps> = ({
                 <div className={styles.div27}>
                   {isClosed ? (
                     <div className={styles.div28}>
-                      Closed
+                      {info.channel ? 'Blocked' : 'Closed'}
                     </div>
                   ) : isBooked ? (
                     <div className={styles.div29}>
@@ -156,9 +156,9 @@ const CalendarMonthView: React.FC<CalendarMonthViewComponentProps> = ({
                       </div>
                     </div>
                   ) : null}
-                  <span className={styles.minimum} aria-label={`Minimum stay in nights: ${info.minimumNights}`}>
+                  {info.minimumNights !== undefined && <span className={styles.minimum} aria-label={`Minimum stay in nights: ${info.minimumNights}`}>
                     Min {info.minimumNights}n
-                  </span>
+                  </span>}
                 </div>
               </div>
               {booking && span > 0 && (

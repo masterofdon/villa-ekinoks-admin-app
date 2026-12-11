@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { Drawer, Modal, Popconfirm, notification } from 'antd';
 import { isAxiosError } from 'axios';
-import dayjs, { type Dayjs } from 'dayjs';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { Input } from '@/components/ui';
@@ -12,39 +11,11 @@ import { CreateManualBookingDrawer } from '@/components/bookings/CreateManualBoo
 import { useChannelFeeds } from '@/hooks/api';
 import { authApi, channelFeedsApi } from '@/lib/services';
 import type { CalendarFocus } from '@/lib/calendar-utils';
-import type { ChannelBookingSource, ChannelFeed } from '@/types';
+import type { ChannelBookingSource } from '@/types';
 import { CalendarManagementPage } from './CalendarManagementPage';
 import styles from './ChannelCalendars.module.css';
 
 const channels = ['Booking.com', 'Airbnb', 'Vrbo'];
-const week = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
-function FeedMonth({ feed, month, changeMonth }: { feed: ChannelFeed; month: Dayjs; changeMonth: (month: Dayjs) => void }) {
-  const start = month.startOf('month');
-  const offset = (start.day() + 6) % 7;
-  const blocks = Object.values(feed.blocks);
-  return <section className={styles.month} aria-label={feed.channel + ' calendar'}>
-    <div className={styles.row}>
-      <Button variant="outline" aria-label="Previous month" onClick={() => changeMonth(month.subtract(1, 'month'))}>‹</Button>
-      <h2>{month.format('MMMM YYYY')}</h2>
-      <Button variant="outline" aria-label="Next month" onClick={() => changeMonth(month.add(1, 'month'))}>›</Button>
-      <Button variant="outline" onClick={() => changeMonth(dayjs())}>Today</Button>
-    </div>
-    <p role="status">{feed.failed && 'Refresh failed. Showing the saved calendar. '}Last refreshed {new Date(feed.refreshed).toLocaleString()}.</p>
-    <div className={styles.grid}>
-      {week.map(day => <strong key={day}>{day}</strong>)}
-      {Array.from({ length: offset }, (_, i) => <span key={'blank' + i} />)}
-      {Array.from({ length: start.daysInMonth() }, (_, i) => {
-        const date = start.date(i + 1).format('YYYY-MM-DD');
-        const blocked = blocks.some(block => block.arrival <= date && date < block.departure);
-        return <div key={date} className={blocked ? styles.blocked : styles.day}>
-          <time dateTime={date}>{i + 1}</time>{blocked && <small>Blocked</small>}
-        </div>;
-      })}
-    </div>
-  </section>;
-}
-
 export function ChannelCalendars({ review }: { review: boolean }) {
   const villaid = authApi.getCurrentVillaAdminUser()?.villa.id ?? '';
   return <VillaCalendars key={villaid} villaid={villaid} review={review} />;
@@ -61,7 +32,6 @@ function VillaCalendars({ villaid, review }: { villaid: string; review: boolean 
   const [url, setUrl] = useState('');
   const [source, setSource] = useState<ChannelBookingSource>();
   const [focus, setFocus] = useState<CalendarFocus>();
-  const month = focus ? dayjs().date(1).year(focus.year).month(focus.month) : dayjs();
   const feed = feeds.find(item => item.id === selected);
   const pending = feeds.flatMap(item => Object.entries(item.blocks)
     .filter(([, block]) => !block.reviewed)
@@ -86,8 +56,7 @@ function VillaCalendars({ villaid, review }: { villaid: string; review: boolean 
       <Button variant="outline" onClick={() => router.push('/calendar?review=1')}>Review blocks ({pending.length})</Button>
     </div>
     {query.isError && <p role="alert">Couldn’t load channel calendars. <button onClick={() => query.refetch()}>Retry</button></p>}
-    {feed ? <FeedMonth feed={feed} month={month} changeMonth={date => setFocus({ year: date.year(), month: date.month() })} />
-      : <CalendarManagementPage initialMonth={focus} onMonthChange={setFocus} />}
+    <CalendarManagementPage key={feed?.id ?? 'ekinoks'} feed={feed} initialMonth={focus} onMonthChange={setFocus} />
     <Modal open={manage} title="Calendar feeds" footer={null} onCancel={() => { setManage(false); setUrl(''); }}>
       <div className={styles.stack}>
         {query.isLoading && <p role="status">Loading connected calendars…</p>}

@@ -60,7 +60,7 @@ const ListMonthSection = React.memo(function ListMonthSection({
         const isUnselectable = isPast || info.isBooked;
         const isWeekend = date.getDay() === 0 || date.getDay() === 6;
 
-        const status = info.isBooked ? 'Booked' : info.isClosed ? 'Closed' : stay ? 'Checkout' : 'Available';
+        const status = info.isBooked ? 'Booked' : info.isClosed ? (info.channel ? 'Blocked' : 'Closed') : stay ? 'Checkout' : info.channel ? 'No block' : 'Available';
         const statusClass = info.isClosed ? styles.listStatusClosed :
           stay ? styles.listStatusBooked : styles.listStatusAvailable;
 
@@ -94,9 +94,9 @@ const ListMonthSection = React.memo(function ListMonthSection({
               {!info.isClosed && !info.isBooked && info.price
                 ? `${info.price.amount} ${info.price.currency}`
                 : ''}
-              <span className={styles.listMinimum}>
+              {info.minimumNights !== undefined && <span className={styles.listMinimum}>
                 Min {info.minimumNights} {info.minimumNights === 1 ? 'night' : 'nights'}
-              </span>
+              </span>}
             </div>
           </div>
         );

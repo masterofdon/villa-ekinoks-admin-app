@@ -1,4 +1,4 @@
-import type { Price, SimpleVillaBooking, VillaPricingWithVillaBooking } from '@/types';
+import type { ChannelFeed, Price, SimpleVillaBooking, VillaPricingWithVillaBooking } from '@/types';
 import { formatToYYYYMMDD, parseYYYYMMDD } from '@/lib/date-utils';
 
 export type CalendarViewMode = 'list' | 'month' | 'year';
@@ -28,12 +28,13 @@ export const addMonths = (focus: CalendarFocus, delta: number): CalendarFocus =>
 };
 
 export type DayInfo = {
+  channel?: string;
   // Booking occupying the night (check-in inclusive, checkout day exclusive)
   booking?: SimpleVillaBooking;
   // A departure and a new arrival can share the same date.
   checkout?: SimpleVillaBooking;
   price?: Price;
-  minimumNights: number;
+  minimumNights?: number;
   isBooked: boolean;
   isClosed: boolean;
 };
@@ -108,6 +109,38 @@ export const buildCalendarIndex = (
   };
 };
 
+export const buildChannelCalendarIndex = (feed: ChannelFeed): CalendarIndex => {
+  // Merge overlapping blocks and binary-search by checkout so large feeds stay cheap in year view.
+  const ranges: { start: string; end: string }[] = [];
+  for (const block of Object.values(feed.blocks).sort((a, b) => a.arrival.localeCompare(b.arrival))) {
+    const start = block.arrival.replace(/-/g, '');
+    const end = block.departure.replace(/-/g, '');
+    const last = ranges[ranges.length - 1];
+    if (last && start <= last.end) {
+      if (end > last.end) last.end = end;
+    } else {
+      ranges.push({ start, end });
+    }
+  }
+  return {
+    getDayInfo(date) {
+      const key = formatToYYYYMMDD(date);
+      let low = 0;
+      let high = ranges.length;
+      while (low < high) {
+        const mid = Math.floor((low + high) / 2);
+        if (ranges[mid].end <= key) low = mid + 1;
+        else high = mid;
+      }
+      return {
+        channel: feed.channel,
+        isBooked: false,
+        isClosed: low < ranges.length && ranges[low].start <= key
+      };
+    }
+  };
+};
+
 export const getGuestName = (booking: SimpleVillaBooking) => {
   const person = booking.inquiror?.personalinfo;
   return [person?.firstname?.trim(), person?.lastname?.trim()].filter(Boolean).join(' ') || 'Guest';
@@ -116,13 +149,14 @@ export const getGuestName = (booking: SimpleVillaBooking) => {
 export const getBookingLabel = (booking: SimpleVillaBooking) =>
   [getGuestName(booking), booking.origin?.trim()].filter(Boolean).join(' · ');
 
-export const getDayTitle = ({ booking, checkout, isClosed, price, minimumNights }: DayInfo) => {
+export const getDayTitle = ({ channel, booking, checkout, isClosed, price, minimumNights }: DayInfo) => {
+  if (channel) return channel + (isClosed ? ' · Blocked' : ' · No block reported');
   const details = [];
   if (checkout) details.push(`Checkout · ${getBookingLabel(checkout)}`);
   if (booking) details.push(`Booked · ${getBookingLabel(booking)}`);
   else if (isClosed) details.push('Closed');
   else if (price) details.push(`${price.amount} ${price.currency}`);
-  details.push(`Minimum stay · ${minimumNights} ${minimumNights === 1 ? 'night' : 'nights'}`);
+  if (minimumNights !== undefined) details.push(`Minimum stay · ${minimumNights} ${minimumNights === 1 ? 'night' : 'nights'}`);
   return details.join('\n');
 };
 

@@ -12,6 +12,7 @@ import type { CalendarScrollTarget } from '@/components/calendar/calendarViewTyp
 import {
   addMonths,
   buildCalendarIndex,
+  buildChannelCalendarIndex,
   CalendarFocus,
   clampSelectionEnd,
   isDateSelectable,
@@ -19,7 +20,7 @@ import {
   CalendarViewMode,
   MONTH_NAMES
 } from '@/lib/calendar-utils';
-import type { VillaAdminUser, VillaPricingWithVillaBooking } from '@/types';
+import type { ChannelFeed, VillaAdminUser, VillaPricingWithVillaBooking } from '@/types';
 import { useAllVillaBookings, useCurrentVillaPricing, useAuthState, useUpdateMinimumNights } from '@/hooks/api';
 import { notification } from 'antd';
 import Link from 'next/link';
@@ -153,12 +154,13 @@ function MinimumNightsForm({ villaId, saved, period, hasOverrides, fallback }: {
 
 interface CalendarManagementPageProps {
   initialPricing?: VillaPricingWithVillaBooking;
+  feed?: ChannelFeed;
   initialMonth?: CalendarFocus;
   onMonthChange?: (focus: CalendarFocus) => void;
 }
 
 export const CalendarManagementPage: React.FC<CalendarManagementPageProps> = ({
-  initialPricing, initialMonth, onMonthChange
+  initialPricing, initialMonth, onMonthChange, feed
 }) => {
   // The calendar always opens on the current date; only the view mode is remembered
   const [viewMode, setViewMode] = useState<CalendarViewMode>(readSavedViewMode);
@@ -206,8 +208,8 @@ export const CalendarManagementPage: React.FC<CalendarManagementPageProps> = ({
   const queryClient = useQueryClient();
   const pricing = initialPricing || pricingData;
   const calendarIndex = useMemo(
-    () => pricing ? buildCalendarIndex(pricing, bookings) : null,
-    [pricing, bookings]
+    () => feed ? buildChannelCalendarIndex(feed) : pricing ? buildCalendarIndex(pricing, bookings) : null,
+    [pricing, bookings, feed]
   );
 
   const setOrderedRange = (a: Date, b: Date) => {
@@ -275,6 +277,7 @@ export const CalendarManagementPage: React.FC<CalendarManagementPageProps> = ({
 
   // Handle pricing range update
   const handleSavePricingRange = async () => {
+    if (feed) return;
     if (!selectedStartDate || !selectedEndDate) {
       notification.warning({ message: 'Please select a date range first' });
       return;
@@ -379,7 +382,7 @@ export const CalendarManagementPage: React.FC<CalendarManagementPageProps> = ({
 
   // Pre-fill amount based on selected date range pricing
   useEffect(() => {
-    if (!selectedStartDate) return;
+    if (feed || !selectedStartDate) return;
 
     const endDate = selectedEndDate || selectedStartDate;
     const pricingRanges = pricing?.pricing?.pricingranges ?? [];
@@ -411,7 +414,7 @@ export const CalendarManagementPage: React.FC<CalendarManagementPageProps> = ({
       setPriceAmount('');
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedStartDate, selectedEndDate, pricing]);
+  }, [selectedStartDate, selectedEndDate, pricing, feed]);
 
   useEffect(() => {
     localStorage.setItem(VIEW_MODE_STORAGE_KEY, viewMode);
@@ -547,7 +550,7 @@ export const CalendarManagementPage: React.FC<CalendarManagementPageProps> = ({
   }, []);
 
   // Loading state
-  if (isLoading) {
+  if (!feed && isLoading) {
     return (
       <div className={styles.div}>
         <div className={styles.div2}>
@@ -558,7 +561,7 @@ export const CalendarManagementPage: React.FC<CalendarManagementPageProps> = ({
   }
 
   // Error state
-  if (error && !initialPricing) {
+  if (!feed && error && !initialPricing) {
     return (
       <div className={styles.div}>
         <div className={styles.div2}>
@@ -570,7 +573,7 @@ export const CalendarManagementPage: React.FC<CalendarManagementPageProps> = ({
     );
   }
 
-  if (!pricing || !calendarIndex) {
+  if ((!feed && !pricing) || !calendarIndex) {
     return (
       <div className={styles.div}>
         <div className={styles.div2}>
@@ -580,7 +583,7 @@ export const CalendarManagementPage: React.FC<CalendarManagementPageProps> = ({
     );
   }
 
-  const fallback = pricing.pricing.minimumnights ?? 1;
+  const fallback = pricing?.pricing.minimumnights ?? 1;
   const period = selectedStartDate ? {
     startperiod: formatDateToYYYYMMDD(selectedStartDate),
     endperiod: formatDateToYYYYMMDD(selectedEndDate ?? selectedStartDate),
@@ -593,7 +596,7 @@ export const CalendarManagementPage: React.FC<CalendarManagementPageProps> = ({
     while (day <= (selectedEndDate ?? selectedStartDate)) {
       selectedDays++;
       if (selectedDays > 366) break;
-      const override = pricing.pricing.minimumnightsbydate?.[formatDateToYYYYMMDD(day)];
+      const override = pricing?.pricing.minimumnightsbydate?.[formatDateToYYYYMMDD(day)];
       if (override !== undefined) hasOverrides = true;
       values.add(override ?? fallback);
       day.setDate(day.getDate() + 1);
@@ -637,8 +640,17 @@ export const CalendarManagementPage: React.FC<CalendarManagementPageProps> = ({
 
         <div className={styles.div11}>
           <div className={styles.div12}>
-            <h3 className={styles.h33}><CalendarRange size={18} /> Rates & availability</h3>
-            {!selectedStartDate && !isDragging && (
+            <h3 className={styles.h33}><CalendarRange size={18} /> Rates &amp; availability</h3>
+            {feed && <p role="status" className={styles.hint}>{feed.channel} · {feed.failed ? 'Refresh failed. Last successful refresh: ' : 'Last refreshed '}{new Date(feed.refreshed).toLocaleString()}</p>}
+            {feed && <div className={styles.minimumStay}>
+              <h4>{feed.channel} settings</h4>
+              <dl className={styles.channelSettings}>
+                <dt>Nightly price</dt><dd>Unavailable</dd>
+                <dt>Minimum stay</dt><dd>Unavailable</dd>
+              </dl>
+              <p className={styles.hint}>The connected calendar supplies blocked dates. Prices and stay rules require a rates connection for this listing.</p>
+            </div>}
+            {!feed && !selectedStartDate && !isDragging && (
               <p className={styles.hint}>Select a date range to set a nightly price or close dates to new bookings.</p>
             )}
 
@@ -673,7 +685,7 @@ export const CalendarManagementPage: React.FC<CalendarManagementPageProps> = ({
             )}
 
             {/* Pricing Operations */}
-            {selectedStartDate && selectedEndDate && !isDragging && !adjustmentMode && (
+            {!feed && selectedStartDate && selectedEndDate && !isDragging && !adjustmentMode && (
               <div className={styles.div17}>
                 <h4 className={styles.h42}>Pricing Operations</h4>
 
@@ -752,10 +764,10 @@ export const CalendarManagementPage: React.FC<CalendarManagementPageProps> = ({
             )}
 
             <div className={styles.key} aria-label="Calendar legend">
-              <span>Available</span><span>Booked</span><span>Closed</span><span>Selected</span>
-              <div className={styles.minimumKey}>3n = minimum stay of 3 nights</div>
+              <span>{feed ? 'No block reported' : 'Available'}</span><span hidden={!!feed}>Booked</span><span>{feed ? 'Blocked' : 'Closed'}</span><span>Selected</span>
+              {!feed && <div className={styles.minimumKey}>3n = minimum stay of 3 nights</div>}
             </div>
-            {villaId && !isDragging && !adjustmentMode && (
+            {!feed && villaId && !isDragging && !adjustmentMode && (
               selectedDays > 366 ? (
                 <p className={styles.hint}>Select up to 366 dates to edit minimum nights.</p>
               ) : (

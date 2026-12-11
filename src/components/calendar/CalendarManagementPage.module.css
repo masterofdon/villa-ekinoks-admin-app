@@ -233,3 +233,7 @@
   font-size: 0.75rem;
   line-height: 1rem;
 }
+
+.channelSettings { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; }
+.channelSettings dd { margin: 0; color: var(--subtle); }
+.key [hidden] { display: none; }
