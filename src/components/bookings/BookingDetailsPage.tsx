@@ -6,7 +6,9 @@ import { formatDisplayDate, formatDateTime } from '@/lib/date-utils';
 import { getBookingStatusColor, formatCurrency, calculateBookingNights } from '@/lib/booking-utils';
 import { Card, CardHeader, CardTitle, CardContent, Label } from '@/components/ui';
 import { Button } from '@/components/ui/Button';
-import { useDeleteBooking, useUpdateBookingOrigin } from '@/hooks/api';
+import type { VillaAdminUser } from '@/types';
+import { BookingInventory } from '@/components/inspection/BookingInventory';
+import { useCurrentUser, useDeleteBooking, useUpdateBookingOrigin } from '@/hooks/api';
 import {
   ArrowLeft,
   User,
@@ -409,6 +411,8 @@ export const BookingDetailsPage: React.FC<BookingDetailsPageProps> = ({
   onEdit,
   onDelete
 }) => {
+  const { data: user } = useCurrentUser();
+  const villaid = (user as VillaAdminUser | undefined)?.villa?.id;
   const bookingNights = calculateBookingNights(booking.startdate, booking.enddate);
 
   return (
@@ -474,6 +478,8 @@ export const BookingDetailsPage: React.FC<BookingDetailsPageProps> = ({
                 </div>
               </CardContent>
             </Card>
+
+            {villaid && <BookingInventory key={villaid + booking.id} villaid={villaid} booking={booking} />}
 
             {/* Inquiror Details */}
             <InquirorDetailsSection booking={booking} />
