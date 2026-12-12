@@ -67,6 +67,7 @@ export function VillaDashboard() {
             <Button disabled={!villa?.id} onClick={() => setCreating(true)} className={styles.create}>
               <Plus size={17} /> New booking
             </Button>
+            {villa && <Link href="/my-checkouts">My checkouts</Link>}
             {villa && <Link href="/inspection-inventory">Inspection inventory</Link>}
             <Link href="/calendar"><CalendarDays size={16} /> View calendar</Link>
           </div>

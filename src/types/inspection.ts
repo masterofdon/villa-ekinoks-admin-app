@@ -19,5 +19,22 @@ export type InspectionSnapshot = {
   id: string;
   capturedat: number;
   latebaseline: boolean;
-  items: { id: string; baseline: InventoryBaseline }[];
+  revision: number;
+  assigneeid: string | null;
+  submittedat: number | null;
+  items: InspectionLine[];
 };
+
+export type ItemOutcome = 'AS_EXPECTED' | 'DISCREPANCY' | 'UNCHECKED';
+export type InspectionLine = {
+  id: string;
+  baseline: InventoryBaseline;
+  outcome: ItemOutcome | null;
+  damaged: number | null;
+  missing: number | null;
+  note: string | null;
+};
+
+export type Observation = { outcome: ItemOutcome; damaged: number; missing: number; note: string };
+export type AssignedCheckout = { id: string; bookingcode: string; enddate: string };
+export type InspectionEmployee = { id: string; label: string };

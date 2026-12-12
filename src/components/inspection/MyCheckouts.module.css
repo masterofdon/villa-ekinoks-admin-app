@@ -1,0 +1,30 @@
+.page {
+  display: grid;
+  gap: 1rem;
+  max-width: 46rem;
+  margin: 0 auto;
+  align-items: start;
+}
+.page h2 {
+  font-size: 1.1rem;
+  margin: .35rem 0;
+}
+.task {
+  display: grid;
+  gap: .4rem;
+  padding: 1rem;
+  text-align: left;
+  border: 1px solid #d5dad6;
+  border-radius: .65rem;
+  background: white;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.fields, .fields label {
+  display: grid;
+  gap: .5rem;
+}
+.fields {
+  gap: 1rem;
+}
