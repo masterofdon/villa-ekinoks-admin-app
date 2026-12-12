@@ -1,3 +1,4 @@
+import { selectedVillaId } from '@/lib/villa-workspace';
 import axios from 'axios';
 import { API_BASE_URL, ensureValidSession, forceLogout } from '@/lib/auth-session';
 
@@ -19,6 +20,8 @@ api.interceptors.request.use(
       // Renews the session through the mirror endpoint when the access token expired
       await ensureValidSession();
       const token = localStorage.getItem('accesstoken');
+      const villaId = selectedVillaId();
+      if (villaId && config.url !== '/villa-admin-users/me/villas') config.headers['X-Villa-Id'] = villaId;
       if (token) {
         config.headers.Authorization = `Bearer ${token}`;
       }

@@ -1,3 +1,4 @@
+import { withActiveVilla } from '@/lib/villa-workspace';
 import type { ChannelFeed } from "@/types";
 import api, { publicApi } from '@/lib/api';
 import { isAxiosError } from 'axios';
@@ -202,7 +203,7 @@ export const authApi = {
     if (!userStr) return null;
     
     try {
-      return JSON.parse(userStr) as AppUser;
+      return withActiveVilla(JSON.parse(userStr) as VillaAdminUser);
     } catch (error) {
       console.error('Failed to parse user data from localStorage:', error);
       localStorage.removeItem('user'); // Remove corrupted data
@@ -217,7 +218,7 @@ export const authApi = {
     if (!userStr) return null;
     
     try {
-      const user = JSON.parse(userStr) as VillaAdminUser;
+      const user = withActiveVilla(JSON.parse(userStr) as VillaAdminUser);
       // Check if user has villa data
       if (!user.villa || !user.villa.id) {
         return null;

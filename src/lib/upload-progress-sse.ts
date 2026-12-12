@@ -2,6 +2,7 @@
  * Server-Sent Events service for real-time upload progress tracking
  */
 
+import { selectedVillaId } from './villa-workspace';
 import { UploadProgressEvent, UploadProgressStage } from '../types';
 
 export type UploadProgressListener = (event: UploadProgressEvent) => void;
@@ -42,6 +43,8 @@ export class UploadProgressSSE {
           };
           
           if (token) {
+            const villa = selectedVillaId();
+            if (villa) headers['X-Villa-Id'] = villa;
             headers['Authorization'] = `Bearer ${token}`;
           }
 

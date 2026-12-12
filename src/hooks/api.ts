@@ -141,7 +141,7 @@ export const useAuthState = () => {
 // Get current user hook with reactive updates
 export const useCurrentUser = () => {
   return useQuery({
-    queryKey: ['currentUser'],
+    queryKey: ['currentUser', authApi.getCurrentVillaAdminUser()?.villa.id],
     queryFn: () => {
       const user = authApi.getCurrentUser();
       if (!user) {

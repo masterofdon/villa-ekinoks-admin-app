@@ -39,7 +39,7 @@ export type UserStatusSet = {
 }
 
 export type VillaAdminUser = AppUser & {
-  villa: Villa;
+  villa: Pick<Villa, 'id' | 'publicinfo' | 'privateinfo'>;
 };
 
 export type VillaAdminAction = 'deactivate' | 'reactivate' | 'cancel-invitation';

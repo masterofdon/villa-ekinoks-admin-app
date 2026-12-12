@@ -9,6 +9,7 @@ import { authApi } from '@/lib/services';
 import { useChannelFeeds, useChatEvents, useChatUnreadCount, useCurrentUser, useLogout } from '@/hooks/api';
 import { villaTimeZone } from '@/lib/date-utils';
 import { SocialNotifications } from '@/components/social-media/SocialHealth';
+import { switchVilla, useAccessibleVillas } from './VillaWorkspace';
 import PageBreadcrumb from './PageBreadcrumb';
 import styles from './TopBar.module.css';
 
@@ -36,6 +37,7 @@ interface TopBarProps {
 const TopBar = ({ collapsed, toggleSidebar, openNavigation }: TopBarProps) => {
   const router = useRouter();
   const { data: user } = useCurrentUser();
+  const villas = useAccessibleVillas();
   const logoutMutation = useLogout();
   const villaid = authApi.getCurrentVillaAdminUser()?.villa.id ?? '';
   const { data: feeds = [] } = useChannelFeeds(villaid);
@@ -94,6 +96,9 @@ const TopBar = ({ collapsed, toggleSidebar, openNavigation }: TopBarProps) => {
         </button>
         <PageBreadcrumb />
       </div>
+      <select className={styles.villa} aria-label="Active villa" value={villaid} onChange={event => switchVilla(event.target.value)}>
+        {villas.data?.map(villa => <option key={villa.id} value={villa.id}>{villa.publicinfo?.name || villa.id}</option>)}
+      </select>
       <VillaClock />
       {pendingBlocks > 0 && (
         <button type="button" className={styles.chat} aria-label={`Review ${pendingBlocks} new calendar blocks`}

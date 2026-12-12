@@ -1,3 +1,4 @@
+import { clearActiveVilla } from './villa-workspace';
 import axios from 'axios';
 import { chatConversationId, liveChatPath } from '@/lib/chat-links';
 import type { GenericApiResponse, TokenizedUser } from '@/types';
@@ -72,6 +73,7 @@ export const storeSession = (tokenizedUser: TokenizedUser): void => {
 
 export const clearSession = (): void => {
   if (!isBrowser()) return;
+  clearActiveVilla();
   Object.values(KEYS).forEach((key) => localStorage.removeItem(key));
 };
 
