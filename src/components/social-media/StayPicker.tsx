@@ -10,7 +10,7 @@ import type { SocialStay, SocialStays } from '@/types';
 import styles from './StayPicker.module.css';
 
 type Option = SocialStays['options'][number];
-const filters = ['All', 'Last minute', 'Booking gaps', 'Stay campaigns'] as const;
+const filters = ['Stay campaigns', 'All', 'Last minute', 'Booking gaps'] as const;
 type Filter = typeof filters[number];
 
 export function sameStay(a?: SocialStay | null, b?: SocialStay | null) {
@@ -46,7 +46,7 @@ type Props = {
 export function StayPicker({ villaid, stay, onChange, onInsert }: Props) {
   const [open, setOpen] = useState(false);
   const [creating, setCreating] = useState<SocialStay>();
-  const [filter, setFilter] = useState<Filter>('All');
+  const [filter, setFilter] = useState<Filter>('Stay campaigns');
   const [notice, setNotice] = useState('');
   const query = useSocialStays(villaid, open || !!stay);
   const options = query.data?.options ?? [];
@@ -96,7 +96,7 @@ export function StayPicker({ villaid, stay, onChange, onInsert }: Props) {
     </div>}
     {notice && <small role="status">{notice}</small>}
     {open && <>
-      <small>Open dates for the next 90 nights and active stay campaigns. Last minute means check-in within 14 days.
+      <small>Choose All to see active stay campaigns and open dates for the next 90 nights. Last minute means check-in within 14 days.
         Prices cover the whole stay. Selecting dates leaves your existing text unchanged.</small>
       <div className={styles.actions}>
         <select value={filter} aria-label="Filter available stays" onChange={e => setFilter(e.target.value as Filter)}>
@@ -107,7 +107,9 @@ export function StayPicker({ villaid, stay, onChange, onInsert }: Props) {
         </Button>
       </div>
       {query.isPending ? <small role="status">Checking availability and prices…</small> : !query.isError && !visible.length ?
-        <small>No bookable stays match this filter. Check the calendar, minimum nights and nightly rates.</small> : null}
+        <small>{filter === 'Stay campaigns'
+          ? 'No stay campaigns are available. Choose All to see open dates.'
+          : 'No bookable stays match this filter. Check the calendar, minimum nights and nightly rates.'}</small> : null}
       {!query.isError && visible.length > 0 && <div className={styles.options}>
         {visible.map(item => <button key={item.stay.staycampaignid ?? item.stay.startdate + '-' + item.stay.enddate} type="button"
           aria-pressed={sameStay(stay, item.stay)} onClick={() => choose(item.stay)}>
