@@ -41,6 +41,7 @@ import type {
   Create_VillaFacilityItem_WC_MLS_XAction,
   Create_VillaNearbyService_WC_MLS_XAction,
   Create_PropertyGallery_WC_MLS_XAction,
+  Get_VillaPropertyGalleries_WC_MLS_XAction_Response,
   Update_PropertyGalleryImageOrders_WC_MLS_XAction,
   Update_PropertyGalleryOrders_WC_MLS_XAction,
   Create_VillaRatePlan_WC_MLS_XAction,
@@ -723,6 +724,44 @@ export const useReorderGalleryImages = (galleryId: string) => {
   });
 };
 
+export const useDeleteGalleryPhotos = (galleryId: string) => {
+  const queryClient = useQueryClient();
+  const villaId = authApi.getCurrentVillaAdminUser()?.villa?.id;
+
+  return useMutation({
+    mutationFn: async (ids: string[]) => {
+      const failed: string[] = [];
+      // Limit simultaneous storage deletes.
+      for (let i = 0; i < ids.length; i += 4) {
+        const batch = ids.slice(i, i + 4);
+        const results = await Promise.allSettled(
+          batch.map(id => propertyGalleriesApi.deleteGalleryImage(galleryId, id))
+        );
+        failed.push(...batch.filter((_, index) => results[index].status === 'rejected'));
+      }
+      return failed;
+    },
+    onSuccess: async (failed, ids) => {
+      const removed = new Set(ids);
+      failed.forEach(id => removed.delete(id));
+      if (!removed.size) return;
+
+      // Keep the grid and cover in sync without waiting for another gallery fetch.
+      const queryKey = ['property-galleries', villaId];
+      await queryClient.cancelQueries({ queryKey });
+      queryClient.setQueryData<Get_VillaPropertyGalleries_WC_MLS_XAction_Response>(queryKey, data =>
+        data && {
+          ...data,
+          galleries: data.galleries.map(gallery => gallery.id === galleryId
+            ? { ...gallery, images: gallery.images.filter(photo => !removed.has(photo.id)) }
+            : gallery
+          ),
+        }
+      );
+    },
+  });
+};
+
 export const useDeleteGalleryImage = () => {
   const queryClient = useQueryClient();
 
@@ -753,7 +792,7 @@ export const useReorderPropertyGalleries = () => {
     mutationFn: (reorderData: Update_PropertyGalleryOrders_WC_MLS_XAction) =>
       propertyGalleriesApi.reorderPropertyGalleries(reorderData),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['property-galleries'] });
+      return queryClient.invalidateQueries({ queryKey: ['property-galleries'] });
     },
   });
 };
@@ -827,9 +866,11 @@ export const useCreateParityRate = () => {
 export { useBulkDelete } from './useBulkDelete';
 
 // Property Rentables hooks
+const rentableKey = () => ['property-rentables', authApi.getCurrentVillaAdminUser()?.villa?.id] as const;
+
 export const usePropertyRentables = () => {
   return useQuery({
-    queryKey: ['property-rentables'],
+    queryKey: rentableKey(),
     queryFn: () => propertyRentablesApi.getCurrentVillaPropertyRentables(),
     enabled: (() => {
       if (!authApi.isAuthenticated()) return false;
@@ -866,13 +907,14 @@ export const useUpdatePropertyRentable = () => {
 };
 
 export const useReorderPropertyRentables = () => {
+  const key = rentableKey();
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (data: Update_PropertyRentableOrders_WC_API_XAction) =>
       propertyRentablesApi.reorderPropertyRentables(data),
     onSuccess: (_response, data) => {
-      queryClient.setQueryData<PropertyRentable[]>(['property-rentables'], (rentables) =>
+      queryClient.setQueryData<PropertyRentable[]>(key, (rentables) =>
         rentables?.map((rentable) => ({
           ...rentable,
           order: data.idordermap[rentable.id] ?? rentable.order,
@@ -884,13 +926,14 @@ export const useReorderPropertyRentables = () => {
 };
 
 export const useDeletePropertyRentable = () => {
+  const key = rentableKey();
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (rentableId: string) =>
       propertyRentablesApi.deletePropertyRentable(rentableId),
     onSuccess: (_response, rentableId) => {
-      queryClient.setQueryData<PropertyRentable[]>(['property-rentables'], (rentables) =>
+      queryClient.setQueryData<PropertyRentable[]>(key, (rentables) =>
         rentables?.filter((rentable) => rentable.id !== rentableId)
       );
       queryClient.invalidateQueries({ queryKey: ['property-rentables'] });
@@ -916,6 +959,7 @@ export const useUploadPropertyRentableGalleryImages = () => {
 };
 
 export const useReorderPropertyRentableGalleryImages = () => {
+  const key = rentableKey();
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -929,7 +973,7 @@ export const useReorderPropertyRentableGalleryImages = () => {
       data: Update_PropertyRentableGalleryImageOrders_WC_API_XAction;
     }) => propertyRentablesApi.reorderGalleryImages(rentableId, galleryId, data),
     onSuccess: (_response, { rentableId, galleryId, data }) => {
-      queryClient.setQueryData<PropertyRentable[]>(['property-rentables'], (rentables) =>
+      queryClient.setQueryData<PropertyRentable[]>(key, (rentables) =>
         rentables?.map((rentable) =>
           rentable.id === rentableId && rentable.gallery?.id === galleryId
             ? {
@@ -1578,7 +1622,7 @@ export const usePublishSocialPost = (villaid: string) => {
       // Cleanup must never turn a confirmed approval into an invitation to submit twice.
       if (draft) {
         const results = [post.instagramstatus, post.facebookstatus].filter(Boolean);
-        if (!draft.postchange && results.length && results.every(status => status === 'FAILED')) {
+        if (post.instagramresolution !== 'READY' && !draft.postchange && results.length && results.every(status => status === 'FAILED')) {
           return { post, draftNotice: ' Delivery failed. Your saved draft is still available.' };
         }
         try {
@@ -1598,6 +1642,23 @@ export const usePublishSocialPost = (villaid: string) => {
     ]),
   });
 };
+
+export function useStoryHandoff(villaid: string, id: string) {
+  const client = useQueryClient();
+  const video = useMutation({
+    mutationFn: () => socialPostsApi.storyVideo(villaid, id), retry: false, gcTime: 0,
+  });
+  const finish = useMutation({
+    mutationFn: ({ version, shared }: { version: number; shared: boolean }) =>
+      socialPostsApi.finishStory(villaid, id, version, shared),
+    retry: false,
+    onSettled: () => Promise.all([
+      client.invalidateQueries({ queryKey: ['social-posts', villaid] }),
+      client.invalidateQueries({ queryKey: ['social-health', villaid] }),
+    ]),
+  });
+  return { video, finish };
+}
 
 export function useConfirmDelivery(villaid: string) {
   const client = useQueryClient();

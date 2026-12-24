@@ -14,3 +14,4 @@
   .tabs button { font-size: 12px; }
   .tabs svg { display: none; }
 }
+.cardLink { display: block; color: var(--olive-dark); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }

@@ -33,6 +33,7 @@ function FramePreview({ scene, duration, position, seek }: {
 const blankOverlay: StoryOverlay = { text: '', position: 'middle', theme: 'brand' };
 
 type CreatorProps = {
+  bookingPrompt?: boolean;
   story: boolean;
   villaid: string; open: boolean; close: () => void; onUse: (file: File, photos: PropertyImage[]) => void;
 };
@@ -46,7 +47,7 @@ export function ReelCreator(props: CreatorProps) {
   return <Editor {...props} studio={studio} />;
 }
 
-function Editor({ villaid, open, close, onUse, story, studio }: CreatorProps & { studio: ReturnType<typeof useSocialStudio> }) {
+function Editor({ bookingPrompt, villaid, open, close, onUse, story, studio }: CreatorProps & { studio: ReturnType<typeof useSocialStudio> }) {
   const name = story ? 'Story' : 'Reel';
   const [kit, setKit] = useState(studio.list.data?.brand?.kit ?? defaultKit);
   const [studioBusy, setStudioBusy] = useState(false);
@@ -162,7 +163,12 @@ function Editor({ villaid, open, close, onUse, story, studio }: CreatorProps & {
           }} />
         {story && <small>Choose photos for one 3–60 second Story. Add text to each photo and scrub through the preview to check it.</small>}
         <GalleryPhotos villaid={villaid} photos={photos} onChange={next => {
-          edit(); setPhotos(next); seek(0);
+          edit();
+          if (bookingPrompt && !photos.length && next[0] && !titles[next[0].id]) {
+            setTitles(previous => ({ ...previous, [next[0].id]: { ...blankOverlay, text: 'Book this stay' } }));
+          }
+          setPhotos(next);
+          seek(0);
         }} disabled={rendering || studioBusy} timing={{ seconds: timing, change: (id, value) => {
           edit(); setTiming(previous => ({ ...previous, [id]: value }));
         } }} />
@@ -178,6 +184,8 @@ function Editor({ villaid, open, close, onUse, story, studio }: CreatorProps & {
               </option>)}
             </select>
           </div>
+          {bookingPrompt && <Button type="button" size="sm" variant="outline" disabled={!!overlay.text.trim()}
+            onClick={() => updateOverlay({ text: 'Book this stay' })}>Add “Book this stay” to this photo</Button>}
           <label>Text on photo {index + 1} · {overlay.text.length}/80
             <input type="text" dir="auto" placeholder="A quiet morning at Villa Ekinoks" maxLength={80}
               value={overlay.text} onChange={e => updateOverlay({ text: e.target.value })} />

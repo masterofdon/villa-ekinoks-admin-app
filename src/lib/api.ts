@@ -2,6 +2,8 @@ import { selectedVillaId } from '@/lib/villa-workspace';
 import axios from 'axios';
 import { API_BASE_URL, ensureValidSession, forceLogout } from '@/lib/auth-session';
 
+export const beforeMaintenanceRedirect = 'villa:before-maintenance-redirect';
+
 export const api = axios.create({
   baseURL: API_BASE_URL,
   timeout: 300000,
@@ -46,6 +48,10 @@ api.interceptors.response.use(
     }
     // Backend in maintenance/overloaded: show the 503 page and let the user come back
     if (status === 503 && typeof window !== 'undefined' && !window.location.pathname.startsWith('/503')) {
+      // An editor with unsaved work can handle the failed request in place.
+      if (!window.dispatchEvent(new Event(beforeMaintenanceRedirect, { cancelable: true }))) {
+        return Promise.reject(error);
+      }
       const from = window.location.pathname + window.location.search;
       // Full navigation on purpose: resets any broken client state
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination

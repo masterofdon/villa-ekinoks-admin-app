@@ -37,23 +37,6 @@
   border-color: #97ab6e;
 }
 
-.div {
-  position: absolute;
-  inset: 0px;
-  z-index: 10;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background-color: rgb(23 29 18 / .48);
-}
-
-.loader2 {
-  height: 2rem;
-  width: 2rem;
-  animation: spin 1s linear infinite;
-  color: rgb(255 255 255 / 1);
-}
-
 .button6 {
   position: absolute;
   left: 0.5rem;
@@ -132,23 +115,26 @@
   position: absolute;
   right: 0.5rem;
   top: 0.5rem;
-  border-radius: 9999px;
-  background-color: var(--danger);
-  padding: 0.375rem;
-  color: rgb(255 255 255 / 1);
-  opacity: 0;
-  transition-property: opacity;
-  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-  transition-duration: 150ms;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: white;
+  color: var(--danger);
+  box-shadow: 0 1px 5px rgb(0 0 0 / 20%);
+  cursor: pointer;
 }
-.button9:hover {
-  background-color: var(--danger);
+
+.button9:hover,
+.button9:focus-visible {
+  background: var(--danger);
+  color: white;
 }
+
 .button9:disabled {
   opacity: 0.5;
-}
-.group:hover .button9 {
-  opacity: 1;
+  cursor: default;
 }
 
 .trash2 {
@@ -442,60 +428,62 @@
   color: #535c4f;
 }
 
-.div20 {
-  position: fixed;
-  inset: 0px;
-  z-index: 50;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background-color: rgb(23 29 18 / .48);
-  padding: 1rem;
-}
-
-.card {
-  margin-left: auto;
-  margin-right: auto;
-  width: 100%;
-  max-width: 28rem;
-}
-
-.cardHeader {
-  padding-bottom: 1rem;
-}
-
-.cardTitle2 {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 1.125rem;
-  line-height: 1.75rem;
-  font-weight: 600;
+.deleteDialog {
+  margin: auto;
+  width: min(28rem, 92vw);
+  max-height: 90dvh;
+  padding: 1.5rem;
+  border: none;
+  border-radius: var(--curve);
   color: var(--ink);
 }
 
-.alertTriangle2 {
-  height: 1.25rem;
-  width: 1.25rem;
+.deleteDialog::backdrop {
+  background: rgb(23 29 18 / 55%);
+}
+
+.deleteDialog h2 {
+  font-size: 1.25rem;
+}
+
+.deleteDialog p {
+  margin-top: 0.5rem;
+  color: var(--subtle);
+}
+
+.deleteDialog [role="alert"] {
   color: var(--danger);
 }
 
-.p8 {
-  color: #535c4f;
+.deleteList {
+  margin: 1rem 0;
+  padding: 0;
+  max-height: 40dvh;
+  overflow: auto;
 }
 
-.div21 {
+.deleteList li {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
   gap: 0.75rem;
+  padding: 0.375rem 0;
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
 }
 
-.button17 {
-  background-color: var(--danger);
-  color: rgb(255 255 255 / 1);
+.thumbnail {
+  flex: none;
+  width: 5rem;
+  height: 4rem;
+  object-fit: cover;
+  border-radius: var(--radius);
 }
-.button17:hover {
-  background-color: var(--danger);
+
+.deleteActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
 }
 
 .loader22 {

@@ -6,11 +6,13 @@ import { useCreatePropertyRentable } from '@/hooks/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui';
 import { Button } from '@/components/ui/Button';
 import { AlignLeft, Building2, ListOrdered, Users } from 'lucide-react';
+import { RoomTranslations } from './RoomTranslations';
 import styles from './CreatePropertyRentablePage.module.css';
 
 export const CreatePropertyRentablePage: React.FC = () => {
   const router = useRouter();
   const createMutation = useCreatePropertyRentable();
+  const [translations, setTranslations] = useState<Record<string, string>>({});
   const [formData, setFormData] = useState({
     name: '',
     description: '',
@@ -45,6 +47,7 @@ export const CreatePropertyRentablePage: React.FC = () => {
       await createMutation.mutateAsync({
         name: formData.name.trim(),
         description: formData.description.trim(),
+        descriptionTranslations: translations,
         order: Number(formData.order),
         capacity: Number(formData.capacity),
       });
@@ -142,10 +145,11 @@ export const CreatePropertyRentablePage: React.FC = () => {
             <div>
               <label htmlFor="rentable-description" className={styles.label}>
                 <AlignLeft className={styles.building22} />
-                Description <span className={styles.span}>*</span>
+                Default description <span className={styles.span}>*</span>
               </label>
               <textarea
                 id="rentable-description"
+                maxLength={4000}
                 value={formData.description}
                 onChange={(event) => handleChange('description', event.target.value)}
                 rows={6}
@@ -161,6 +165,8 @@ export const CreatePropertyRentablePage: React.FC = () => {
                 <p id="rentable-description-error" className={styles.p2}>{errors.description}</p>
               )}
             </div>
+
+            <RoomTranslations value={translations} onChange={setTranslations} disabled={createMutation.isPending} />
 
             <div className={styles.div5}>
               <Button

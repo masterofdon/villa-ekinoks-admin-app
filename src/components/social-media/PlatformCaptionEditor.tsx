@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Input, Popconfirm } from 'antd';
 import { Facebook, Instagram, Link2 } from 'lucide-react';
-import type { PropertyImage, SocialCaptions, SocialPostType } from '@/types';
+import type { PropertyImage, SocialCaptions, SocialPlatform, SocialPostType } from '@/types';
 import { CaptionAssistant } from './CaptionAssistant';
 import { CaptionLibrary } from './CaptionLibrary';
 import { publicationFormat } from './analyticsMetrics';
@@ -21,6 +21,7 @@ type Props = {
   goal?: string | null;
   stayBrief?: string;
   disabled: boolean;
+  onPreview: (platform: SocialPlatform) => void;
 };
 
 const tabs = [
@@ -29,7 +30,7 @@ const tabs = [
   { field: 'facebookcaption', label: 'Facebook', icon: Facebook },
 ] as const;
 
-export function PlatformCaptionEditor({ villaid, type, photos, captions, onChange, instagram, facebook, goal, stayBrief, disabled }: Props) {
+export function PlatformCaptionEditor({ villaid, type, photos, captions, onChange, instagram, facebook, goal, stayBrief, disabled, onPreview }: Props) {
   const [selected, setSelected] = useState<keyof SocialCaptions>('caption');
   const showTabs = (instagram && facebook) || captions.instagramcaption != null || captions.facebookcaption != null;
   const available = tabs.filter(({ field }) => field === 'caption' ||
@@ -51,7 +52,12 @@ export function PlatformCaptionEditor({ villaid, type, photos, captions, onChang
     {showTabs && <>
       <div className={styles.tabs} role="group" aria-label="Caption to edit">
         {available.map(tab => <button type="button" key={tab.field} aria-pressed={field === tab.field}
-          onClick={() => setSelected(tab.field)}>
+          onClick={() => {
+            setSelected(tab.field);
+            if (tab.field !== 'caption') onPreview(tab.field === 'instagramcaption' ? 'INSTAGRAM' : 'FACEBOOK');
+            else if (instagram && captions.instagramcaption == null) onPreview('INSTAGRAM');
+            else if (facebook && captions.facebookcaption == null) onPreview('FACEBOOK');
+          }}>
           <tab.icon size={14} />{tab.label}
           {tab.field !== 'caption' && captions[tab.field] != null && <span aria-label="Custom caption">•</span>}
         </button>)}

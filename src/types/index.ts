@@ -875,6 +875,7 @@ export type PropertyRentableFeature = {
 export type PropertyRentable = {
   id: string;
   name: string;
+  descriptionTranslations?: Record<string, string>;
   description: string;
   order: number | null;
   capacity: number | null;
@@ -884,6 +885,7 @@ export type PropertyRentable = {
 
 export type Create_PropertyRentable_WC_API_XAction = {
   name: string;
+  descriptionTranslations?: Record<string, string>;
   description: string;
   order: number;
   capacity: number;
@@ -895,9 +897,10 @@ export type Create_PropertyRentable_WC_API_XAction_Response = {
 
 export type Update_PropertyRentable_WC_API_XAction = {
   name: string;
+  descriptionTranslations?: Record<string, string>;
   description: string;
   order: number;
-  capacity: number;
+  capacity: number | null;
 };
 
 export type Update_PropertyRentable_WC_API_XAction_Response = {
@@ -1121,7 +1124,7 @@ export type SocialHealthAccount = {
 export type SocialAlert = {
   id: string;
   platform: SocialPlatform;
-  reason: Exclude<SocialHealthStatus, 'CONNECTED'> | 'EXPIRING' | 'STALE' | 'FAILED' | 'UNKNOWN' | 'ACCOUNT_CHANGED' | 'SCHEDULE_EXPIRY' | 'SCHEDULE_ACCESS' | 'SCHEDULE_STAY';
+  reason: Exclude<SocialHealthStatus, 'CONNECTED'> | 'EXPIRING' | 'STALE' | 'FAILED' | 'UNKNOWN' | 'ACCOUNT_CHANGED' | 'SCHEDULE_EXPIRY' | 'SCHEDULE_ACCESS' | 'SCHEDULE_STAY' | 'STORY_READY';
   time: number;
   postid: string | null;
   type: SocialPostType | null;
@@ -1256,9 +1259,11 @@ export type SocialConversion = {
 };
 
 export type SocialCaptions = {
+  instagramassisted?: boolean | null;
   stay?: SocialStay | null;
   instagramtracking?: boolean | null;
   facebooktracking?: boolean | null;
+  facebooklinkpreview?: boolean | null;
   instagramlink?: string | null;
   facebooklink?: string | null;
   caption: string;

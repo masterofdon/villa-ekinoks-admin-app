@@ -6,6 +6,7 @@ import { isAxiosError } from 'axios';
 import { FilePenLine, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { usePropertyGalleries, useSocialDrafts } from '@/hooks/api';
+import { beforeMaintenanceRedirect } from '@/lib/api';
 import { socialDraftsApi } from '@/lib/services';
 import type { PropertyImage, SavedSocialDraft, SocialDraftFields, SocialPlatform, SocialPost } from '@/types';
 import { sameStay } from './StayPicker';
@@ -20,7 +21,9 @@ function changed(fields: SocialDraftFields, saved?: SavedSocialDraft) {
   if (!saved) return !!fields.stay || fields.type !== 'PHOTO' || !!fields.caption || fields.instagramcaption != null || fields.facebookcaption != null || !!fields.imageids.length ||
     !!fields.instagramid || !!fields.facebookid || !!fields.campaignid || fields.publishlocal !== null;
   return !sameStay(fields.stay, saved.stay) || fields.type !== saved.type || fields.caption !== saved.caption ||
+    !!fields.instagramassisted !== !!(saved.instagramassisted ?? (saved.type === 'STORY' && saved.instagramid && saved.stay?.staycampaignid)) ||
     !!fields.instagramtracking !== !!saved.instagramtracking || !!fields.facebooktracking !== !!saved.facebooktracking ||
+    !!fields.facebooklinkpreview !== !!saved.facebooklinkpreview ||
     (fields.instagramcaption ?? null) !== (saved.instagramcaption ?? null) ||
     (fields.facebookcaption ?? null) !== (saved.facebookcaption ?? null) ||
     (fields.campaignid ?? null) !== (saved.campaignid ?? null) ||
@@ -47,8 +50,13 @@ export function useDraftEditor(villaid: string, fields: SocialDraftFields, video
       event.preventDefault();
       event.returnValue = true;
     }
+    const keepEditor = (event: Event) => event.preventDefault();
     window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
+    window.addEventListener(beforeMaintenanceRedirect, keepEditor);
+    return () => {
+      window.removeEventListener('beforeunload', warn);
+      window.removeEventListener(beforeMaintenanceRedirect, keepEditor);
+    };
   }, [dirty]);
 
   function reset() {
@@ -203,7 +211,7 @@ export function DraftControls({ editor, disabled, onDuplicate }: {
             const current = active?.id === draft.id && active.version === draft.version;
             return <article key={draft.id} className={styles.draftRow}>
               <div>
-                <strong>{format} · {destinations.join(' + ') || 'No destination'}{current && ' · Editing'}</strong>
+                <strong>{format}{draft.instagramassisted && ' · Assisted'} · {destinations.join(' + ') || 'No destination'}{current && ' · Editing'}</strong>
                 {draft.plannote && <small dir="auto">{draft.plannote.split('\n')[0]}</small>}
                 {draft.postchange && <small>{draft.postchange.platform ? 'Retry · ' +
                   (draft.postchange.platform === 'FACEBOOK' ? 'Facebook' : 'Instagram') : 'Schedule edit'} · Original {villaTime(draft.postchange.originaltime)}</small>}

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { usePropertyGalleries, useReorderPropertyGalleries, useDeletePropertyGallery } from '@/hooks/api';
 import { PropertyGallery } from '@/types';
@@ -9,7 +9,7 @@ import { SearchToolbar } from '@/components/ui/SearchToolbar';
 import { Button } from '@/components/ui/Button';
 import { Plus, Images, AlertTriangle, ChevronRight, ImageIcon, GripVertical, Save, Trash2 } from 'lucide-react';
 import { CreatePropertyGalleryDrawer } from './CreatePropertyGalleryDrawer';
-import { AuthImage } from '@/components/ui/AuthImage';
+import { GalleryPhoto } from './GalleryPhoto';
 import styles from './PropertyGalleriesManagementPage.module.css';
 
 const GalleryCard: React.FC<{
@@ -24,7 +24,7 @@ const GalleryCard: React.FC<{
   onDrop: (e: React.DragEvent) => void;
   onDragEnd: () => void;
 }> = ({ gallery, onClick, onDelete, isDragging, isDragOver, onDragStart, onDragOver, onDragLeave, onDrop, onDragEnd }) => {
-  const coverImage = gallery.images?.[0]?.resizedlargefile?.url;
+  const coverImage = gallery.images?.[0];
 
   return (
     <li
@@ -40,11 +40,7 @@ const GalleryCard: React.FC<{
     >
       <div className={styles.div}>
         {coverImage ? (
-          <AuthImage
-            url={coverImage}
-            alt={gallery.name}
-            className={styles.authImage}
-          />
+          <GalleryPhoto image={coverImage} className={styles.authImage} />
         ) : (
           <ImageIcon className={styles.imageIcon} />
         )}
@@ -82,23 +78,22 @@ export const PropertyGalleriesManagementPage: React.FC = () => {
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState('');
   const [isCreateDrawerOpen, setIsCreateDrawerOpen] = useState(false);
-  const [orderedGalleries, setOrderedGalleries] = useState<PropertyGallery[]>([]);
-  const [hasOrderChanged, setHasOrderChanged] = useState(false);
+  const [draftOrder, setDraftOrder] = useState<string[]>([]);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
-  const originalOrderRef = useRef<string[]>([]);
-
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const { data, isLoading, error, refetch } = usePropertyGalleries();
   const reorderMutation = useReorderPropertyGalleries();
   const deleteMutation = useDeletePropertyGallery();
 
-  useEffect(() => {
-    const galleries = data?.galleries ?? [];
-    setOrderedGalleries(galleries);
-    originalOrderRef.current = galleries.map((g) => g.id);
-    setHasOrderChanged(false);
-  }, [data]);
+  // Only keep the drag order locally so covers always use the latest gallery data.
+  const galleries = data?.galleries ?? [];
+  const positions = new Map(draftOrder.map((id, index) => [id, index]));
+  const orderedGalleries = draftOrder.length
+    ? [...galleries].sort((a, b) =>
+        (positions.get(a.id) ?? Infinity) - (positions.get(b.id) ?? Infinity))
+    : galleries;
+  const hasOrderChanged = orderedGalleries.some((gallery, i) => gallery.id !== galleries[i].id);
 
   const handleDrawerSuccess = () => {
     setSearchQuery('');
@@ -144,19 +139,14 @@ export const PropertyGalleriesManagementPage: React.FC = () => {
       return;
     }
 
-    setOrderedGalleries((prev) => {
-      const updated = [...prev];
-      const fromIndex = updated.findIndex((g) => g.id === sourceId);
-      const toIndex = updated.findIndex((g) => g.id === targetId);
-      if (fromIndex === -1 || toIndex === -1) return prev;
-      const [moved] = updated.splice(fromIndex, 1);
-      updated.splice(toIndex, 0, moved);
-      const newOrder = updated.map((g) => g.id);
-      setHasOrderChanged(
-        newOrder.some((id, i) => id !== originalOrderRef.current[i])
-      );
-      return updated;
-    });
+    const ids = orderedGalleries.map(gallery => gallery.id);
+    const from = ids.indexOf(sourceId);
+    const to = ids.indexOf(targetId);
+    if (from !== -1 && to !== -1) {
+      ids.splice(from, 1);
+      ids.splice(to, 0, sourceId);
+      setDraftOrder(ids);
+    }
 
     setDragOverId(null);
   };
@@ -176,8 +166,7 @@ export const PropertyGalleriesManagementPage: React.FC = () => {
       { idordermap },
       {
         onSuccess: () => {
-          originalOrderRef.current = orderedGalleries.map((g) => g.id);
-          setHasOrderChanged(false);
+          setDraftOrder([]);
         },
       }
     );

@@ -23,6 +23,7 @@ const descriptions: Record<SocialAlert['reason'], [string, string]> = {
   EXPIRING: ['Access expires soon', 'Renew access and review pending schedules.'],
   STALE: ['Check overdue', 'Run a new check and verify that the API scheduler is running.'],
   FAILED: ['Publishing failed', 'Review the delivery details and verify the other channel before posting again.'],
+  STORY_READY: ['Finish your Story in Instagram', 'Download the video, copy the booking link and add a Link sticker in Instagram.'],
   UNKNOWN: ['Delivery unconfirmed', 'Check the destination directly. Open the post to confirm delivery or review a retry.'],
   ACCOUNT_CHANGED: ['Schedule needs new approval', 'The saved account changed or was removed. Choose Edit post, check the destinations and approve the replacement.'],
   SCHEDULE_STAY: ['Promoted stay changed', 'The dates, price or campaign are no longer available as approved. Check the post and update or cancel it before delivery.'],
@@ -76,7 +77,7 @@ export function SocialNotifications({ villaid, className }: { villaid: string; c
   const unread = alerts.filter(alert => !alert.read);
   const unreadIds = [...unread, ...followups.filter(item => !item.read)].map(item => item.id);
   function visit(item: SocialAlert) {
-    const section = item.reason === 'FAILED' || item.reason === 'UNKNOWN' ? 'history' : 'calendar';
+    const section = item.reason === 'FAILED' || item.reason === 'UNKNOWN' || item.reason === 'STORY_READY' ? 'history' : 'calendar';
     const target = item.postid ? '#social-' + section + '-' + item.time + '-' + item.postid : '#social-accounts';
     navigate(target);
   }
@@ -119,7 +120,7 @@ export function SocialNotifications({ villaid, className }: { villaid: string; c
           <b>{descriptions[item.reason][0]}</b>
           <small>{item.postid ? 'Post date' : item.reason === 'EXPIRING' ? 'Expires' : 'Since'} · {date.format(item.time)}</small>
           <p>{descriptions[item.reason][1]}</p>
-          <button type="button" onClick={() => visit(item)}>{item.postid ? 'View post' : 'View accounts'}</button>
+          <button type="button" onClick={() => visit(item)}>{item.reason === 'STORY_READY' ? 'Finish Story' : item.postid ? 'View post' : 'View accounts'}</button>
         </article>)}
       </div>
     </Drawer>

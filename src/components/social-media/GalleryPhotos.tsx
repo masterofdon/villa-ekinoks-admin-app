@@ -19,8 +19,8 @@ const limit = 20;
 
 type Timing = { seconds: Record<string, number>; change: (id: string, seconds: number) => void };
 
-function SelectedPhoto({ photo, index, disabled, remove, timing }: {
-  photo: PropertyImage; index: number; disabled: boolean; remove: () => void; timing?: Timing;
+function SelectedPhoto({ photo, index, disabled, remove, timing, makeCover }: {
+  photo: PropertyImage; index: number; disabled: boolean; remove: () => void; timing?: Timing; makeCover?: () => void;
 }) {
   const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging } =
     useSortable({ id: photo.id, disabled });
@@ -36,6 +36,8 @@ function SelectedPhoto({ photo, index, disabled, remove, timing }: {
       </button>
       <button type="button" className={styles.removePhoto} aria-label={`Remove photo ${index + 1}, ${photo.name}`}
         onClick={remove}><X size={14} /></button>
+      {makeCover && <button type="button" className={styles.coverAction} disabled={disabled}
+        aria-label={'Make photo ' + (index + 1) + ' the cover'} onClick={makeCover}>Make cover</button>}
       {timing && <select className={styles.duration} aria-label={`Photo ${index + 1} duration`}
         value={timing.seconds[photo.id] ?? 3} disabled={disabled}
         onChange={e => timing.change(photo.id, Number(e.target.value))}>
@@ -77,6 +79,9 @@ export function GalleryPhotos({ villaid, photos, onChange, disabled, timing, pla
   const { data, isLoading, error, refetch } = usePropertyGalleries();
   const usage = useMediaUsage(villaid);
   const [detail, setDetail] = useState<PropertyImage>();
+  const [collapsed, setCollapsed] = useState(photos.length > 0);
+  const compact = !planning && !timing;
+  const showGallery = !compact || !photos.length || !collapsed;
   const [filter, setFilter] = useState('All photos');
   const byPhoto = useMemo(() => {
     const index = new Map<string, SocialMediaUsage[]>();
@@ -112,53 +117,59 @@ export function GalleryPhotos({ villaid, photos, onChange, disabled, timing, pla
     <section className={styles.picker} aria-label="Gallery photos">
       <div className={styles.heading}>
         <strong>Gallery photos</strong>
+        {compact && photos.length > 0 && <Button type="button" size="sm" variant="outline"
+          aria-expanded={showGallery} onClick={() => setCollapsed(!collapsed)}>
+          {showGallery ? 'Done' : 'Add photos'}
+        </Button>}
         <small aria-live="polite">{photos.length} / {limit} selected</small>
       </div>
-      <small>{photos.length === limit ? 'Remove a photo to add another.' : planning
-        ? 'Select photos for the planner to consider across the series.' : timing
-        ? 'Select photos in the order you want them to play.' : 'Select two or more photos to create a carousel.'}</small>
-      {usage.isPending ? <small role="status">Loading photo history…</small>
-        : usage.isError ? <small role="status">Photo history unavailable. <button type="button" disabled={usage.isFetching}
-          onClick={() => void usage.refetch()}>Retry</button></small>
-        : <div className={styles.usageBar}>
-          <select aria-label="Filter by photo usage" value={filter} onChange={e => setFilter(e.target.value)}>
-            <option>All photos</option><option>No recorded use</option><option>Published</option>
-          </select>
-          <small>Tap a label for dates and channels</small>
-        </div>}
-      <div className={styles.gallery}>
-        {groups?.every(group => !group.available.length) && <p>No matching photos.</p>}
-        {groups?.map(gallery => {
-          const { available } = gallery;
-          if (!available.length) return null;
-          return (
-            <fieldset key={gallery.id}>
-              <legend>{gallery.name}</legend>
-              <div className={styles.photos}>
-                {available.map(item => {
-                  const index = ids.indexOf(item.id);
-                  const history = byPhoto.get(item.id);
-                  const label = history ? history.length + '× · ' + lastUsed.format(history[0].sentat) : 'No record';
-                  return <div key={item.id} className={styles.galleryItem}>
-                    <button type="button" aria-pressed={index >= 0}
-                      disabled={disabled || (index < 0 && photos.length >= limit)} onClick={() => toggle(item)}>
-                      <Image unoptimized src={item.previewfile?.url || item.resizedlargefile.url}
-                        alt={item.name || item.description || 'Gallery photo'} width={100} height={78} />
-                      {index >= 0 && <span className={styles.number} aria-hidden>{index + 1}</span>}
-                    </button>
-                    {usage.isSuccess && <button type="button" className={styles.usageLabel} data-used={!!history}
-                      aria-label={'Usage history for ' + item.name + ', ' + (history ? label : 'no recorded use')}
-                      onClick={() => setDetail(item)}>{label}</button>}
-                  </div>;
-                })}
-              </div>
-            </fieldset>
-          );
-        })}
-        <Link href="/property-galleries">Manage gallery photos</Link>
-      </div>
+      {showGallery && <>
+        <small>{photos.length === limit ? 'Remove a photo to add another.' : planning
+          ? 'Select photos for the planner to consider across the series.' : timing
+          ? 'Select photos in the order you want them to play.' : 'Select two or more photos to create a carousel.'}</small>
+        {usage.isPending ? <small role="status">Loading photo history…</small>
+          : usage.isError ? <small role="status">Photo history unavailable. <button type="button" disabled={usage.isFetching}
+            onClick={() => void usage.refetch()}>Retry</button></small>
+          : <div className={styles.usageBar}>
+            <select aria-label="Filter by photo usage" value={filter} onChange={e => setFilter(e.target.value)}>
+              <option>All photos</option><option>No recorded use</option><option>Published</option>
+            </select>
+            <small>Tap a label for dates and channels</small>
+          </div>}
+        <div className={styles.gallery}>
+          {groups?.every(group => !group.available.length) && <p>No matching photos.</p>}
+          {groups?.map(gallery => {
+            const { available } = gallery;
+            if (!available.length) return null;
+            return (
+              <fieldset key={gallery.id}>
+                <legend>{gallery.name}</legend>
+                <div className={styles.photos}>
+                  {available.map(item => {
+                    const index = ids.indexOf(item.id);
+                    const history = byPhoto.get(item.id);
+                    const label = history ? history.length + '× · ' + lastUsed.format(history[0].sentat) : 'No record';
+                    return <div key={item.id} className={styles.galleryItem}>
+                      <button type="button" aria-pressed={index >= 0}
+                        disabled={disabled || (index < 0 && photos.length >= limit)} onClick={() => toggle(item)}>
+                        <Image unoptimized src={item.previewfile?.url || item.resizedlargefile.url}
+                          alt={item.name || item.description || 'Gallery photo'} width={100} height={78} />
+                        {index >= 0 && <span className={styles.number} aria-hidden>{index + 1}</span>}
+                      </button>
+                      {usage.isSuccess && <button type="button" className={styles.usageLabel} data-used={!!history}
+                        aria-label={'Usage history for ' + item.name + ', ' + (history ? label : 'no recorded use')}
+                        onClick={() => setDetail(item)}>{label}</button>}
+                    </div>;
+                  })}
+                </div>
+              </fieldset>
+            );
+          })}
+          <Link href="/property-galleries">Manage gallery photos</Link>
+        </div>
+      </>}
       {detail && usage.isSuccess && <UsageHistory photo={detail} posts={byPhoto.get(detail.id) ?? []} close={() => setDetail(undefined)} />}
-      {photos.length >= (timing ? 1 : 2) && <div className={styles.selection}>
+      {photos.length >= (timing || compact ? 1 : 2) && <div className={styles.selection}>
         <div className={styles.heading}>
           <strong>{timing ? 'Order & timing' : 'Photo order'}</strong>
           <button type="button" disabled={disabled} onClick={() => onChange([])}>Clear selection</button>
@@ -173,7 +184,8 @@ export function GalleryPhotos({ villaid, photos, onChange, disabled, timing, pla
           <SortableContext items={ids} strategy={rectSortingStrategy}>
             <ol className={styles.photoOrder} aria-label="Photo order">
               {photos.map((photo, index) => <SelectedPhoto key={photo.id} photo={photo} index={index}
-                disabled={disabled} remove={() => toggle(photo)} timing={timing} />)}
+                disabled={disabled} remove={() => toggle(photo)} timing={timing}
+                makeCover={compact && index > 0 ? () => onChange(arrayMove(photos, index, 0)) : undefined} />)}
             </ol>
           </SortableContext>
         </DndContext>

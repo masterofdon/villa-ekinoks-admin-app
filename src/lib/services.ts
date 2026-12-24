@@ -1308,6 +1308,16 @@ const insightQueue: Array<() => void> = [];
 let insightSlots = 3;
 
 export const socialPostsApi = {
+  storyVideo: async (villaid: string, id: string) => {
+    const { data } = await api.get<Blob>(`/social-posts/${id}/story-video`, { params: { villaid }, responseType: 'blob' });
+    if (!data.size || !['video/mp4', 'video/quicktime'].includes(data.type)) throw new Error('Invalid video');
+    return new File([data], data.type === 'video/mp4' ? 'villa-story.mp4' : 'villa-story.mov', { type: data.type });
+  },
+  finishStory: async (villaid: string, id: string, version: number, shared: boolean) => {
+    const { data } = await api.post<GenericApiResponse<SocialPost>>(`/social-posts/${id}/finish-story`, null,
+      { params: { villaid, version, shared } });
+    return data.object;
+  },
   stays: async (villaid: string, signal: AbortSignal) => {
     const response = await api.get<GenericApiResponse<SocialStays>>('/social-posts/stays', { params: { villaid }, signal });
     return response.data.object;

@@ -28,3 +28,7 @@ Staff manage bookings, pricing and villa operations here. The production guest w
 - Preserve the selected villa's scope in requests and query keys. After a mutation, refresh the affected data using the feature's existing invalidation pattern.
 
 Use `npm run lint` and `npm run type-check` for static checks. Start local development with `npm run dev` on port 5001.
+
+## Git workflow
+
+All agents working on Villa Ekinoks must make edits and commits on local `main` in the repository’s primary checkout. Do not create or use other branches, additional worktrees, or pull requests. Apply the same rule to delegated work. When a push is requested, push from local `main` to `origin/main`.

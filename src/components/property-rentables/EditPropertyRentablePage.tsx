@@ -9,6 +9,7 @@ import { Card, CardContent } from '@/components/ui';
 import { Button } from '@/components/ui/Button';
 import { PropertyRentableGalleryManager } from './PropertyRentableGalleryManager';
 import { AlertCircle, AlignLeft, Building2, ListOrdered, Loader2, Users } from 'lucide-react';
+import { RoomTranslations } from './RoomTranslations';
 import styles from './EditPropertyRentablePage.module.css';
 
 interface EditPropertyRentablePageProps {
@@ -19,11 +20,12 @@ const RentableEditForm: React.FC<{ rentable: PropertyRentable }> = ({ rentable }
   const router = useRouter();
   usePageBreadcrumbLabel(rentable.name);
   const updateMutation = useUpdatePropertyRentable();
+  const [translations, setTranslations] = useState<Record<string, string>>(rentable.descriptionTranslations ?? {});
   const [formData, setFormData] = useState({
     name: rentable.name,
-    description: rentable.description,
+    description: rentable.description ?? '',
     order: String(rentable.order ?? 0),
-    capacity: String(rentable.capacity ?? 1),
+    capacity: String(rentable.capacity ?? ''),
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -43,7 +45,7 @@ const RentableEditForm: React.FC<{ rentable: PropertyRentable }> = ({ rentable }
     if (!formData.order.trim() || !Number.isInteger(Number(formData.order)) || Number(formData.order) < 0) {
       validationErrors.order = 'Order must be a non-negative whole number';
     }
-    if (!formData.capacity.trim() || !Number.isInteger(Number(formData.capacity)) || Number(formData.capacity) < 1) {
+    if (formData.capacity && (!Number.isInteger(Number(formData.capacity)) || Number(formData.capacity) < 1)) {
       validationErrors.capacity = 'Capacity must be a positive whole number';
     }
     setErrors(validationErrors);
@@ -55,8 +57,9 @@ const RentableEditForm: React.FC<{ rentable: PropertyRentable }> = ({ rentable }
         data: {
           name: formData.name.trim(),
           description: formData.description.trim(),
+          descriptionTranslations: translations,
           order: Number(formData.order),
-          capacity: Number(formData.capacity),
+          capacity: formData.capacity ? Number(formData.capacity) : null,
         },
       });
       router.push('/property-rentables');
@@ -121,7 +124,7 @@ const RentableEditForm: React.FC<{ rentable: PropertyRentable }> = ({ rentable }
           <div>
             <label htmlFor="rentable-capacity" className={styles.label}>
               <Users className={styles.building22} />
-              Guest capacity <span className={styles.span}>*</span>
+              Guest capacity
             </label>
             <input
               id="rentable-capacity"
@@ -144,10 +147,11 @@ const RentableEditForm: React.FC<{ rentable: PropertyRentable }> = ({ rentable }
         <div>
           <label htmlFor="rentable-description" className={styles.label}>
             <AlignLeft className={styles.building22} />
-            Description <span className={styles.span}>*</span>
+            Default description <span className={styles.span}>*</span>
           </label>
           <textarea
             id="rentable-description"
+            maxLength={4000}
             value={formData.description}
             onChange={(event) => handleChange('description', event.target.value)}
             rows={6}
@@ -163,6 +167,8 @@ const RentableEditForm: React.FC<{ rentable: PropertyRentable }> = ({ rentable }
             <p id="rentable-description-error" className={styles.p2}>{errors.description}</p>
           )}
         </div>
+
+        <RoomTranslations value={translations} onChange={setTranslations} disabled={updateMutation.isPending} />
 
         <div className={styles.div5}>
           <Button

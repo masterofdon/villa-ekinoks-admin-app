@@ -4,11 +4,11 @@ import React, { useRef, useState } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { usePageBreadcrumbLabel } from '@/components/layout/BreadcrumbContext';
-import { usePropertyGalleries, useReorderGalleryImages, useUploadGalleryImages, useDeleteGalleryImage } from '@/hooks/api';
+import { usePropertyGalleries, useReorderGalleryImages, useUploadGalleryImages, useDeleteGalleryPhotos } from '@/hooks/api';
 import { PropertyImage, UploadJob } from '@/types';
-import { Card, CardHeader, CardTitle, CardContent, Input, Label } from '@/components/ui';
+import { Card, CardContent, Input, Label } from '@/components/ui';
 import { Button } from '@/components/ui/Button';
-import { AuthImage } from '@/components/ui/AuthImage';
+import { GalleryPhoto } from './GalleryPhoto';
 import { UploadProgressBox } from './UploadProgressBox';
 import { generateUploadId } from '@/lib/upload-progress-sse';
 import {
@@ -34,34 +34,14 @@ type GalleryUpload = UploadJob & { preview: string };
 
 const ImageCard: React.FC<{
   image: PropertyImage;
-  onDelete: (imageId: string) => void;
-  isDeleting: boolean;
+  onDelete: () => void;
+  deleteDisabled: boolean;
   isSelected?: boolean;
   onSelect?: (imageId: string, selected: boolean) => void;
   isBulkDeleteMode?: boolean;
-  isIndividualDeleting?: boolean;
-}> = ({ image, onDelete, isDeleting, isSelected = false, onSelect, isBulkDeleteMode = false, isIndividualDeleting = false }) => {
+}> = ({ image, onDelete, deleteDisabled, isSelected = false, onSelect, isBulkDeleteMode = false }) => {
   const handleCardClick = () => {
     if (isBulkDeleteMode && onSelect) {
-      onSelect(image.id, !isSelected);
-    }
-  };
-
-  const handleSelectClick = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (onSelect) {
-      onSelect(image.id, !isSelected);
-    }
-  };
-
-  const handleDeleteClick = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    onDelete(image.id);
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if ((e.key === 'Enter' || e.key === ' ') && isBulkDeleteMode && onSelect) {
-      e.preventDefault();
       onSelect(image.id, !isSelected);
     }
   };
@@ -77,42 +57,21 @@ const ImageCard: React.FC<{
         } ${isSelected ? styles.button3 : styles.button4
         } ${isBulkDeleteMode ? styles.button5 : ''}`}
     >
-      {/* Loading overlay */}
-      {isIndividualDeleting && (
-        <div className={styles.div}>
-          <Loader2 className={styles.loader2} />
-        </div>
-      )}
-
-      {/* Selection checkbox */}
-      {isBulkDeleteMode && (
-        <button
-          type="button"
-          onClick={handleSelectClick}
-          aria-label={getAriaLabel()}
-          className={`${styles.button6} ${isSelected
-              ? styles.button7
-              : styles.button8
-            }`}
-        >
-          {isSelected && <Check className={styles.check} />}
-        </button>
-      )}
-
       <button
         type="button"
         className={styles.cardSurface}
         onClick={handleCardClick}
-        onKeyDown={handleKeyDown}
+        aria-pressed={isBulkDeleteMode ? isSelected : undefined}
         disabled={!isBulkDeleteMode}
         aria-label={getAriaLabel()}
       >
         <div className={styles.div2}>
-          <AuthImage
-            url={image.resizedlargefile.url}
-            alt={image.name}
-            className={styles.authImage}
-          />
+          <GalleryPhoto image={image} className={styles.authImage} />
+          {isBulkDeleteMode && (
+            <span className={`${styles.button6} ${isSelected ? styles.button7 : styles.button8}`}>
+              {isSelected && <Check className={styles.check} />}
+            </span>
+          )}
         </div>
         <div className={styles.div3}>
           <p className={styles.p}>{image.name}</p>
@@ -126,8 +85,9 @@ const ImageCard: React.FC<{
       {!isBulkDeleteMode && (
         <button
           type="button"
-          onClick={handleDeleteClick}
-          disabled={isDeleting}
+          onClick={onDelete}
+          aria-label={`Delete ${image.name}`}
+          disabled={deleteDisabled}
           className={styles.button9}
           title="Delete image"
         >
@@ -154,13 +114,16 @@ export const PropertyGalleryDetailPage: React.FC<PropertyGalleryDetailPageProps>
 
   const [selectedImages, setSelectedImages] = useState<Set<string>>(new Set());
   const [isBulkDeleteMode, setIsBulkDeleteMode] = useState(false);
-  const [deletingImages, setDeletingImages] = useState<Set<string>>(new Set());
-  const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false);
+  const [targets, setTargets] = useState<PropertyImage[]>([]);
+  const [deleteStatus, setDeleteStatus] = useState('');
+  const [deletedCount, setDeletedCount] = useState(0);
+  const [retrying, setRetrying] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
 
   // Fetch all galleries and find this one by ID
   const { data: galleriesData, isLoading, error, refetch } = usePropertyGalleries();
   const uploadMutation = useUploadGalleryImages();
-  const deleteMutation = useDeleteGalleryImage();
+  const deleteMutation = useDeleteGalleryPhotos(galleryId);
   const reorder = useReorderGalleryImages(galleryId);
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [targetId, setTargetId] = useState<string | null>(null);
@@ -222,15 +185,6 @@ export const PropertyGalleryDetailPage: React.FC<PropertyGalleryDetailPageProps>
     });
   };
 
-  const handleDelete = async (imageId: string) => {
-    try {
-      await deleteMutation.mutateAsync({ galleryId, imageId });
-      refetch();
-    } catch {
-      // error handled via mutation state
-    }
-  };
-
   const handleImageSelect = (imageId: string, selected: boolean) => {
     setSelectedImages(prev => {
       const newSet = new Set(prev);
@@ -255,39 +209,41 @@ export const PropertyGalleryDetailPage: React.FC<PropertyGalleryDetailPageProps>
   };
 
   const toggleBulkDeleteMode = () => {
-    setIsBulkDeleteMode(prev => {
-      if (prev) {
-        // Exiting bulk mode - clear selections
-        setSelectedImages(new Set());
-      }
-      return !prev;
-    });
+    setSelectedImages(new Set());
+    setIsBulkDeleteMode(!isBulkDeleteMode);
   };
 
-  const handleBulkDelete = async () => {
-    if (selectedImages.size === 0) return;
+  const requestDelete = (photos: PropertyImage[]) => {
+    if (!photos.length) return;
+    setTargets(photos);
+    setDeletedCount(0);
+    setRetrying(false);
+    setDeleteStatus('');
+  };
 
-    setShowDeleteConfirmation(false);
-    const imagesToDelete = Array.from(selectedImages);
-    setDeletingImages(new Set(imagesToDelete));
+  const confirming = targets.length > 0;
+  React.useEffect(() => {
+    if (confirming) dialog.current?.showModal();
+  }, [confirming]);
 
-    try {
-      // Execute all deletions in parallel
-      await Promise.all(
-        imagesToDelete.map(imageId =>
-          deleteMutation.mutateAsync({ galleryId, imageId })
-        )
-      );
-
-      // Clear selections and exit bulk mode
-      setSelectedImages(new Set());
-      setIsBulkDeleteMode(false);
-      refetch();
-    } catch (error) {
-      console.error('Bulk delete failed:', error);
-    } finally {
-      setDeletingImages(new Set());
-    }
+  const confirmDelete = () => {
+    if (!targets.length || deleteMutation.isPending) return;
+    deleteMutation.mutate(targets.map(photo => photo.id), {
+      onSuccess: failedIds => {
+        const failed = new Set(failedIds);
+        const count = deletedCount + targets.length - failed.size;
+        if (isBulkDeleteMode) setSelectedImages(failed);
+        if (failed.size) {
+          setTargets(targets.filter(photo => failed.has(photo.id)));
+          setDeletedCount(count);
+          setRetrying(true);
+          return;
+        }
+        dialog.current?.close();
+        setIsBulkDeleteMode(false);
+        setDeleteStatus(`Deleted ${count} photo${count === 1 ? '' : 's'}.`);
+      },
+    });
   };
 
   const canReorder = !isBulkDeleteMode && !deleteMutation.isPending && !reorder.isPending && !isUploading;
@@ -349,14 +305,15 @@ export const PropertyGalleryDetailPage: React.FC<PropertyGalleryDetailPageProps>
           <span className={styles.imageCount}>
             {images.length} {images.length === 1 ? 'image' : 'images'}
           </span>
+          {deleteStatus && <span role="status">{deleteStatus}</span>}
           <div className={styles.actions}>
             {isBulkDeleteMode ? (
               <>
                 {selectedImages.size > 0 && (
                   <Button
                     variant="destructive"
-                    onClick={() => setShowDeleteConfirmation(true)}
-                    disabled={deletingImages.size > 0}
+                    onClick={() => requestDelete(images.filter(photo => selectedImages.has(photo.id)))}
+                    disabled={deleteMutation.isPending || isUploading}
                   >
                     <Trash2 size={16} aria-hidden="true" />
                     Delete Selected ({selectedImages.size})
@@ -465,12 +422,11 @@ export const PropertyGalleryDetailPage: React.FC<PropertyGalleryDetailPageProps>
                   >
                     <ImageCard
                       image={image}
-                      onDelete={handleDelete}
-                      isDeleting={deleteMutation.isPending || reorder.isPending}
+                      onDelete={() => requestDelete([image])}
+                      deleteDisabled={!canReorder}
                       isSelected={selectedImages.has(image.id)}
                       onSelect={handleImageSelect}
                       isBulkDeleteMode={isBulkDeleteMode}
-                      isIndividualDeleting={deletingImages.has(image.id)}
                     />
                     {!isBulkDeleteMode && (
                       <div className={styles.orderBar}>
@@ -604,51 +560,42 @@ export const PropertyGalleryDetailPage: React.FC<PropertyGalleryDetailPageProps>
         )}
       </Card>
 
-      {/* Delete Confirmation Dialog */}
-      {showDeleteConfirmation && (
-        <div className={styles.div20}>
-          <Card className={styles.card}>
-            <CardHeader className={styles.cardHeader}>
-              <CardTitle className={styles.cardTitle2}>
-                <AlertTriangle className={styles.alertTriangle2} />
-                Confirm Bulk Delete
-              </CardTitle>
-            </CardHeader>
-            <CardContent className={styles.div15}>
-              <p className={styles.p8}>
-                Are you sure you want to delete {selectedImages.size} selected image{selectedImages.size === 1 ? '' : 's'}?
-                This action cannot be undone.
-              </p>
-              <div className={styles.div21}>
-                <Button
-                  variant="outline"
-                  onClick={() => setShowDeleteConfirmation(false)}
-                  disabled={deletingImages.size > 0}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  onClick={handleBulkDelete}
-                  className={styles.button17}
-                  disabled={deletingImages.size > 0}
-                >
-                  {deletingImages.size > 0 ? (
-                    <>
-                      <Loader2 className={styles.loader22} />
-                      Deleting...
-                    </>
-                  ) : (
-                    <>
-                      <Trash2 className={styles.arrowLeft} />
-                      Delete {selectedImages.size} Image{selectedImages.size === 1 ? '' : 's'}
-                    </>
-                  )}
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
+      <dialog
+        ref={dialog}
+        className={styles.deleteDialog}
+        aria-labelledby="delete-title"
+        aria-describedby="delete-warning"
+        onCancel={event => { if (deleteMutation.isPending) event.preventDefault(); }}
+        onClose={() => setTargets([])}
+      >
+        <h2 id="delete-title">
+          {targets.length === 1 ? 'Delete this photo?' : `Delete ${targets.length} photos?`}
+        </h2>
+        <p id="delete-warning">Photos will be permanently deleted from {gallery.name}. This cannot be undone.</p>
+        {retrying && (
+          <p role="alert">
+            {deletedCount > 0 && `Deleted ${deletedCount}. `}
+            Couldn’t delete {targets.length === 1 ? 'the photo' : 'the photos'} below. You can try again.
+          </p>
+        )}
+        <ul className={styles.deleteList}>
+          {targets.map(photo => (
+            <li key={photo.id}>
+              <GalleryPhoto image={photo} className={styles.thumbnail} />
+              {photo.name}
+            </li>
+          ))}
+        </ul>
+        <div className={styles.deleteActions}>
+          <Button variant="outline" disabled={deleteMutation.isPending} onClick={() => dialog.current?.close()}>
+            Cancel
+          </Button>
+          <Button variant="destructive" disabled={deleteMutation.isPending} onClick={confirmDelete}>
+            {deleteMutation.isPending ? <Loader2 className={styles.loader22} /> : <Trash2 size={16} />}
+            {deleteMutation.isPending ? 'Deleting…' : retrying ? 'Retry deletion' : 'Delete'}
+          </Button>
         </div>
-      )}
+      </dialog>
     </div>
   );
 };

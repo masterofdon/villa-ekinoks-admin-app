@@ -15,7 +15,7 @@ import { PostCaptions } from './PostCaptions';
 import { ContentCalendar } from './ContentCalendar';
 import { ContentPlanner } from './ContentPlanner';
 import { CarouselPreview, GalleryPhotos } from './GalleryPhotos';
-import { PublishingTime, ScheduleTime, usePublishingTime, villaTime } from './PublishingSchedule';
+import { publishingDialog, PublishingTime, ScheduleTime, usePublishingTime, villaTime } from './PublishingSchedule';
 import { ReelCreator } from './ReelCreator';
 import { SocialAccountsPanel } from './SocialAccountsPanel';
 import type { RecommendationReport } from './PerformanceRecommendations';
@@ -39,6 +39,25 @@ const sections = [
   { name: 'Create post', icon: PenLine }, { name: 'AI planner', icon: Sparkles }, { name: 'Calendar', icon: CalendarDays }, { name: 'History', icon: History },
   { name: 'Inbox', icon: MessagesSquare }, { name: 'Analytics', icon: BarChart3 }, { name: 'Campaigns', icon: Megaphone },
 ] as const;
+
+function matchesStoryLink(post: SocialPost) {
+  if (!post.instagramlink) return false;
+  try {
+    const url = new URL(post.instagramlink);
+    if (!['http:', 'https:'].includes(url.protocol) || url.searchParams.get('ve') !== 'ig-' + post.id) return false;
+    const stay = post.stay;
+    if (stay?.staycampaignid) return url.pathname.endsWith('/campaigns/' + stay.staycampaignid);
+    if (!stay) return url.pathname.endsWith('/');
+    return url.pathname.endsWith('/check-availability') && url.searchParams.get('startdate') === stay.startdate &&
+      url.searchParams.get('enddate') === stay.enddate;
+  } catch {
+    return false;
+  }
+}
+
+function validVideoFile(file: File) {
+  return file.size > 0 && file.size <= 24 * 1024 * 1024 && /\.(mov|mp4)$/i.test(file.name);
+}
 
 function frameFor(ratio: number) {
   return ratio < 0.8 ? '4 / 5' : ratio > 1.91 ? '1.91 / 1' : undefined;
@@ -111,6 +130,7 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
   const [suggestion, setSuggestion] = useState<PlannerSuggestion>();
   const [section, setSection] = useState<typeof sections[number]['name']>('Create post');
   const campaigns = useCampaigns();
+  const [calendarDate, setCalendarDate] = useState<{ date: string; filter: string }>();
   const [target, setTarget] = useState<{ id: string; time: number; key: number }>();
   const { summary: health } = useSocialHealth(villaid);
   const [campaignid, setCampaignid] = useState('');
@@ -122,6 +142,11 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
   const [modal, context] = Modal.useModal();
   const navigation = useRef<HTMLElement>(null);
   const editor = useRef<HTMLDivElement>(null);
+  const accountsPanel = useRef<HTMLDetailsElement>(null);
+  const preview = useRef<HTMLDivElement>(null);
+  const steps = useRef<HTMLElement>(null);
+  const [step, setStep] = useState(0);
+  const [previewPlatform, setPreviewPlatform] = useState<SocialPlatform>('INSTAGRAM');
   const [type, setType] = useState<SocialPostType>('PHOTO');
   const [feedCaptions, setCaptions] = useState<SocialCaptions>({ caption: '' });
   const story = type === 'STORY';
@@ -139,9 +164,18 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
   const [facebookSelection, setFacebook] = useState<string | null>(null);
   const instagram = !!accounts.instagramid && instagramSelection === accounts.instagramid;
   const facebook = !!accounts.facebookid && facebookSelection === accounts.facebookid;
+  const previewInstagram = instagram && (!facebook || previewPlatform === 'INSTAGRAM');
+  const previewFacebook = facebook && !previewInstagram;
   const [linkInstagram, setLinkInstagram] = useState(false);
   const [linkFacebook, setLinkFacebook] = useState(false);
+  const [storyMode, setStoryMode] = useState<boolean | null>(null);
+  const assisted = story && instagram && (storyMode ?? !!stay?.staycampaignid);
+  const [useCard, setUseCard] = useState<boolean | null>(null);
+  const cardAvailable = facebook && linkFacebook && !!stay?.staycampaignid &&
+    (type === 'TEXT' || (type === 'PHOTO' && photos.length <= 5));
   const tracking = {
+    instagramassisted: assisted,
+    facebooklinkpreview: cardAvailable && (useCard ?? !carousel),
     instagramtracking: !story && instagram && linkInstagram,
     facebooktracking: !story && facebook && linkFacebook,
   };
@@ -158,7 +192,7 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
   const risks = (health.data?.accounts ?? []).flatMap(account => {
     const page = account.platform === 'FACEBOOK';
     const reading = account.reading;
-    if (!(page ? facebook : instagram) || !reading) return [];
+    if (!(page ? facebook : instagram && !assisted) || !reading) return [];
     const alert = health.data?.alerts.find(item => !item.postid && item.platform === account.platform);
     if (!alert && !(reading.expiresat && timing.instant && reading.expiresat <= timing.instant)) return [];
     return [page ? 'Facebook Page' : 'Instagram'];
@@ -203,28 +237,68 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
   const wrongTime = (snapshot?.scheduledat ?? undefined) !== requestedTime;
   const wrongCampaign = (snapshot?.campaignid ?? '') !== campaignid;
   const requested = review.variables;
+  const wrongStoryLink = snapshot && requested?.instagramassisted && !matchesStoryLink(snapshot);
   const wrongCaptions = snapshot && requested && (
+    (requested.instagram && !instagram) || (requested.facebook && !facebook) ||
+    (requested.type === 'STORY' && requested.instagram
+      ? snapshot.instagramassisted !== requested.instagramassisted
+      : !!snapshot.instagramassisted) ||
     snapshot.type !== requested.type || snapshot.caption !== requested.caption ||
     !sameStay(snapshot.stay, requested.stay) ||
     !!snapshot.instagramtracking !== !!requested.instagramtracking ||
+    !!snapshot.facebooklinkpreview !== !!requested.facebooklinkpreview ||
     !!snapshot.facebooktracking !== !!requested.facebooktracking ||
     (requested.instagramtracking && !snapshot.instagramlink) || (requested.facebooktracking && !snapshot.facebooklink) ||
     (snapshot.instagramcaption ?? null) !== (requested.instagramcaption ?? null) ||
     (snapshot.facebookcaption ?? null) !== (requested.facebookcaption ?? null) ||
     (snapshot.instagramid ?? null) !== (requested.instagram ? instagramSelection : null) ||
     (snapshot.facebookid ?? null) !== (requested.facebook ? facebookSelection : null));
-  const checked = !scheduleChanged && !wrongChange && (!change?.unconfirmed || verifiedAbsent) && timing.valid && !wrongCaptions && !wrongTime && !wrongCampaign && mediaCheck === '' && facebookCheck === '' && !missingFrame && !missingSlides;
+  const checked = !scheduleChanged && !wrongChange && (!change?.unconfirmed || verifiedAbsent) && timing.valid && !wrongCaptions && !wrongStoryLink && !wrongTime && !wrongCampaign && mediaCheck === '' && facebookCheck === '' && !missingFrame && !missingSlides;
   const lateStay = !!stay && !!timing.value && timing.value.slice(0, 10).replace(/-/g, '') > stay.startdate;
   const canReview = !lateStay && !scheduleChanged && (!replacement || timing.later) && (!retry || (!timing.later && !changedAccount)) &&
     !currentCampaign?.archived && !drafts.stale && !missingPhotos && timing.valid && (instagram || facebook) && (!instagram || accounts.instagramid) && (!facebook || accounts.facebookid)
-    && !draftTooLong && !overLimit.length && (type === 'TEXT' ? facebookText.trim() : type === 'PHOTO' ? (carousel || (photo && !!photoRatio)) && !invalidPhoto : video && !fileError);
+    && !draftTooLong && !overLimit.length && (type === 'TEXT' ? tracking.facebooklinkpreview || facebookText.trim() : type === 'PHOTO' ? (carousel || (photo && !!photoRatio)) && !invalidPhoto : video && !fileError);
 
   useEffect(() => () => { if (video) URL.revokeObjectURL(video.url); }, [video]);
+
+  const stepNames = ['Media', story ? 'Details' : 'Caption', 'Timing'];
+  const mediaIssue = retry && changedAccount ? 'Reconnect the original account' :
+    !instagram && !facebook ? 'Choose a destination' :
+    missingPhotos || invalidPhoto || photoRatio === 0 ? 'Check your photos' :
+    type === 'PHOTO' && !photos.length ? 'Select at least one photo' :
+    videoFormat && fileError ? 'Check your video file' :
+    videoFormat && !video ? 'Add a video' : '';
+  const captionIssue = overLimit.length || draftTooLong ? 'Shorten the caption' :
+    type === 'TEXT' && !tracking.facebooklinkpreview && !facebookText.trim() ? 'Add a Facebook message' :
+    currentCampaign?.archived ? 'Change the archived campaign' : '';
+  const issueStep = mediaIssue ? 0 : captionIssue ? 1 : 2;
+  const reviewHint = mediaIssue || captionIssue || (lateStay ? 'Schedule on or before check-in' :
+    !timing.valid || (replacement && !timing.later) ? 'Check publishing time' :
+    drafts.stale || scheduleChanged ? 'Check the original post or draft' : 'Check post details');
+
+  function goToStep(index: number) {
+    setStep(index);
+    editor.current?.querySelector('video')?.pause();
+    requestAnimationFrame(() => {
+      steps.current?.querySelector<HTMLButtonElement>('[aria-current="step"]')?.focus({ preventScroll: true });
+      steps.current?.scrollIntoView({ block: 'start' });
+    });
+  }
 
   function selectPhotos(next: PropertyImage[]) {
     setPhotos(next);
     setPhotoRatio(undefined);
     if (next.length <= 1 || !carousel) setFraming('FIT');
+  }
+
+  function attachVideo(file?: File) {
+    if (!file) return;
+    if (video && !validVideoFile(file)) {
+      if (fileInput.current) fileInput.current.value = '';
+      modal.warning({ title: 'Video unchanged', content: 'Choose a non-empty MP4 or MOV file up to 24 MB. Your previous video is still attached.' });
+      return;
+    }
+    selectVideo(file);
   }
 
   function selectVideo(file?: File, sources: PropertyImage[] = []) {
@@ -235,25 +309,39 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
       if (fileInput.current) fileInput.current.value = '';
       return;
     }
-    if (file.size === 0 || file.size > 24 * 1024 * 1024 || !/\.(mov|mp4)$/i.test(file.name)) {
+    if (!validVideoFile(file)) {
       setFileError('Choose an MP4 or MOV file up to 24 MB.');
     } else {
       setVideo({ file, url: URL.createObjectURL(file), sources });
     }
   }
 
-  function changeFormat(next: SocialPostType) {
-    if (type === next) return;
+  async function changeFormat(next: SocialPostType) {
+    if (type === next || busy || snapshot) return;
+    const dropsVideo = next === 'PHOTO' || next === 'TEXT' || story || next === 'STORY';
+    if (photos.length || (video && dropsVideo)) {
+      const confirmed = await modal.confirm({
+        title: 'Switch to ' + (next === 'PHOTO' ? 'Photos' : formats[next].name) + '?',
+        content: photos.length
+          ? 'This clears the selected photos and their order. Your gallery is unchanged.'
+          : 'This removes the attached video from the editor. Save a draft first to keep it.',
+        okText: 'Switch format', cancelText: 'Keep editing',
+      });
+      if (!confirmed) return;
+    }
+    setStoryMode(null);
     setType(next);
     if (next === 'TEXT') setInstagram(null);
     if (next !== 'PHOTO') {
       selectPhotos([]);
       setMissingPhotos(0);
     }
-    if (next === 'PHOTO' || next === 'TEXT' || story || next === 'STORY') selectVideo();
+    if (dropsVideo) selectVideo();
   }
 
   function restore(draft?: SavedSocialDraft, images: PropertyImage[] = [], file?: File) {
+    setStep(0);
+    setPreviewPlatform('INSTAGRAM');
     review.reset();
     publish.reset();
     setNotice('');
@@ -268,6 +356,8 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
     setFacebook(draft?.facebookid ?? null);
     setLinkInstagram(!!draft?.instagramtracking);
     setLinkFacebook(!!draft?.facebooktracking);
+    setStoryMode(draft?.type === 'STORY' && draft.instagramid ? draft.instagramassisted ?? null : null);
+    setUseCard(draft?.stay?.staycampaignid && draft.facebooktracking ? !!draft.facebooklinkpreview : null);
     timing.change(draft?.publishlocal ?? null);
     if (fileInput.current) fileInput.current.value = '';
     selectVideo(file, images);
@@ -281,6 +371,7 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
     if (busy || snapshot) return;
     const hash = window.location.hash;
     if (hash === '#social-accounts') {
+      if (accountsPanel.current) accountsPanel.current.open = true;
       showEditor();
       return;
     }
@@ -330,6 +421,7 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
     if (selected && !selected.archived) setCampaignid(selected.id);
     if (campaign) campaigns.setFilter(campaign);
     timing.change(value);
+    if (value) setCalendarDate({ date: value.slice(0, 10), filter: campaigns.filter });
     showEditor();
   }
 
@@ -375,8 +467,18 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
     publish.mutate({ id: snapshot.id, video: video?.file, scheduledat: requestedTime, draft: drafts.active, verifiedabsent: verifiedAbsent }, {
       onSuccess: ({ post, draftNotice }) => {
         drafts.reset();
+        if (post.instagramassisted && post.instagramresolution === 'READY') {
+          campaigns.setFilter('');
+          setTarget(previous => ({ time: post.approvedat!, id: post.id, key: (previous?.key ?? 0) + 1 }));
+          setSection('History');
+          navigation.current?.scrollIntoView({ block: 'start' });
+          if (draftNotice) modal.warning({ title: 'Story prepared', content: draftNotice });
+          return;
+        }
         const confirmation = post.scheduledat != null && !post.startedat
-          ? (replacement ? 'Original schedule replaced. ' : '') + `Scheduled for ${villaTime(post.scheduledat)}. You can close the browser.`
+          ? (replacement ? 'Original schedule replaced. ' : '') + (post.instagramassisted
+            ? `Instagram reminder set for ${villaTime(post.scheduledat)}. Check the admin bell.${post.facebookid ? ' Facebook is scheduled.' : ''}`
+            : `Scheduled for ${villaTime(post.scheduledat)}. You can close the browser.`)
           : retry ? 'Retry approved for ' + retryName + ' only. Check History for the result.'
           : 'Approval recorded. Check History for each channel’s result.';
         setNotice(confirmation + draftNotice);
@@ -433,13 +535,23 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
           navigation.current?.scrollIntoView({ block: 'start' });
         }} />}
       {(section === 'Calendar' || section === 'History') && <ContentCalendar key={target?.key} target={target} villaid={villaid} history={section === 'History'} accounts={accounts}
+        initialDate={section === 'Calendar' && calendarDate?.filter === campaigns.filter ? calendarDate.date : undefined}
         drafts={drafts} refreshPosts={refreshPosts} onCreate={startOn} onEdit={editDraft} onDuplicate={duplicate} onChangePost={changePost} />}
       <div ref={editor} hidden={section !== 'Create post'} className={styles.editor}>
-        <SocialAccountsPanel villaid={villaid} />
+        <details ref={accountsPanel} className={styles.settings} open={!accounts.instagramid && !accounts.facebookid}>
+          <summary>Account settings · {[accounts.instagramid && 'Instagram', accounts.facebookid && 'Facebook'].filter(Boolean).join(' & ') || 'Connect an account'}</summary>
+          <SocialAccountsPanel villaid={villaid} />
+        </details>
         {!accounts.instagramid && !accounts.facebookid && <p className={styles.warning}>
           Add a social account above to enable publishing.
         </p>}
-        <div className={styles.columns}>
+        <nav className={styles.steps} ref={steps} aria-label="Create post steps">
+          {stepNames.map((name, index) => <button key={index} type="button" disabled={busy || !!snapshot}
+            aria-current={index === step ? 'step' : undefined} onClick={() => goToStep(index)}>
+            <span>{index + 1}</span>{name}
+          </button>)}
+        </nav>
+        <div className={styles.columns} data-step={step}>
           <Card>
             <CardContent className={styles.editor}>
               <div className={styles.composerHeading}>
@@ -465,163 +577,253 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
                 This draft changed or was deleted elsewhere. Open Drafts for the latest version{change ? ' or reopen the original post.' : ', or save your edits as a new draft.'}
               </p>}
               <fieldset disabled={busy || !!snapshot} className={styles.controls}>
-                <CampaignField value={campaignid} onChange={setCampaignid} date={timing.value?.slice(0, 10)} />
-                <StayPicker villaid={villaid} stay={stay} onChange={next => {
-                  setStay(next);
-                  if (next && !stay && !story) setLinkFacebook(true);
-                }} onInsert={story ? undefined : text => setCaptions(previous => ({
-                  ...previous, caption: appendText(previous.caption, text),
-                }))} />
-                {stay && <small>Check the dates and total in your caption. Choose which channels include the link below.
-                  You can copy each channel’s link from History after publishing.</small>}
-                <div className={styles.formats} role="group" aria-label="Post format">
-                  {(Object.keys(formats) as SocialPostType[]).map(key => {
-                    const { icon: Icon, name } = formats[key];
-                    return <button key={key} type="button" aria-pressed={type === key} disabled={retry === 'INSTAGRAM' && key === 'TEXT'} onClick={() => changeFormat(key)}>
-                      <Icon size={16} /> {key === 'PHOTO' ? 'Photos' : name}
-                    </button>;
-                  })}
-                </div>
-                <fieldset>
-                  <legend>Publish to</legend>
-                  <div className={styles.channels}>
-                    <label>
-                      <input type="checkbox" checked={instagram} disabled={!!retry || type === 'TEXT' || !accounts.instagramid}
-                        onChange={e => setInstagram(e.target.checked ? accounts.instagramid : null)} />
-                      <Instagram size={18} />
-                      <span>Instagram<small>{type === 'TEXT' ? 'Requires media' : accounts.instagramid || 'Not configured'}</small></span>
-                    </label>
-                    <label>
-                      <input type="checkbox" checked={facebook} disabled={!!retry || !accounts.facebookid}
-                        onChange={e => setFacebook(e.target.checked ? accounts.facebookid : null)} />
-                      <Facebook size={18} />
-                      <span>Facebook Page<small>{accounts.facebookid || 'Not configured'}</small></span>
-                    </label>
+                <section className={styles.stage} data-stage="0" aria-label="Media and destinations">
+                  <div className={styles.formats} role="group" aria-label="Post format">
+                    {(Object.keys(formats) as SocialPostType[]).map(key => {
+                      const { icon: Icon, name } = formats[key];
+                      return <button key={key} type="button" aria-pressed={type === key} disabled={retry === 'INSTAGRAM' && key === 'TEXT'} onClick={() => changeFormat(key)}>
+                        <Icon size={16} /> {key === 'PHOTO' ? 'Photos' : name}
+                      </button>;
+                    })}
                   </div>
-                </fieldset>
-                {changedAccount && <p role="alert" className={styles.warning}>
-                  {retry ? 'Reconnect the original account before retrying.' : 'A saved account is no longer connected. Check the destinations before saving or reviewing.'}
-                </p>}
-                {missingPhotos > 0 && <div role="alert" className={styles.warning}>
-                  <p>{missingPhotos === 1 ? 'One saved photo is' : missingPhotos + ' saved photos are'} no longer available. Check the remaining selection.</p>
-                  <Button type="button" variant="outline" size="sm" onClick={() => setMissingPhotos(0)}>Remove unavailable photos</Button>
-                </div>}
-                {type === 'PHOTO' && <GalleryPhotos villaid={villaid} photos={photos} onChange={selectPhotos} disabled={busy || !!snapshot} />}
-                {invalidPhoto && <p role="alert" className={styles.error}>Instagram requires JPEG photos. Remove any other formats from the selection.</p>}
-                {photo && photoRatio === 0 && <p role="alert" className={styles.error}>Could not load this photo. Choose another one.</p>}
-                {(frame || carouselFrame) && <fieldset className={styles.framing}>
-                  <legend>Instagram framing · {carouselFrame ? 'Square carousel' : frame === '4 / 5' ? '4:5 portrait' : '1.91:1 landscape'}</legend>
-                  <div className={styles.channels}>
-                    <label>
-                      <input type="radio" name="framing" checked={framing === 'FIT'} onChange={() => setFraming('FIT')} />
-                      <span>Fit<small>Keep the whole photo with white borders</small></span>
-                    </label>
-                    <label>
-                      <input type="radio" name="framing" checked={framing === 'CROP'} onChange={() => setFraming('CROP')} />
-                      <span>Crop<small>Fill the frame from the center</small></span>
-                    </label>
-                  </div>
-                </fieldset>}
-                {story && <>
-                  <Button type="button" variant="outline" onClick={() => setCreatorOpen(true)}>
-                    <CircleDashed size={16} /> Create a Story from gallery photos
-                  </Button>
-                  <small>One vertical video per selected account. Stories disappear after 24 hours and stay off the feed.
-                    Instagram requires a Business account. Add text inside the creator.</small>
-                </>}
-                {type === 'REEL' && <Button type="button" variant="outline" onClick={() => setCreatorOpen(true)}>
-                  <Clapperboard size={16} /> Create a Reel from gallery photos
-                </Button>}
-                {videoFormat && drafts.active && !video && <p className={styles.warning}>
-                  This draft has no video. Add a video before reviewing.
-                </p>}
-                {videoFormat && <label className={styles.upload}>
-                  {story ? 'Or upload a finished Story · 9:16, 3–60 seconds' : type === 'REEL' ? 'Or upload a finished Reel' : 'Video file'}
-                  <input ref={fileInput} type="file" accept="video/mp4,video/quicktime,.mp4,.mov"
-                    onChange={e => selectVideo(e.target.files?.[0])} />
-                  <small>MP4 or MOV up to 24 MB. Saving a draft uploads a private copy. A private thumbnail stays with the post.
-                    {(story || type === 'REEL') && ' Drafts keep the finished video. Save a project in the creator to edit your timeline later.'}</small>
-                  {fileError && <span role="alert" className={styles.error}>{fileError}</span>}
-                  {instagram && !story && <small>Instagram publishes videos as Reels and shares them to the feed.</small>}
-                </label>}
-                {videoFormat && (video || fileError) && <div className={styles.heading}>
-                  <small>{video?.file.name}{video?.sources.length ? ' · ' + video.sources.length + (video.sources.length === 1 ? ' linked gallery photo' : ' linked gallery photos') : ''}</small>
-                  <Button type="button" size="sm" variant="outline" onClick={() => selectVideo()}>Remove video</Button>
-                </div>}
-                {!story && <PlatformCaptionEditor key={creatorKey} villaid={villaid} type={type} photos={gallerySelection}
-                  captions={captions} onChange={setCaptions} disabled={busy || !!snapshot}
-                  instagram={instagram} facebook={facebook} goal={currentCampaign?.goal} stayBrief={stay ? stayBrief(stay) : undefined} />}
-                {!story && (instagram || facebook) && <fieldset>
-                  <legend>Add a booking link to the caption</legend>
-                  <div className={styles.channels}>
-                    {instagram && <label>
-                      <input type="checkbox" checked={linkInstagram} onChange={e => setLinkInstagram(e.target.checked)} />
-                      <Instagram size={18} /><span>Instagram<small>Include as text</small></span>
-                    </label>}
-                    {facebook && <label>
-                      <input type="checkbox" checked={linkFacebook} onChange={e => setLinkFacebook(e.target.checked)} />
-                      <Facebook size={18} /><span>Facebook<small>Include in post</small></span>
-                    </label>}
-                  </div>
-                  <small>Each channel gets its own link. Review the full caption before approval.
-                    You can also copy the link from History for a bio or Story.</small>
-                </fieldset>}
-                {overLimit.length > 0 && <p role="alert" className={styles.error}>
-                  Shorten the text for {overLimit.join(' and ')} to 2,200 characters per platform.
-                </p>}
-                {type === 'TEXT' && facebook && !facebookText.trim() && <small>Facebook text posts need a message.</small>}
-                {retry ? <small>Publish now · Only after you review and approve the retry.</small> :
-                  <PublishingTime timing={timing} villaid={villaid} instagram={instagram} facebook={facebook} replacement={replacement} />}
-                {lateStay && <p role="alert" className={styles.error}>Schedule this post on or before check-in.</p>}
-                {timing.later && <small>Publishing starts at the selected time. Meta may take a few minutes to finish.
-                  If the server misses the time by more than an hour, the post will be marked failed.
-                  {videoFormat && ' Approval saves a private copy of the video until sending starts or you cancel.'}</small>}
+                  <fieldset>
+                    <legend>Publish to</legend>
+                    <div className={styles.channels}>
+                      <label>
+                        <input type="checkbox" checked={instagram} disabled={!!retry || type === 'TEXT' || !accounts.instagramid}
+                          onChange={e => setInstagram(e.target.checked ? accounts.instagramid : null)} />
+                        <Instagram size={18} />
+                        <span>Instagram<small>{type === 'TEXT' ? 'Requires media' : accounts.instagramid || 'Not configured'}</small></span>
+                      </label>
+                      <label>
+                        <input type="checkbox" checked={facebook} disabled={!!retry || !accounts.facebookid}
+                          onChange={e => setFacebook(e.target.checked ? accounts.facebookid : null)} />
+                        <Facebook size={18} />
+                        <span>Facebook Page<small>{accounts.facebookid || 'Not configured'}</small></span>
+                      </label>
+                    </div>
+                  </fieldset>
+                  {changedAccount && <p role="alert" className={styles.warning}>
+                    {retry ? 'Reconnect the original account before retrying.' : 'A saved account is no longer connected. Check the destinations before saving or reviewing.'}
+                  </p>}
+                  {missingPhotos > 0 && <div role="alert" className={styles.warning}>
+                    <p>{missingPhotos === 1 ? 'One saved photo is' : missingPhotos + ' saved photos are'} no longer available. Check the remaining selection.</p>
+                    <Button type="button" variant="outline" size="sm" onClick={() => setMissingPhotos(0)}>Remove unavailable photos</Button>
+                  </div>}
+                  {type === 'PHOTO' && <GalleryPhotos key={creatorKey} villaid={villaid} photos={photos} onChange={selectPhotos} disabled={busy || !!snapshot} />}
+                  {invalidPhoto && <p role="alert" className={styles.error}>Instagram requires JPEG photos. Remove any other formats from the selection.</p>}
+                  {photo && photoRatio === 0 && <p role="alert" className={styles.error}>Could not load this photo. Choose another one.</p>}
+                  {(frame || carouselFrame) && <fieldset className={styles.framing}>
+                    <legend>Instagram framing · {carouselFrame ? 'Square carousel' : frame === '4 / 5' ? '4:5 portrait' : '1.91:1 landscape'}</legend>
+                    <div className={styles.channels}>
+                      <label>
+                        <input type="radio" name="framing" checked={framing === 'FIT'} onChange={() => { setFraming('FIT'); setPreviewPlatform('INSTAGRAM'); }} />
+                        <span>Fit<small>Keep the whole photo with white borders</small></span>
+                      </label>
+                      <label>
+                        <input type="radio" name="framing" checked={framing === 'CROP'} onChange={() => { setFraming('CROP'); setPreviewPlatform('INSTAGRAM'); }} />
+                        <span>Crop<small>Fill the frame from the center</small></span>
+                      </label>
+                    </div>
+                  </fieldset>}
+                  {story && <>
+                    <Button type="button" variant="outline" onClick={() => setCreatorOpen(true)}>
+                      <CircleDashed size={16} /> Create a Story from gallery photos
+                    </Button>
+                    <small>One vertical video per selected account. Stories disappear after 24 hours and stay off the feed.
+                      Instagram requires a Business account. Add text inside the creator.</small>
+                  </>}
+                  {type === 'REEL' && <Button type="button" variant="outline" onClick={() => setCreatorOpen(true)}>
+                    <Clapperboard size={16} /> Create a Reel from gallery photos
+                  </Button>}
+                  {videoFormat && drafts.active && !video && <p className={styles.warning}>
+                    This draft has no video. Add a video before reviewing.
+                  </p>}
+                  {videoFormat && <label className={styles.upload}>
+                    {story ? 'Or upload a finished Story · 9:16, 3–60 seconds' : type === 'REEL' ? 'Or upload a finished Reel' : 'Video file'}
+                    <input ref={fileInput} type="file" accept="video/mp4,video/quicktime,.mp4,.mov"
+                      onChange={e => attachVideo(e.target.files?.[0])} />
+                    <small>MP4 or MOV up to 24 MB. Saving a draft uploads a private copy. A private thumbnail stays with the post.
+                      {(story || type === 'REEL') && ' Drafts keep the finished video. Save a project in the creator to edit your timeline later.'}</small>
+                    {fileError && <span role="alert" className={styles.error}>{fileError}</span>}
+                    {instagram && !story && <small>Instagram publishes videos as Reels and shares them to the feed.</small>}
+                  </label>}
+                  {videoFormat && (video || fileError) && <div className={styles.heading}>
+                    <small>{video?.file.name}{video?.sources.length ? ' · ' + video.sources.length + (video.sources.length === 1 ? ' linked gallery photo' : ' linked gallery photos') : ''}</small>
+                    <Button type="button" size="sm" variant="outline" onClick={() => selectVideo()}>Remove video</Button>
+                  </div>}
+                </section>
+                <section className={styles.stage} data-stage="1" aria-label="Caption and campaign">
+                  <details key={'campaign-' + creatorKey} className={styles.settings} open={!!campaignid || !!stay || story}>
+                    <summary>Campaign & stay{stay ? ' · ' + stayLabel(stay) : currentCampaign ? ' · Selected' : ' · Optional'}</summary>
+                    <div className={styles.editor}>
+                      <CampaignField value={campaignid} onChange={setCampaignid} date={timing.value?.slice(0, 10)} />
+                      <StayPicker villaid={villaid} stay={stay} onChange={next => {
+                        if (next?.staycampaignid !== stay?.staycampaignid) {
+                          setUseCard(null);
+                          if (next?.staycampaignid) setStoryMode(null);
+                          else if (assisted) setStoryMode(true);
+                        }
+                        setStay(next);
+                        if (next && !stay && !story) setLinkFacebook(true);
+                      }} onInsert={story ? undefined : text => setCaptions(previous => ({
+                        ...previous, caption: appendText(previous.caption, text),
+                      }))} />
+                      {stay && !story && <small>Check the dates and total in your caption. Each destination has its own tracked link.
+                        You can copy each channel’s link from History after publishing.</small>}
+                    </div>
+                  </details>
+                  {story && instagram && <fieldset className={styles.storyMode}>
+                    <legend>Instagram Story publishing</legend>
+                    <div className={styles.channels}>
+                      <label>
+                        <input type="radio" name="storyMode" checked={assisted} onChange={() => setStoryMode(true)} />
+                        <span>Assisted<small>Finish in Instagram with a clickable Link sticker.</small></span>
+                      </label>
+                      <label>
+                        <input type="radio" name="storyMode" checked={!assisted} onChange={() => setStoryMode(false)} />
+                        <span>Fully automatic<small>Publish directly without a clickable sticker.</small></span>
+                      </label>
+                    </div>
+                    {assisted && <small>After approval, use History to download the video and copy your tracked
+                      {stay?.staycampaignid ? ' campaign' : ' booking'} link. Scheduled reminders appear in the admin notification bell.
+                      The private video is available for seven days from the reminder.</small>}
+                    {facebook && <small>Facebook publishes automatically in either mode.</small>}
+                    {assisted && stay?.staycampaignid && !video && <Button type="button" variant="outline"
+                      onClick={() => setCreatorOpen(true)}>Create a Story with “Book this stay”</Button>}
+                  </fieldset>}
+                  {!story && <PlatformCaptionEditor onPreview={setPreviewPlatform} key={creatorKey} villaid={villaid} type={type} photos={gallerySelection}
+                    captions={captions} onChange={setCaptions} disabled={busy || !!snapshot}
+                    instagram={instagram} facebook={facebook} goal={currentCampaign?.goal} stayBrief={stay ? stayBrief(stay) : undefined} />}
+                  {!story && (instagram || facebook) && <fieldset>
+                    <legend>Booking links</legend>
+                    <div className={styles.channels}>
+                      {instagram && <label>
+                        <input type="checkbox" checked={linkInstagram} onChange={e => setLinkInstagram(e.target.checked)} />
+                        <Instagram size={18} /><span>Instagram<small>Plain text in caption</small></span>
+                      </label>}
+                      {facebook && <label>
+                        <input type="checkbox" checked={linkFacebook} onChange={e => setLinkFacebook(e.target.checked)} />
+                        <Facebook size={18} /><span>Facebook<small>{tracking.facebooklinkpreview ? 'Clickable campaign card' : 'URL in caption'}</small></span>
+                      </label>}
+                    </div>
+                    {cardAvailable && <div className={styles.channels}>
+                      <label>
+                        <input type="checkbox" checked={tracking.facebooklinkpreview} onChange={e => setUseCard(e.target.checked)} />
+                        <span>Use a clickable Facebook card<small>Replaces the caption URL and any Facebook photo upload.</small></span>
+                      </label>
+                    </div>}
+                    {tracking.facebooklinkpreview && type === 'PHOTO' && <small>
+                      Facebook uses your selection if the Page can customize previews. Otherwise it shows one card with the campaign cover.
+                    </small>}
+                    {facebook && linkFacebook && stay?.staycampaignid && photos.length > 5 && type === 'PHOTO' &&
+                      <small>Choose up to five photos to enable clickable Facebook cards.</small>}
+                    {instagram && <small>Instagram caption URLs are plain text. Copy the tracked link for a Story sticker,
+                      profile or the app’s Add link option if available.</small>}
+                  </fieldset>}
+                  {overLimit.length > 0 && <p role="alert" className={styles.error}>
+                    Shorten the text for {overLimit.join(' and ')} to 2,200 characters per platform.
+                  </p>}
+                  {type === 'TEXT' && facebook && !tracking.facebooklinkpreview && !facebookText.trim() && <small>Facebook text posts need a message.</small>}
+                </section>
+                <section className={styles.stage} data-stage="2" aria-label="Publishing time">
+                  {retry ? <small>{assisted ? 'Prepare the Story after retry approval.' : 'Publish now · Only after you review and approve the retry.'}</small> :
+                    <PublishingTime assisted={assisted} timing={timing} villaid={villaid} instagram={instagram} facebook={facebook} replacement={replacement} />}
+                  {lateStay && <p role="alert" className={styles.error}>Schedule this post on or before check-in.</p>}
+                  {assisted && <small>Instagram waits for you to share the Story{timing.later ? ' after the in-app reminder' : ''}.
+                    {facebook && ' Facebook publishes automatically at the selected time.'}</small>}
+                  {timing.later && !assisted && <small>Publishing starts at the selected time. Meta may take a few minutes to finish.
+                    If the server misses the time by more than an hour, the post will be marked failed.
+                    {videoFormat && ' Approval saves a private copy of the video until sending starts or you cancel.'}</small>}
+                </section>
               </fieldset>
-              {review.error && <p role="alert" className={styles.error}>{errorText(review.error, 'Could not prepare this review. Nothing was sent.')}</p>}
-              {drafts.saveError && <p role="alert" className={styles.error}>{drafts.saveError}</p>}
               {draftTooLong && <p role="alert" className={styles.error}>Drafts allow up to 10,000 characters per caption.</p>}
-              <div className={styles.composeActions}>
-                <Button type="button" variant="outline" disabled={!!(change && drafts.stale) || !!(retry && changedAccount) || (!drafts.dirty && !drafts.stale) || busy || !!snapshot || !!fileError || !!missingPhotos || draftTooLong}
-                  onClick={() => { setNotice(''); drafts.saveDraft(); }}>
-                  <Save size={16} /> {drafts.saving ? 'Saving…' : drafts.stale && !change ? 'Save as new draft' : drafts.active ? 'Update draft' : 'Save draft'}
-                </Button>
-                <Button type="button" disabled={!canReview || busy || !!snapshot} onClick={submitReview}>
-                  {review.isPending ? 'Preparing review…' : replacement ? 'Review replacement' : retry ? 'Review retry' : timing.later ? 'Review scheduled post' : 'Review post'}
-                </Button>
-              </div>
-              <small>Drafts stay private until you approve a post. Approval moves it out of Drafts.</small>
-              {notice && <p role="status">{notice}</p>}
             </CardContent>
           </Card>
-          <Card>
-            <CardContent className={styles.editor}>
-              <CardTitle>{carousel ? (instagram ? 'Instagram carousel' : 'Photo order preview') : frame ? 'Instagram preview' : 'Preview'}</CardTitle>
-              {video && <small>{video.file.name} · {(video.file.size / 1048576).toFixed(1)} MB</small>}
-              {carousel ? <CarouselPreview key={photos.map(item => item.id).join(',')}
-                urls={photos.map(item => item.resizedlargefile.url)} framing={instagram ? framing : undefined} />
-                : <Preview key={creatorKey + '-' + photo?.id} type={type} image={photo?.resizedlargefile.url} video={video?.url}
-                  onRatio={setPhotoRatio} frame={frame} framing={framing} />}
-              {!story && <PostCaptions captions={captions} instagram={instagram} facebook={facebook} />}
-              {carousel && facebook && <small>Facebook uses the original photos in the selected order and chooses the layout.</small>}
-              {frame && <small>The gallery photo stays unchanged.{facebook && ' Facebook will use the full original photo.'}</small>}
-              <small>Only your approval sends this post. Each platform may display it differently.</small>
-            </CardContent>
-          </Card>
+          <div className={styles.live} ref={preview} tabIndex={-1}>
+            <Card>
+              <CardContent className={styles.editor}>
+                <div className={styles.composerHeading}>
+                  <CardTitle>Live preview</CardTitle>
+                  <Button className={styles.mobile} type="button" size="sm" variant="outline"
+                    onClick={() => goToStep(step)}>Back to edit</Button>
+                  <div className={styles.previewTabs} role="group" aria-label="Preview destination">
+                    {instagram && <button type="button" aria-pressed={previewInstagram} onClick={() => setPreviewPlatform('INSTAGRAM')}>
+                      <Instagram size={15} /> Instagram
+                    </button>}
+                    {facebook && <button type="button" aria-pressed={previewFacebook} onClick={() => setPreviewPlatform('FACEBOOK')}>
+                      <Facebook size={15} /> Facebook
+                    </button>}
+                  </div>
+                </div>
+                {previewInstagram && story && <small>{assisted ? 'Assisted · Add the Link sticker in Instagram' : 'Automatic · No Link sticker'}</small>}
+                {video && <small>{video.file.name} · {(video.file.size / 1048576).toFixed(1)} MB</small>}
+                {carousel ? <CarouselPreview key={photos.map(item => item.id).join(',')}
+                  urls={photos.map(item => item.resizedlargefile.url)} framing={previewInstagram ? framing : undefined} />
+                  : <Preview key={creatorKey + '-' + photo?.id} type={type} image={photo?.resizedlargefile.url} video={video?.url}
+                    onRatio={setPhotoRatio} frame={previewInstagram ? frame : undefined} framing={framing} />}
+                {previewFacebook && tracking.facebooklinkpreview && <strong>Facebook · Clickable stay campaign</strong>}
+                {!story && <PostCaptions captions={captions} instagram={previewInstagram} facebook={previewFacebook} />}
+                {carousel && previewFacebook && !tracking.facebooklinkpreview && <small>Facebook uses the original photos in the selected order and chooses the layout.</small>}
+                {previewInstagram && carousel && <small>Square carousel · {framing === 'FIT' ? 'Fit' : 'Center crop'}</small>}
+                {(previewInstagram ? tracking.instagramtracking : previewFacebook && tracking.facebooktracking && !tracking.facebooklinkpreview) &&
+                  <small>The tracked booking URL will appear in review.</small>}
+                {frame && <small>The gallery photo stays unchanged.{facebook && !tracking.facebooklinkpreview && ' Facebook will use the full original photo.'}</small>}
+                <small>{assisted ? 'You’ll add the sticker and share in Instagram yourself.' :
+                  'Only your approval sends this post. Each platform may display it differently.'}</small>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+        <div className={styles.dock}>
+          <div className={styles.composeActions}>
+            <div className={styles.summary}>
+              <strong>{timing.later ? timing.instant != null && timing.valid ? villaTime(timing.instant) : 'Choose a future time' : assisted ? 'Prepare after approval' : 'Publish after approval'}</strong>
+              <small aria-live="polite">
+                {canReview ? 'Drafts stay private until approval.' : reviewHint}
+                {!canReview && issueStep !== step && <button type="button" className={styles.fixStep}
+                  onClick={() => goToStep(issueStep)}>Go to {stepNames[issueStep]}</button>}
+              </small>
+            </div>
+            <Button className={styles.mobile} type="button" variant="outline" onClick={() => {
+              preview.current?.focus({ preventScroll: true });
+              preview.current?.scrollIntoView({ block: 'start' });
+            }}>Preview</Button>
+            <Button type="button" variant="outline" disabled={!!(change && drafts.stale) || !!(retry && changedAccount) || (!drafts.dirty && !drafts.stale) || busy || !!snapshot || !!fileError || !!missingPhotos || draftTooLong}
+              onClick={() => { setNotice(''); drafts.saveDraft(); }}>
+              <Save size={16} /> {drafts.saving ? 'Saving…' : drafts.stale && !change ? 'Save as new draft' : drafts.active ? 'Update draft' : 'Save draft'}
+            </Button>
+            {step < 2 && <Button className={styles.mobile} type="button" disabled={busy || !!snapshot}
+              onClick={() => goToStep(step + 1)}>Next · {stepNames[step + 1]}</Button>}
+            <Button className={step < 2 ? styles.desktop : undefined} type="button" disabled={!canReview || busy || !!snapshot} onClick={submitReview}>
+              {review.isPending ? 'Preparing review…' : replacement ? 'Review replacement' : retry ? 'Review retry' : timing.later ? 'Review scheduled post' : 'Review post'}
+            </Button>
+          </div>
+          {(review.error || drafts.saveError || notice) && <div className={styles.feedback}>
+            {review.error && <p role="alert" className={styles.error}>{errorText(review.error, 'Could not prepare this review. Nothing was sent.')}</p>}
+            {drafts.saveError && <p role="alert" className={styles.error}>{drafts.saveError}</p>}
+            {notice && <p role="status">{notice}</p>}
+          </div>}
         </div>
       </div>
-      {(story || type === 'REEL') && <ReelCreator story={story} key={type + creatorKey} villaid={villaid} open={creatorOpen}
+      {(story || type === 'REEL') && <ReelCreator bookingPrompt={assisted && !!stay?.staycampaignid} story={story} key={type + creatorKey} villaid={villaid} open={creatorOpen}
         close={() => setCreatorOpen(false)} onUse={(file, sources) => {
           if (fileInput.current) fileInput.current.value = '';
           selectVideo(file, sources);
           setCreatorOpen(false);
         }} />}
-      {snapshot && <Modal open title={replacement ? 'Review replacement' : retry ? 'Review retry' : requestedTime != null ? 'Review scheduled post' : 'Review before publishing'} onCancel={() => review.reset()}
+      {snapshot && <Modal open {...publishingDialog} title={replacement ? 'Review replacement' : retry ? 'Review retry' : requestedTime != null ? 'Review scheduled post' : requested?.instagramassisted ? 'Review assisted Story' : 'Review before publishing'} onCancel={() => review.reset()}
         closable={!publish.isPending} keyboard={!publish.isPending} maskClosable={false}
         footer={<div className={styles.actions}>
+          {publish.error && <p role="alert" className={styles.error}>{errorText(publish.error,
+            'Submission could not be confirmed. Check Calendar and History before creating another post.')}</p>}
           <Button variant="outline" disabled={publish.isPending} onClick={() => review.reset()}>Back to edit</Button>
           <Button disabled={publish.isPending || publish.isError || !checked} onClick={approve}>
             {requestedTime != null ? <CalendarClock size={15} /> : <Send size={15} />}
-            {publish.isPending ? 'Submitting…' : replacement ? 'Approve & replace schedule' : retry ? 'Approve & retry now' : requestedTime != null ? 'Approve & schedule' : 'Approve & publish now'}
+            {publish.isPending ? 'Submitting…' : replacement ? 'Approve & replace schedule' : requested?.instagramassisted
+              ? requestedTime != null ? (snapshot.facebookid ? 'Schedule Facebook & reminder' : 'Set Story reminder')
+                : snapshot.facebookid ? 'Publish Facebook & prepare Story' : 'Prepare Instagram Story'
+              : retry ? 'Approve & retry now' : requestedTime != null ? 'Approve & schedule' : 'Approve & publish now'}
           </Button>
         </div>}>
         <div className={styles.review}>
@@ -640,19 +842,27 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
             <strong>Promoted stay · {stayLabel(snapshot.stay)}</strong>
             <small>{snapshot.stay.staycampaignid ? 'Direct stay campaign' : 'Availability for these dates'} ·
               Dates and total will be checked again before publishing.</small>
-            {!snapshot.facebooktracking && !snapshot.instagramtracking && <small>No link in the caption. Copy the link from History after delivery.</small>}
+            {snapshot.type !== 'STORY' && !snapshot.facebooktracking && !snapshot.instagramtracking && <small>No caption URL selected.</small>}
           </div>}
           {wrongCaptions && <p role="alert" className={styles.error}>
-            The server did not confirm the selected format, destinations, stay and captions. Go back and review again.
+            The server did not confirm the format, publishing mode, destinations, stay or captions. Go back and review again.
           </p>}
           {wrongCampaign && <p role="alert" className={styles.error}>The campaign was not confirmed. Go back and review again.</p>}
-          <p>{requestedTime != null ? 'At this time, publishing will start on the following accounts.' : 'This will be public on the following accounts.'}</p>
+          {requested?.instagramassisted ? <div className={styles.planNote}>
+            <strong>Instagram · Assisted</strong>
+            <p>Nothing will be posted automatically to Instagram. {requestedTime != null
+              ? 'Check the admin bell at the scheduled time.' : 'After approval, open the prepared video in History.'}
+              {' '}Add the Link sticker and share in Instagram. The private download expires in seven days.</p>
+            {snapshot.facebookid && <strong>Facebook will publish automatically {requestedTime != null ? 'at the scheduled time' : 'on approval'}.</strong>}
+          </div> : <p>{requestedTime != null ? 'At this time, publishing will start on the following accounts.' : 'This will be public on the following accounts.'}</p>}
           <Destinations post={snapshot} />
           {!!risks.length && <p className={styles.warning} role="alert">
             Check account health for {risks.join(' and ')} before approving. Access may be limited or expire before delivery.
           </p>}
-          {snapshot.type === 'STORY' ? <small>One Story per account. Only the text in this video will appear. No feed post will be created.</small>
-            : <PostCaptions captions={snapshot} instagram={!!snapshot.instagramid} facebook={!!snapshot.facebookid} />}
+          {snapshot.type === 'STORY' && !requested?.instagramassisted && <small>Automatic delivery does not include a Link sticker. One Story per account. Only the text in this video will appear. No feed post will be created.</small>}
+          {wrongStoryLink ? <p role="alert" className={styles.error}>
+            The Instagram booking link could not be verified. Go back and review the Story again.
+          </p> : <PostCaptions captions={snapshot} instagram={!!snapshot.instagramid} facebook={!!snapshot.facebookid} />}
           {wrongTime || !timing.valid ? <p role="alert" className={styles.error}>
             {wrongTime ? 'The server did not confirm the requested publishing time. Approval is blocked.'
               : 'The publishing time has passed. Go back and choose a future time.'}
@@ -668,7 +878,7 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
                   framing={snapshot.instagramframing ?? 'FIT'} onCheck={setMediaCheck} />
               </>}
               {snapshot.facebookid && <>
-                <strong>Facebook · {slides.length} original photos</strong>
+                <strong>Facebook · {slides.length} {snapshot.facebooklinkpreview ? 'requested card images' : 'original photos'}</strong>
                 <CarouselPreview urls={slides.map(item => item.imageurl)}
                   onCheck={snapshot.instagramid ? setFacebookCheck : setMediaCheck} />
               </>}
@@ -677,15 +887,13 @@ function PublishingWorkspace({ villaid, accounts, refreshPosts }: {
               <Preview type={snapshot.type} image={snapshot.instagramimageurl ?? snapshot.imageurl}
                 video={video?.url} instagram={!!snapshot.instagramid} onCheck={setMediaCheck} />
               {requestedFrame && snapshot.facebookid && <>
-                <strong>Facebook · Original photo</strong>
+                <strong>Facebook · {snapshot.facebooklinkpreview ? 'Requested card image' : 'Original photo'}</strong>
                 <Preview type="PHOTO" image={snapshot.imageurl} onCheck={setFacebookCheck} />
               </>}
             </>}
             {(mediaCheck || facebookCheck) ? <p role="alert" className={styles.error}>{mediaCheck || facebookCheck}</p>
               : (mediaCheck === null || facebookCheck === null) && <p role="status">Checking media…</p>}
           </>}
-          {publish.error && <p role="alert" className={styles.error}>{errorText(publish.error,
-            'Submission could not be confirmed. Check Calendar and History before creating another post.')}</p>}
         </div>
       </Modal>}
     </>

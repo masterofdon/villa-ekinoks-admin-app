@@ -60,6 +60,17 @@ export function usePublishingTime(initial?: number) {
 
 type Timing = ReturnType<typeof usePublishingTime>;
 
+// Let long reviews scroll while keeping both decisions reachable on small screens.
+export const publishingDialog = {
+  centered: true,
+  style: { paddingBottom: 0 },
+  styles: {
+    content: { display: 'flex', flexDirection: 'column', maxHeight: 'calc(100dvh - 16px)' },
+    body: { overflowY: 'auto', minHeight: 0 },
+    header: { paddingRight: 28 },
+  },
+} as const;
+
 export function ScheduleTime({ instant }: { instant: number }) {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   return <div className={styles.time}>
@@ -83,12 +94,12 @@ function DateField({ timing, villaid, instagram, facebook }: TimingProps) {
   </div>;
 }
 
-export function PublishingTime({ timing, replacement, ...destinations }: TimingProps & { replacement?: boolean }) {
+export function PublishingTime({ timing, replacement, assisted, ...destinations }: TimingProps & { replacement?: boolean; assisted?: boolean }) {
   return <fieldset className={styles.picker}>
-    <legend>When to publish</legend>
+    <legend>{assisted ? 'When to prepare the Story' : 'When to publish'}</legend>
     {!replacement && <div className={styles.choices}>
       <label><input type="radio" name="publishTiming" checked={!timing.later}
-        onChange={() => timing.change(null)} /> Publish now</label>
+        onChange={() => timing.change(null)} /> {assisted ? 'Prepare now' : 'Publish now'}</label>
       <label><input type="radio" name="publishTiming" checked={timing.later}
         onChange={() => timing.change(villaInput(Math.ceil((Date.now() + 3600000) / 900000) * 900000))} />
         Schedule for later</label>
@@ -108,6 +119,12 @@ function Summary({ post }: { post: ScheduledPost }) {
     </div>
     <div>
       <ScheduleTime instant={post.scheduledat} />
+      {post.type === 'STORY' && post.instagramid && <div>
+        {post.instagramassisted
+          ? 'Instagram reminder only · Add the Link sticker and share in Instagram.'
+          : 'Instagram publishes automatically without a Link sticker.'}
+        {post.facebookid && ' Facebook publishes automatically.'}
+      </div>}
       <CampaignTag id={post.campaignid} />
       {post.stay && <small>Promoted stay · {stayLabel(post.stay)}</small>}
       <div className={styles.channels}>
@@ -139,7 +156,7 @@ export function ScheduleDialog({ villaid, edit, close }: { villaid: string; edit
       });
     }
   }
-  return <Modal open title={cancel ? 'Cancel this scheduled post?' : 'Change publishing time'}
+  return <Modal open {...publishingDialog} title={cancel ? 'Cancel this scheduled post?' : 'Change publishing time'}
     onCancel={() => close()} maskClosable={false} closable={!mutation.isPending} keyboard={!mutation.isPending}
     footer={<div className={styles.actions}>
       <Button variant="outline" disabled={mutation.isPending} onClick={() => close()}>Keep schedule</Button>

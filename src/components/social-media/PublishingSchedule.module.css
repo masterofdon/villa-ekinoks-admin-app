@@ -25,7 +25,7 @@
 .actions { justify-content: flex-end; flex-wrap: wrap; }
 .cancel { font-size: 13px; padding: 8px; font-weight: 550; }
 .error, .cancel { color: var(--danger); }
-.dialog { gap: 16px; margin-block: 16px; max-height: 60dvh; overflow-y: auto; }
+.dialog { gap: 16px; margin-block: 16px; }
 .dialog fieldset { border: 0; min-width: 0; margin: 0; padding: 3px; }
 .notice, .empty { margin-top: 12px; }
 .notice { color: var(--olive-dark); }

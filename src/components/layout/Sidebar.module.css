@@ -93,7 +93,13 @@
   background: var(--sage);
 }
 .linkActive .icon { stroke-width: 2; }
-.footer { margin: 0 8px; padding: 12px 0; border-top: 1px solid var(--line); }
+.footer {
+  display: grid;
+  align-items: center;
+  flex: 0 0 var(--workspace-footer-height, 73px);
+  margin: 0 8px;
+  border-top: 1px solid var(--line);
+}
 .expanded .footer { margin-inline: 14px; }
 .close { margin-left: auto; padding: 10px; color: var(--subtle); }
 
@@ -103,5 +109,5 @@
   .expanded .group + .group { margin-top: 16px; }
   .group p { margin-bottom: 5px; }
   .link { height: 38px; }
-  .footer { padding-block: 8px; }
+  .footer { flex-basis: var(--workspace-footer-height, 61px); }
 }
