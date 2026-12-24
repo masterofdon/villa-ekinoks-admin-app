@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { Modal } from 'antd';
 import { isAxiosError } from 'axios';
 import { KeyRound, Plus, RefreshCw, Sparkles } from 'lucide-react';
+import { socialLanguages } from '@/lib/guest-languages';
 import { Button } from '@/components/ui/Button';
 import { useCaptionKey, useGenerateCaptions } from '@/hooks/api';
 import { CaptionKeyEditor } from './CaptionKeyEditor';
@@ -22,7 +23,6 @@ type Props = Pick<CaptionRequest, 'format' | 'instagram' | 'facebook'> & {
   onChange: (value: string) => void;
 };
 const modes = { WRITE: 'Write', REWRITE: 'Rewrite', TRANSLATE: 'Translate' };
-const languages = ['English', 'Turkish', 'German', 'Dutch', 'French', 'Spanish', 'Italian', 'Russian', 'Arabic'];
 const tones = ['Warm', 'Elegant', 'Playful', 'Informative', 'Romantic'];
 const lengths = { Short: 'Short · up to 140', Medium: 'Medium · 150–350', Long: 'Long · 350–700' };
 
@@ -146,7 +146,7 @@ function AssistantDialog({ villaid, photos, caption, goal, stayBrief, format, in
         </div>}
         <div className={styles.options}>
           <label>Language<select value={language} onChange={event => setLanguage(event.target.value)}>
-            {[...languages, 'Other'].map(name => <option key={name}>{name}</option>)}
+            {[...socialLanguages, 'Other'].map(name => <option key={name}>{name}</option>)}
           </select></label>
           {mode !== 'TRANSLATE' && <>
             <label>Tone<select value={tone} onChange={event => setTone(event.target.value as CaptionRequest['tone'])}>

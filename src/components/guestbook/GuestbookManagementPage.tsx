@@ -8,6 +8,7 @@ import { FormDrawer } from '@/components/ui/FormDrawer';
 import { ManagementPanel } from '@/components/ui/ManagementPanel';
 import { useCreateGuestbookEntry, useGuestbookEntries } from '@/hooks/api';
 import { authApi } from '@/lib/services';
+import { languageName } from '@/lib/guest-languages';
 import { villaTimeZone } from '@/lib/date-utils';
 import type { GuestbookEntry } from '@/types';
 import { Button } from '@/components/ui/Button';
@@ -74,10 +75,10 @@ function NewEntryDrawer({ villaid, today, open, onClose }: {
           </Form.Item>
         </div>
         <Form.Item name="title" label="Title" rules={[{ required: true, whitespace: true }]}>
-          <Input maxLength={200} />
+          <Input dir="auto" maxLength={200} />
         </Form.Item>
         <Form.Item name="review" label="Review" rules={[{ required: true, whitespace: true }]}>
-          <Input.TextArea rows={5} maxLength={4000} showCount />
+          <Input.TextArea dir="auto" rows={5} maxLength={4000} showCount />
         </Form.Item>
         <div className={styles.fields}>
           <Form.Item name="rating" label="Rating out of 10" rules={[{ required: true, type: 'number', min: 1, max: 10 }]}>
@@ -124,10 +125,10 @@ export function GuestbookManagementPage() {
             <Card key={entry.id}>
               <CardContent className={styles.entry}>
                 <div className={styles.heading}>
-                  <CardTitle>{entry.title}</CardTitle>
+                  <CardTitle><bdi lang={entry.content?.language}>{entry.title}</bdi></CardTitle>
                   <strong>{entry.rating}/10</strong>
                 </div>
-                <p className={styles.review} dir="auto">{entry.review}</p>
+                <p className={styles.review} lang={entry.content?.language} dir="auto">{entry.review}</p>
                 <div className={styles.footer}>
                   <span>{entry.name}{entry.countrycode && ` · ${regionNames.of(entry.countrycode)}`}</span>
                   <span className={scheduled ? styles.scheduled : styles.published}>
@@ -138,11 +139,11 @@ export function GuestbookManagementPage() {
                   <Button size="sm" variant="outline" onClick={() => setEditing({ villaid, entry })}>
                     Translations &amp; excerpts
                   </Button>
-                  {entry.content && <span>Original · {entry.content.language.toUpperCase()}</span>}
+                  {entry.content && <span>Original · {languageName(entry.content.language)}</span>}
                 </div>
                 {Object.entries(entry.content?.versions ?? {}).map(([code, version]) => (
                   <div key={code} className={styles.meta}>
-                    <strong>{code.toUpperCase()} {version.review ? 'translation' : 'excerpts'}</strong>
+                    <strong>{languageName(code)} {version.review ? 'translation' : 'excerpts'}</strong>
                     {reviewTopics.map(([topic, label]) => {
                       if (!version.excerpts[topic]) return null;
                       const active = data?.activeExcerpts?.[code]?.[topic];

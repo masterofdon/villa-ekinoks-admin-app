@@ -12,6 +12,7 @@ import { Input, Label } from '@/components/ui';
 import { FormDrawer } from '@/components/ui/FormDrawer';
 import { Plus, Trash2 } from 'lucide-react';
 import { htmlDateToYYYYMMDD } from '@/lib/date-utils';
+import { guestLocaleOptions } from '@/lib/guest-languages';
 import { BookingOriginInput } from './BookingOriginInput';
 import styles from './CreateManualBookingDrawer.module.css';
 
@@ -35,7 +36,7 @@ const initialBooking = {
   inquiroremail: '',
   inquirorname: '',
   inquirorlastname: '',
-  inquirorlocale: 'en_GB',
+  inquirorlocale: 'EN_GB',
   inquirorcurrency: 'EUR',
   startdate: '',
   enddate: '',
@@ -191,7 +192,7 @@ function ManualBookingForm({ formId, createBooking, onSuccess, source }: {
         inquiroremail: formData.inquiroremail.trim(),
         inquirorname: formData.inquirorname.trim(),
         inquirorlastname: formData.inquirorlastname.trim(),
-        inquirorlocale: formData.inquirorlocale.trim().toUpperCase(),
+        inquirorlocale: formData.inquirorlocale,
         inquirorcurrency: formData.inquirorcurrency.trim().toUpperCase(),
         startdate: htmlDateToYYYYMMDD(formData.startdate),
         enddate: htmlDateToYYYYMMDD(formData.enddate),
@@ -295,23 +296,16 @@ function ManualBookingForm({ formId, createBooking, onSuccess, source }: {
             )}
           </div>
           <div>
-            <Label htmlFor="inquirorlocale">Locale</Label>
+            <Label htmlFor="inquirorlocale">Language for new guests</Label>
             <select
               id="inquirorlocale"
               value={formData.inquirorlocale}
               onChange={(e) => handleChange('inquirorlocale', e.target.value)}
               className={styles.select}
             >
-              <option value="en_GB">en_GB</option>
-              <option value="en_US">en_US</option>
-              <option value="tr_TR">tr_TR</option>
-              <option value="de_DE">de_DE</option>
-              <option value="fr_FR">fr_FR</option>
-              <option value="ar_SA">ar_SA</option>
-              <option value="it_IT">it_IT</option>
-              <option value="nl_NL">nl_NL</option>
-              <option value="es_ES">es_ES</option>
-              <option value="ru_RU">ru_RU</option>
+              {guestLocaleOptions.map(({ apiCode, label }) => (
+                <option key={apiCode} value={apiCode}>{label}</option>
+              ))}
             </select>
           </div>
           <div>

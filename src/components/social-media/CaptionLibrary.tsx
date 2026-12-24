@@ -1,10 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Input, Modal } from 'antd';
 import { isAxiosError } from 'axios';
 import { BookOpen, Check, Hash, Languages, Pencil, Plus, RefreshCw, Save, Search, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { socialLanguages } from '@/lib/guest-languages';
 import { useSocialTemplates } from '@/hooks/api';
 import type { SocialTextTemplate, SocialTextType } from '@/types';
 import { appendText, captionLimit, captionTags, missingTags, parseGroup, textKey, textLength } from './socialText';
@@ -80,6 +81,7 @@ function LibraryEntry({ entry, caption, busy, edit, translate, remove, insert }:
 function LibraryDialog({ target, villaid, caption, disabled, onChange, initialType, close }: Props & {
   initialType: SocialTextType; close: () => void;
 }) {
+  const languageList = useId();
   const [modal, context] = Modal.useModal();
   const [type, setType] = useState(initialType);
   const [search, setSearch] = useState('');
@@ -167,12 +169,15 @@ function LibraryDialog({ target, villaid, caption, disabled, onChange, initialTy
       {editing ? <>
         <div className={styles.fields}>
           <label>Title
-            <Input placeholder={group ? 'Local favourites' : 'Summer at the villa'} value={fields.title} disabled={busy}
+            <Input dir="auto" placeholder={group ? 'Local favourites' : 'Summer at the villa'} value={fields.title} disabled={busy}
               onChange={e => setFields({ ...fields, title: e.target.value })} />
           </label>
           <label>Language{!editing.translation && ' (optional)'}
-            <Input placeholder="English, Türkçe…" value={fields.language} disabled={busy}
+            <Input list={languageList} dir="auto" placeholder="English, Türkçe…" value={fields.language} disabled={busy}
               onChange={e => setFields({ ...fields, language: e.target.value })} />
+            <datalist id={languageList}>
+              {socialLanguages.map(language => <option key={language} value={language} />)}
+            </datalist>
           </label>
         </div>
         {textLength(fields.title.trim()) > 100 && <p role="alert" className={styles.error}>Use up to 100 characters for the title.</p>}

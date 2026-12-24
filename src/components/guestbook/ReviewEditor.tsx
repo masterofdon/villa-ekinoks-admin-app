@@ -5,13 +5,12 @@ import { App, Form, Input, Select } from 'antd';
 import { isAxiosError } from 'axios';
 import { FormDrawer } from '@/components/ui/FormDrawer';
 import { Button } from '@/components/ui/Button';
+import { guestLanguages as languages, languageName } from '@/lib/guest-languages';
 import { useSaveGuestbookContent } from '@/hooks/api';
 import type { GuestbookEntry, GuestbookContent, ReviewTopic, ReviewVersion } from '@/types';
 import styles from './GuestbookManagementPage.module.css';
 
-const languages = ['en', 'tr', 'de', 'fr', 'es', 'it', 'nl', 'ru', 'ar'];
-const names = new Intl.DisplayNames('en', { type: 'language' });
-const options = (codes: string[]) => codes.map(value => ({ value, label: names.of(value) ?? value }));
+const options = (codes: string[]) => codes.map(value => ({ value, label: languageName(value) }));
 export const reviewTopics: [ReviewTopic, string][] = [
   ['space', 'Family holidays · space and cleanliness'],
   ['rooms', 'Villa · bedrooms and comfort'],
@@ -35,12 +34,12 @@ function validate(entry: GuestbookEntry, draft: GuestbookContent): GuestbookCont
       const text = value?.trim();
       if (!text) continue;
       if (text.length > 600 || !(original ? entry.review : review)?.includes(text))
-        throw Error(names.of(code) + ' · ' + topic + ' must be an exact passage of up to 600 characters.');
+        throw Error(languageName(code) + ' · ' + topic + ' must be an exact passage of up to 600 characters.');
       excerpts[topic as ReviewTopic] = text;
     }
     if (!review && !title && !Object.keys(excerpts).length) continue;
     if (!original && (!review || review.length > 4000 || (title?.length ?? 0) > 200))
-      throw Error('Check the full translation and title in ' + names.of(code) + '.');
+      throw Error('Check the full translation and title in ' + languageName(code) + '.');
     versions[code] = original ? { excerpts } : { title, review, excerpts };
   }
   return { language: draft.language, versions, revision: entry.content?.revision ?? null };
@@ -58,7 +57,7 @@ export function ReviewEditor({ entry, villaid, scheduled, onClose }: {
   const original = code === draft.language;
   const version = draft.versions[code] ?? { excerpts: {} };
   const source = original ? entry.review : version.review ?? '';
-  const sourceLanguages = [...new Set([...languages, 'fa', 'uk', 'kk', 'uz', 'ur', 'tk', 'zh', 'pt', 'pl', 'sv', 'da', 'he', 'el', 'ro', 'cs', draft.language].filter(Boolean))];
+  const sourceLanguages = [...new Set([...languages, 'uz', 'ur', 'tk', 'zh', 'da', 'he', 'el', 'cs', draft.language].filter(Boolean))];
 
   function change(patch: Partial<ReviewVersion>) {
     setError('');
@@ -100,8 +99,8 @@ export function ReviewEditor({ entry, villaid, scheduled, onClose }: {
       submitLabel={scheduled ? 'Save for publication' : 'Publish changes'}>
       <Form id={id} layout="vertical" disabled={save.isPending} onFinish={submit}>
         <strong>{entry.name} · {entry.publishdate}</strong>
-        <h3 dir="auto">{entry.title}</h3>
-        <p dir="auto" className={styles.review}>{entry.review}</p>
+        <h3 lang={draft.language || undefined} dir="auto">{entry.title}</h3>
+        <p lang={draft.language || undefined} dir="auto" className={styles.review}>{entry.review}</p>
         <p className={styles.meta}>{scheduled ? 'Changes go live with this scheduled review.' :
           'Saving updates the public website after its next refresh.'} Only publish approved wording.</p>
         {!entry.content && !draft.language && (
@@ -129,17 +128,17 @@ export function ReviewEditor({ entry, villaid, scheduled, onClose }: {
         </Form.Item>
         {draft.language && <>
           <Form.Item label="Website language" extra="English covers both UK and US pages. You can switch languages before saving.">
-            <Select aria-label="Website language" value={code} onChange={setCode} options={options(languages).map(item => ({
+            <Select aria-label="Website language" showSearch optionFilterProp="label" value={code} onChange={setCode} options={options(languages).map(item => ({
               ...item, label: item.label + (item.value === draft.language ? ' · original' : draft.versions[item.value]?.review ? ' · translated' : ''),
             }))} />
           </Form.Item>
           {!original && <>
             <Form.Item label="Translated title (optional)">
-              <Input aria-label="Translated title" dir="auto" value={version.title ?? ''} maxLength={200}
+              <Input aria-label="Translated title" lang={code} dir="auto" value={version.title ?? ''} maxLength={200}
                 onChange={event => change({ title: event.target.value })} />
             </Form.Item>
             <Form.Item label="Full translation">
-              <Input.TextArea aria-label="Full translation" dir="auto" rows={6} maxLength={4000} showCount
+              <Input.TextArea aria-label="Full translation" lang={code} dir="auto" rows={6} maxLength={4000} showCount
                 value={source} onChange={event => change({ review: event.target.value })} />
             </Form.Item>
           </>}
@@ -148,7 +147,7 @@ export function ReviewEditor({ entry, villaid, scheduled, onClose }: {
             The latest published review with a passage for that page and language is shown.</p>
           {reviewTopics.map(([topic, label]) => (
             <Form.Item label={label} key={topic}>
-              <Input.TextArea aria-label={label} dir="auto" rows={2} maxLength={600} showCount
+              <Input.TextArea aria-label={label} lang={code} dir="auto" rows={2} maxLength={600} showCount
                 value={version.excerpts[topic] ?? ''} onChange={event => change({ excerpts: { ...version.excerpts, [topic]: event.target.value } })} />
             </Form.Item>
           ))}

@@ -12,6 +12,7 @@ import { FormDrawer } from '@/components/ui/FormDrawer';
 import { ManagementPanel } from '@/components/ui/ManagementPanel';
 import { usePropertyGalleries, useSaveSpecialDiscount, useSpecialDiscounts } from '@/hooks/api';
 import { formatDisplayDate, htmlDateToYYYYMMDD, villaTimeZone, yyyymmddToHtmlDate } from '@/lib/date-utils';
+import { guestLocaleOptions } from '@/lib/guest-languages';
 import { authApi } from '@/lib/services';
 import type { CampaignText, Save_SpecialDiscount_WC_MLS_XAction, SpecialDiscount } from '@/types';
 import styles from './SpecialDiscountsManagementPage.module.css';
@@ -19,12 +20,6 @@ import styles from './SpecialDiscountsManagementPage.module.css';
 const guestSite = process.env.NEXT_PUBLIC_GUEST_SITE_URL || 'https://www.villaekinoks.com';
 
 type Fields = Omit<Save_SpecialDiscount_WC_MLS_XAction, 'villaid'>;
-
-const languages = {
-  EN_GB: 'English (UK)', EN_US: 'English (US)', TR_TR: 'Türkçe', DE_DE: 'Deutsch',
-  FR_FR: 'Français', ES_ES: 'Español', IT_IT: 'Italiano', NL_NL: 'Nederlands',
-  RU_RU: 'Русский', AR_SA: 'العربية',
-};
 
 function characterCount(max: number) {
   return {
@@ -40,24 +35,29 @@ function CampaignTranslations({ id, value = {}, onChange }: {
   onChange?: (translations: Record<string, CampaignText>) => void;
 }) {
   const [locale, setLocale] = useState<string>();
-  const text = locale ? value[locale] : undefined;
+  // Some older campaigns stored Persian as IR_IR. Migrate only on edit.
+  const textFor = (key: string) => value[key] ?? (key === 'FA_IR' ? value.IR_IR : undefined);
+  const text = locale ? textFor(locale) : undefined;
+  const lang = guestLocaleOptions.find(option => option.apiCode === locale)?.locale.replace('_', '-');
   function change(fields: CampaignText) {
     if (!locale) return;
-    onChange?.({ ...value, [locale]: { ...text, ...fields } });
+    const updated = { ...value, [locale]: { ...text, ...fields } };
+    if (locale === 'FA_IR') delete updated.IR_IR;
+    onChange?.(updated);
   }
-  const options = Object.entries(languages).map(([key, language]) => {
-    const entry = value[key];
+  const options = guestLocaleOptions.map(({ apiCode: key, label: language }) => {
+    const entry = textFor(key);
     const hasText = entry?.name?.trim() || entry?.description?.trim();
     return { value: key, label: hasText ? language + ' ✓' : language };
   });
   return (
     <div className={styles.translations}>
-      <Select id={id} aria-label="Translation language" allowClear placeholder="Add or edit a translation"
+      <Select id={id} aria-label="Translation language" showSearch optionFilterProp="label" allowClear placeholder="Add or edit a translation"
         value={locale} onChange={setLocale} options={options} />
       {locale && <>
-        <Input aria-label="Translated name" dir="auto" placeholder="Translated campaign name"
+        <Input aria-label="Translated name" lang={lang} dir="auto" placeholder="Translated campaign name"
           value={text?.name ?? ''} count={characterCount(255)} onChange={e => change({ name: e.target.value })} />
-        <Input.TextArea aria-label="Translated description" dir="auto" placeholder="Translated description"
+        <Input.TextArea aria-label="Translated description" lang={lang} dir="auto" placeholder="Translated description"
           value={text?.description ?? ''} count={characterCount(512)} rows={3}
           onChange={e => change({ description: e.target.value })} />
         <small>Switch languages to add more translations. Blank fields use the default text.</small>

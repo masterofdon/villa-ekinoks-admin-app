@@ -8,6 +8,7 @@ import utc from 'dayjs/plugin/utc';
 import Image from 'next/image';
 import { CalendarDays, Check, KeyRound, Save, Sparkles } from 'lucide-react';
 import { Card, CardContent, CardTitle } from '@/components/ui';
+import { socialLanguages } from '@/lib/guest-languages';
 import { Button } from '@/components/ui/Button';
 import { useCaptionKey, useContentPlanner } from '@/hooks/api';
 import type { PlanFormat, PlannerSuggestion, PropertyImage, SavedSocialDraft, SaveSocialPlan, SocialCaptionKey,
@@ -25,7 +26,6 @@ dayjs.extend(utc);
 const formats: Record<PlanFormat, string> = {
   PHOTO: 'Photo', REEL: 'Reel', CAROUSEL: 'Carousel', STORY: 'Story', VIDEO: 'Video', TEXT: 'Text',
 };
-const languages = ['English', 'Turkish', 'German', 'Dutch', 'French', 'Spanish', 'Italian', 'Russian', 'Arabic'];
 const tones = ['Warm', 'Elegant', 'Playful', 'Informative', 'Romantic'];
 const formatKeys = Object.keys(formats) as PlanFormat[];
 const dateFormat = 'YYYY-MM-DD';
@@ -236,7 +236,7 @@ export function ContentPlanner({ villaid, accounts, active, drafts, onEdit, open
           </label>
           <div className={styles.fields}>
             <label>Language<select value={language} onChange={e => setLanguage(e.target.value)}>
-              {languages.map(value => <option key={value}>{value}</option>)}</select></label>
+              {socialLanguages.map(value => <option key={value}>{value}</option>)}</select></label>
             <label>Tone<select value={tone} onChange={e => setTone(e.target.value as SocialPlanRequest['tone'])}>
               {tones.map(value => <option key={value}>{value}</option>)}</select></label>
           </div>
