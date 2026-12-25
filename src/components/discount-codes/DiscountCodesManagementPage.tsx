@@ -7,7 +7,7 @@ import { Card, CardContent } from '@/components/ui';
 import { ManagementPanel } from '@/components/ui/ManagementPanel';
 import { Percent, DollarSign, Clock, Users, CheckCircle, XCircle } from 'lucide-react';
 import { CreateDiscountCodeDrawer } from './CreateDiscountCodeDrawer';
-import { notification } from 'antd';
+import { App } from 'antd';
 import styles from './DiscountCodesManagementPage.module.css';
 
 const DiscountTypeIcon: React.FC<{ type: DiscountType }> = ({ type }) => {
@@ -210,6 +210,7 @@ const DiscountCodeCard: React.FC<{
 };
 
 export const DiscountCodesManagementPage: React.FC = () => {
+  const { notification } = App.useApp();
   const [query, setQuery] = useState('');
   const [isCreateDrawerOpen, setIsCreateDrawerOpen] = useState(false);
   const { data: discountCodesResponse, isLoading, error, refetch } = useDiscountCodes();

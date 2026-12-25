@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { ImageIcon } from 'lucide-react';
-import { imageCacheApi } from '@/lib/services';
+import Image from 'next/image';
+import { useImageCache } from '@/hooks/useImageCache';
 import styles from './AuthImage.module.css';
 
 interface AuthImageProps {
@@ -14,7 +15,11 @@ interface AuthImageProps {
   onError?: () => void;
 }
 
-export const AuthImage: React.FC<AuthImageProps> = ({
+export function AuthImage(props: AuthImageProps) {
+  return <CachedImage key={props.url} {...props} />;
+}
+
+const CachedImage: React.FC<AuthImageProps> = ({
   url,
   alt,
   className,
@@ -22,49 +27,8 @@ export const AuthImage: React.FC<AuthImageProps> = ({
   onLoad,
   onError,
 }) => {
-  const [imageUrl, setImageUrl] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const { imageUrl, isLoading } = useImageCache(url, { onError });
   const [hasError, setHasError] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    
-    setIsLoading(true);
-    setHasError(false);
-    setImageUrl(null);
-
-    const loadImage = async () => {
-      try {
-        const cachedUrl = await imageCacheApi.getCachedImageUrl(url);
-        
-        if (!cancelled) {
-          if (cachedUrl) {
-            setImageUrl(cachedUrl);
-            setIsLoading(false);
-            onLoad?.();
-          } else {
-            // Cache service returned null, treat as error
-            setHasError(true);
-            setIsLoading(false);
-            onError?.();
-          }
-        }
-      } catch (error) {
-        console.error('Failed to load cached image:', error);
-        if (!cancelled) {
-          setHasError(true);
-          setIsLoading(false);
-          onError?.();
-        }
-      }
-    };
-
-    loadImage();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [url, onLoad, onError]);
 
   if (isLoading) {
     return (
@@ -81,7 +45,10 @@ export const AuthImage: React.FC<AuthImageProps> = ({
   }
 
   return (
-    <img
+    <Image
+      unoptimized
+      width={128}
+      height={128}
       src={imageUrl}
       alt={alt}
       className={className}

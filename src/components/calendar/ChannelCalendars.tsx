@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Drawer, Modal, Popconfirm, notification } from 'antd';
+import { App, Drawer, Modal, Popconfirm } from 'antd';
 import { isAxiosError } from 'axios';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
@@ -22,6 +22,7 @@ export function ChannelCalendars({ review }: { review: boolean }) {
 }
 
 function VillaCalendars({ villaid, review }: { villaid: string; review: boolean }) {
+  const { notification } = App.useApp();
   const router = useRouter();
   const client = useQueryClient();
   const query = useChannelFeeds(villaid);

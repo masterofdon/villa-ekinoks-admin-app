@@ -252,7 +252,7 @@ export function DiscountEditor({ villaid, discount, open, onClose, dates, onCrea
 }
 
 export function SpecialDiscountsManagementPage() {
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const villaid = authApi.getCurrentVillaAdminUser()?.villa.id ?? '';
   const { data = [], isLoading, error, refetch } = useSpecialDiscounts(villaid);
   const [query, setQuery] = useState('');
@@ -281,7 +281,7 @@ export function SpecialDiscountsManagementPage() {
       await navigator.clipboard.writeText(link);
       message.success('Campaign link copied.');
     } catch {
-      Modal.info({ title: 'Copy campaign link', content: <Input readOnly value={link} onFocus={e => e.target.select()} /> });
+      modal.info({ title: 'Copy campaign link', content: <Input readOnly value={link} onFocus={e => e.target.select()} /> });
     }
   }
 

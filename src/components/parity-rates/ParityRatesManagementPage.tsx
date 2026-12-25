@@ -5,10 +5,11 @@ import { useParityRates } from '@/hooks/api';
 import { ManagementPanel } from '@/components/ui/ManagementPanel';
 import { isAxiosError } from 'axios';
 import { CreateParityRateDrawer } from './CreateParityRateDrawer';
-import { notification } from 'antd';
+import { App } from 'antd';
 import styles from './ParityRatesManagementPage.module.css';
 
 const ParityRatesManagementPage: React.FC = () => {
+  const { notification } = App.useApp();
   const [query, setQuery] = useState('');
   const [isCreateDrawerOpen, setIsCreateDrawerOpen] = useState(false);
   const { data: parityRatesResponse, isLoading, error, refetch } = useParityRates();

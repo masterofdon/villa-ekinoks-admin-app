@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect } from 'react';
-import { useImagePreload } from '@/hooks/useImageCache';
+import { useCacheStats, useImagePreload } from '@/hooks/useImageCache';
 import styles from './ImageCacheUtils.module.css';
 
 interface ImagePreloaderProps {
@@ -95,25 +95,7 @@ export const CacheStatsDisplay: React.FC<CacheStatsDisplayProps> = ({
   className = '',
   showTitle = true,
 }) => {
-  const [stats, setStats] = React.useState<any>(null);
-  const [isLoading, setIsLoading] = React.useState(false);
-
-  const refreshStats = React.useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const { imageCacheApi } = await import('@/lib/services');
-      const cacheStats = await imageCacheApi.getCacheStats();
-      setStats(cacheStats);
-    } catch (error) {
-      console.error('Failed to get cache stats:', error);
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  React.useEffect(() => {
-    refreshStats();
-  }, [refreshStats]);
+  const { stats, isLoading, refresh: refreshStats } = useCacheStats();
 
   if (isLoading) {
     return (

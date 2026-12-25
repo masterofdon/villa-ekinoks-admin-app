@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useEffectEvent, useCallback } from 'react';
 import { imageCacheApi } from '@/lib/services';
 
 export interface UseImageCacheOptions {
@@ -20,55 +20,45 @@ export function useImageCache(
 ): UseImageCacheReturn {
   const { enabled = true, onLoad, onError } = options;
   
-  const [imageUrl, setImageUrl] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const [hasError, setHasError] = useState(false);
-
-  const loadImage = useCallback(async (imageUrl: string) => {
-    setIsLoading(true);
-    setHasError(false);
-    setImageUrl(null);
-
-    try {
-      const cachedUrl = await imageCacheApi.getCachedImageUrl(imageUrl);
-      
-      if (cachedUrl) {
-        setImageUrl(cachedUrl);
-        setIsLoading(false);
-        onLoad?.();
-      } else {
-        throw new Error('Failed to load image from cache');
-      }
-    } catch (error) {
-      const errorObj = error instanceof Error ? error : new Error('Unknown error');
-      console.error('Failed to load cached image:', errorObj);
-      setHasError(true);
-      setIsLoading(false);
-      onError?.(errorObj);
-    }
-  }, [onLoad, onError]);
+  const source = enabled && url ? url : null;
+  const [result, setResult] = useState<{ source: string; imageUrl: string | null } | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const notifyLoaded = useEffectEvent(() => onLoad?.());
+  const notifyError = useEffectEvent((error: Error) => onError?.(error));
 
   const retry = useCallback(() => {
-    if (url) {
-      loadImage(url);
-    }
-  }, [url, loadImage]);
+    setResult(null);
+    setAttempt(previous => previous + 1);
+  }, []);
 
   useEffect(() => {
-    if (!enabled || !url) {
-      setImageUrl(null);
-      setIsLoading(false);
-      setHasError(false);
-      return;
+    if (!source) return;
+    let cancelled = false;
+
+    async function load(requestUrl: string) {
+      try {
+        const imageUrl = await imageCacheApi.getCachedImageUrl(requestUrl);
+        if (cancelled) return;
+        if (!imageUrl) throw new Error('Failed to load image from cache');
+        setResult({ source: requestUrl, imageUrl });
+      } catch (error) {
+        if (cancelled) return;
+        setResult({ source: requestUrl, imageUrl: null });
+        notifyError(error instanceof Error ? error : new Error('Unknown error'));
+        return;
+      }
+      notifyLoaded();
     }
 
-    loadImage(url);
-  }, [url, enabled, loadImage]);
+    void load(source);
+    return () => { cancelled = true; };
+  }, [source, attempt]);
 
+  const current = result?.source === source ? result : null;
   return {
-    imageUrl,
-    isLoading,
-    hasError,
+    imageUrl: current?.imageUrl ?? null,
+    isLoading: source !== null && !current,
+    hasError: current?.imageUrl === null,
     retry,
   };
 }
@@ -133,28 +123,19 @@ export interface UseCacheStatsReturn {
 
 export function useCacheStats(): UseCacheStatsReturn {
   const [stats, setStats] = useState<UseCacheStatsReturn['stats']>(null);
-  const [isLoading, setIsLoading] = useState(false);
-
-  const refresh = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const cacheStats = await imageCacheApi.getCacheStats();
-      setStats(cacheStats);
-    } catch (error) {
-      console.error('Failed to get cache stats:', error);
-      setStats(null);
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
 
   useEffect(() => {
-    refresh();
-  }, [refresh]);
+    let cancelled = false;
+    imageCacheApi.getCacheStats().then(result => {
+      if (!cancelled) setStats(result);
+    });
+    return () => { cancelled = true; };
+  }, []);
 
-  return {
-    stats,
-    isLoading,
-    refresh,
-  };
+  const refresh = useCallback(async () => {
+    setStats(null);
+    setStats(await imageCacheApi.getCacheStats());
+  }, []);
+
+  return { stats, isLoading: stats === null, refresh };
 }

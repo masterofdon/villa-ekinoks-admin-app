@@ -12,7 +12,7 @@ import {
 import { Button } from '@/components/ui/Button';
 import { Plus, Calculator, Trash2, Calendar, Users, Clock, DollarSign, Percent } from 'lucide-react';
 import { CreateVillaRatePlanDrawer } from './CreateVillaRatePlanDrawer';
-import { notification, App } from 'antd';
+import { App } from 'antd';
 import styles from './VillaRatePlansManagementPage.module.css';
 
 const ConditionTypeIcon: React.FC<{ type: VillaRatePlanConditionType }> = ({ type }) => {
@@ -193,7 +193,7 @@ const VillaRatePlansManagementPage: React.FC = () => {
   const [isCreateDrawerOpen, setIsCreateDrawerOpen] = useState(false);
   const [selectedItems, setSelectedItems] = useState<string[]>([]);
   const [isBulkDeleting, setIsBulkDeleting] = useState(false);
-  const { modal } = App.useApp();
+  const { modal, notification } = App.useApp();
   
   const { 
     data: ratePlans, 
@@ -262,7 +262,7 @@ const VillaRatePlansManagementPage: React.FC = () => {
         }
       },
     });
-  }, [selectedItems, deleteRatePlanMutation, refetch, modal]);
+  }, [selectedItems, deleteRatePlanMutation, refetch, modal, notification]);
 
   const handleDelete = async (ratePlanId: string) => {
     try {

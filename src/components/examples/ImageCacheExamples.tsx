@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import React, { useEffect } from 'react';
 import { 
   AuthImage, 
@@ -57,7 +58,7 @@ const CustomImageComponent: React.FC<{ url: string; alt: string }> = ({ url, alt
   }
 
   return imageUrl ? (
-    <img src={imageUrl} alt={alt} className={styles.img} />
+    <Image unoptimized width={128} height={128} src={imageUrl} alt={alt} className={styles.img} />
   ) : null;
 };
 

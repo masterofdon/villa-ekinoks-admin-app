@@ -22,7 +22,7 @@ import {
 } from '@/lib/calendar-utils';
 import type { ChannelFeed, VillaAdminUser, VillaPricingWithVillaBooking } from '@/types';
 import { useAllVillaBookings, useCurrentVillaPricing, useAuthState, useUpdateMinimumNights } from '@/hooks/api';
-import { notification } from 'antd';
+import { App } from 'antd';
 import Link from 'next/link';
 import { ArrowUpRight, BookOpen, Calculator, CalendarRange } from 'lucide-react';
 import { api } from '@/lib/api';
@@ -99,6 +99,7 @@ function MinimumNightsForm({ villaId, saved, period, hasOverrides, fallback }: {
   hasOverrides: boolean;
   fallback: number;
 }) {
+  const { notification } = App.useApp();
   const [value, setValue] = useState(saved === undefined ? '' : String(saved));
   const update = useUpdateMinimumNights(villaId);
   const nights = Number(value);
@@ -162,6 +163,7 @@ interface CalendarManagementPageProps {
 export const CalendarManagementPage: React.FC<CalendarManagementPageProps> = ({
   initialPricing, initialMonth, onMonthChange, feed
 }) => {
+  const { notification } = App.useApp();
   // The calendar always opens on the current date; only the view mode is remembered
   const [viewMode, setViewMode] = useState<CalendarViewMode>(readSavedViewMode);
   const [focus, setFocus] = useState<CalendarFocus>(() => {
@@ -266,6 +268,45 @@ export const CalendarManagementPage: React.FC<CalendarManagementPageProps> = ({
     const day = date.getDate().toString().padStart(2, '0');
     return `${year}${month}${day}`;
   };
+
+  // Reset the editable price only when the selection or its pricing changes.
+  const [priceSource, setPriceSource] = useState({ selectedStartDate, selectedEndDate, pricing, feed });
+  if (
+    priceSource.selectedStartDate !== selectedStartDate ||
+    priceSource.selectedEndDate !== selectedEndDate ||
+    priceSource.pricing !== pricing ||
+    priceSource.feed !== feed
+  ) {
+    setPriceSource({ selectedStartDate, selectedEndDate, pricing, feed });
+    if (!feed && selectedStartDate) {
+      const endDate = selectedEndDate || selectedStartDate;
+      const pricingRanges = pricing?.pricing?.pricingranges ?? [];
+
+      const priceKeys = new Set<string>();
+      let lastPrice: { amount: string; currency: string } | null = null;
+
+      const current = new Date(selectedStartDate);
+      const end = new Date(endDate);
+      while (current <= end) {
+        const dateStr = formatDateToYYYYMMDD(current);
+        const range = pricingRanges.find(
+          r => r.startperiod <= dateStr && r.endperiod >= dateStr
+        );
+        if (range) {
+          priceKeys.add(`${range.pricepernight.amount}:${range.pricepernight.currency}`);
+          lastPrice = range.pricepernight;
+        }
+        current.setDate(current.getDate() + 1);
+      }
+
+      if (priceKeys.size === 1 && lastPrice) {
+        setPriceAmount(lastPrice.amount.replace(',', '.'));
+        setPriceCurrency(lastPrice.currency);
+      } else {
+        setPriceAmount('');
+      }
+    }
+  }
 
   const showPriceCheck = (check: Extract<PriceCheck, { ok: false }>) => {
     if (check.reformat) {
@@ -379,42 +420,6 @@ export const CalendarManagementPage: React.FC<CalendarManagementPageProps> = ({
       document.removeEventListener('mouseleave', handleGlobalMouseUp);
     };
   }, [isDragging]);
-
-  // Pre-fill amount based on selected date range pricing
-  useEffect(() => {
-    if (feed || !selectedStartDate) return;
-
-    const endDate = selectedEndDate || selectedStartDate;
-    const pricingRanges = pricing?.pricing?.pricingranges ?? [];
-
-    const priceKeys = new Set<string>();
-    let lastPrice: { amount: string; currency: string } | null = null;
-
-    const current = new Date(selectedStartDate);
-    const end = new Date(endDate);
-    while (current <= end) {
-      const y = current.getFullYear();
-      const m = (current.getMonth() + 1).toString().padStart(2, '0');
-      const d = current.getDate().toString().padStart(2, '0');
-      const dateStr = `${y}${m}${d}`;
-      const range = pricingRanges.find(
-        r => r.startperiod <= dateStr && r.endperiod >= dateStr
-      );
-      if (range) {
-        priceKeys.add(`${range.pricepernight.amount}:${range.pricepernight.currency}`);
-        lastPrice = range.pricepernight;
-      }
-      current.setDate(current.getDate() + 1);
-    }
-
-    if (priceKeys.size === 1 && lastPrice) {
-      setPriceAmount(lastPrice.amount.replace(',', '.'));
-      setPriceCurrency(lastPrice.currency);
-    } else {
-      setPriceAmount('');
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedStartDate, selectedEndDate, pricing, feed]);
 
   useEffect(() => {
     localStorage.setItem(VIEW_MODE_STORAGE_KEY, viewMode);
