@@ -303,6 +303,21 @@ export const useAllVillaBookings = (villaId?: string) => useQuery({
 });
 
 // Villa Bookings hooks
+export const useHoldObservations = () => {
+  const villaId = authApi.getCurrentVillaAdminUser()?.villa.id;
+  return useQuery({
+    queryKey: ['villa-bookings', villaId, 'hold-observations'],
+    enabled: !!villaId && authApi.isAuthenticated(),
+    queryFn: () => {
+      if (!villaId) throw new Error('No villa selected');
+      return villaBookingsApi.getHoldObservations(villaId);
+    },
+    refetchInterval: 60_000,
+    staleTime: 30_000,
+    retry: false,
+  });
+};
+
 export const useBookingOrigins = () => {
   const villaId = authApi.getCurrentVillaAdminUser()?.villa.id;
   return useQuery({

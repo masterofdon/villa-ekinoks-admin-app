@@ -62,6 +62,7 @@ import type {
   Page,
   VillaPricingWithVillaBooking,
   Get_VillaStats_WC_MLS_XAction_Response,
+  HoldReport,
   VillaBookingSummaryView,
   VillaBookingsFilter,
   GuestbookContent,
@@ -341,6 +342,13 @@ export const villaStatsApi = {
 };
 
 export const villaBookingsApi = {
+  getHoldObservations: async (villaid: string): Promise<HoldReport> => {
+    const response = await api.get<GenericApiResponse<HoldReport>>('/villa-bookings/hold-observations', {
+      params: { villaid },
+    });
+    return response.data.object;
+  },
+
   getOrigins: async (villaid: string): Promise<string[]> => {
     const response = await api.get<GenericApiResponse<string[]>>('/villa-bookings/origins', {
       params: { villaid },

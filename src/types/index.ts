@@ -298,6 +298,32 @@ export type VillaBookingAdditionalService = {
   quantity: number;
 };
 
+export type HoldReview = {
+  bookingid: string;
+  bookingcode: string;
+  startdate: string;
+  enddate: string;
+  status: VillaBookingStatus;
+  observedat: number;
+  score: number;
+  points: {
+    networkpoints: number;
+    browserpoints: number;
+    expiredpoints: number;
+    overlappoints: number;
+    nightpoints: number;
+    paidpoints: number;
+  };
+  networkaccounts: number;
+  browseraccounts: number;
+  expiredholds: number;
+  overlap: boolean;
+  linkednights: number;
+  returningguest: boolean;
+};
+
+export type HoldReport = { persistentKey: boolean; items: HoldReview[] };
+
 export type VillaBookingSummaryView = {
   id: string;
   bookingcode: string;

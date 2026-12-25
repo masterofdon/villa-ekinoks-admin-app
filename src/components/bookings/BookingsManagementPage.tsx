@@ -10,6 +10,7 @@ import { Card, CardContent, Input, Label } from '@/components/ui';
 import { ChevronRight, Calendar, Users, CreditCard, Clock, Filter, Moon, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { SearchToolbar } from '@/components/ui/SearchToolbar';
+import { HoldObservations } from './HoldObservations';
 import { BookingDetailsPage } from './BookingDetailsPage';
 import { BookingPeriodFilter, bookingYearRange } from './BookingPeriodFilter';
 import { CreateManualBookingDrawer } from './CreateManualBookingDrawer';
@@ -227,6 +228,7 @@ export const BookingsManagementPage: React.FC<{
   const hasFilters = query || filter.origin || filter.startdate || filter.enddate;
   return (
     <>
+      <HoldObservations />
       <BookingsToolbar filter={filter} onFilterChange={setFilter} onNewBooking={() => setIsCreateDrawerOpen(true)} />
       {error ? (
         <Card><CardContent className={styles.empty}>
