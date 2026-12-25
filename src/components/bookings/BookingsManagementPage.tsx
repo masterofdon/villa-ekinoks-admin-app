@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useBookingOrigins, useVillaBookings } from '@/hooks/api';
-import { VillaBookingsFilter, VillaBookingSummaryView } from '@/types';
+import { VillaBookingsFilter, VillaBookingStatus, VillaBookingSummaryView } from '@/types';
 import { formatDisplayDate, formatDateTime, htmlDateToYYYYMMDD, yyyymmddToHtmlDate } from '@/lib/date-utils';
 import { getBookingStatusColor, formatCurrency, calculateBookingNights } from '@/lib/booking-utils';
 import { Card, CardContent, Input, Label } from '@/components/ui';
@@ -78,6 +78,8 @@ function BookingCard({ booking, onClick }: {
   );
 }
 
+const bookingStatuses: VillaBookingStatus[] = ['CONFIRMED', 'PENDING', 'CANCELLED', 'REJECTED', 'COMPLETED'];
+
 type BookingsFilterState = Omit<VillaBookingsFilter, 'villaid'>;
 
 function useDebouncedTextFilter(value?: string) {
@@ -122,7 +124,7 @@ const BookingsToolbar: React.FC<{
   onFilterChange: React.Dispatch<React.SetStateAction<BookingsFilterState>>;
   onNewBooking: () => void;
 }> = ({ filter, onFilterChange, onNewBooking }) => {
-  const activeFilters = [filter.startdate || filter.enddate, filter.origin].filter(Boolean).length;
+  const activeFilters = [filter.startdate || filter.enddate, filter.origin, filter.status].filter(Boolean).length;
   const [filtersOpen, setFiltersOpen] = useState(activeFilters > 0);
 
   const changeFilter = (key: 'startdate' | 'enddate' | 'origin' | 'query', value: string) => {
@@ -130,7 +132,7 @@ const BookingsToolbar: React.FC<{
   };
 
   const clearFilters = () => {
-    onFilterChange(prev => ({ ...prev, startdate: undefined, enddate: undefined, origin: undefined, page: 0 }));
+    onFilterChange(prev => ({ ...prev, startdate: undefined, enddate: undefined, origin: undefined, status: undefined, page: 0 }));
   };
 
   return (
@@ -149,6 +151,19 @@ const BookingsToolbar: React.FC<{
             <Label htmlFor="enddate">End date</Label>
             <Input id="enddate" type="date" value={yyyymmddToHtmlDate(filter.enddate || '')}
               onChange={event => changeFilter('enddate', htmlDateToYYYYMMDD(event.target.value))} />
+          </div>
+          <div>
+            <Label htmlFor="booking-status-filter">Booking status</Label>
+            <select id="booking-status-filter" value={filter.status ?? ''}
+              onChange={event => {
+                const status = bookingStatuses.find(value => value === event.target.value);
+                onFilterChange(prev => ({ ...prev, status, page: 0 }));
+              }}>
+              <option value="">All statuses</option>
+              {bookingStatuses.map(status => (
+                <option key={status} value={status}>{status[0] + status.slice(1).toLowerCase()}</option>
+              ))}
+            </select>
           </div>
           <BookingOriginFilter value={filter.origin} onChange={value => changeFilter('origin', value)} />
           <Button variant="outline" onClick={clearFilters} disabled={!activeFilters}>
@@ -171,6 +186,7 @@ export const BookingsManagementPage: React.FC<{
   const router = useRouter();
   const [filter, setFilter] = useState<BookingsFilterState>(() => ({
     ...bookingYearRange(),
+    status: 'CONFIRMED',
     page: 0,
     size: 10000,
   }));
@@ -180,7 +196,8 @@ export const BookingsManagementPage: React.FC<{
 
   const query = useDebouncedTextFilter(filter.query);
   const { data: bookingsData, isLoading, error } = useVillaBookings({ ...filter, query });
-  const selectedBooking = selectedBookingId && bookingsData?.content.find(booking => booking.id === selectedBookingId);
+  const bookings = bookingsData?.content ?? [];
+  const selectedBooking = selectedBookingId && bookings.find(booking => booking.id === selectedBookingId);
 
   const handleBookingClick = (booking: VillaBookingSummaryView) => {
     if (mode === 'navigation') {
@@ -204,7 +221,7 @@ export const BookingsManagementPage: React.FC<{
     );
   }
 
-  const hasFilters = query || filter.origin || filter.startdate || filter.enddate;
+  const hasFilters = filter.status || query || filter.origin || filter.startdate || filter.enddate;
   return (
     <>
       <HoldObservations />
@@ -216,9 +233,9 @@ export const BookingsManagementPage: React.FC<{
         </CardContent></Card>
       ) : isLoading ? (
         <Card><CardContent className={styles.empty}><p role="status">Loading bookings…</p></CardContent></Card>
-      ) : bookingsData?.content.length ? (
+      ) : bookings.length ? (
         <div className={styles.list}>
-          {bookingsData.content.map(booking => (
+          {bookings.map(booking => (
             <BookingCard key={booking.id} booking={booking} onClick={handleBookingClick} />
           ))}
         </div>

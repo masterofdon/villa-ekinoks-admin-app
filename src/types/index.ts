@@ -341,6 +341,7 @@ export type VillaBookingSummaryView = {
 
 // Villa Bookings Filter Types
 export type VillaBookingsFilter = {
+  status?: VillaBookingStatus;
   villaid: string; // required
   startdate?: string; // optional YYYYMMDD format
   enddate?: string; // optional YYYYMMDD format

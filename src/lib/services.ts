@@ -373,6 +373,9 @@ export const villaBookingsApi = {
     if (filter.query) {
       params.query = filter.query;
     }
+    if (filter.status) {
+      params.status = filter.status;
+    }
     if (filter.origin) {
       params.origin = filter.origin;
       params.originexact = 'true';
