@@ -397,8 +397,13 @@ export const villaBookingsApi = {
     });
   },
 
-  deleteBooking: async (id: string): Promise<void> => {
-    await api.delete(`/villa-bookings/${id}`);
+  cancelBooking: async (id: string): Promise<void> => {
+    const response = await api.patch<GenericApiResponse<{ id: string }>>(
+      `/villa-bookings/${id}/cancel-booking`
+    );
+    if (response.data.object?.id !== id) {
+      throw new Error('Booking cancellation was not confirmed.');
+    }
   },
 
   updateOrigin: async (id: string, origin: string | null): Promise<VillaBookingSummaryView> => {

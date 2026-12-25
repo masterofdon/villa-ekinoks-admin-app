@@ -362,15 +362,17 @@ export const useUpdateBookingOrigin = (bookingId: string) => {
   });
 };
 
-export const useDeleteBooking = () => {
+export const useCancelBooking = () => {
   const queryClient = useQueryClient();
+  const villaId = authApi.getCurrentVillaAdminUser()?.villa.id;
 
   return useMutation({
-    mutationFn: (id: string) => villaBookingsApi.deleteBooking(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['villa-bookings'] });
-      queryClient.invalidateQueries({ queryKey: ['current-villa-pricing'] });
-    },
+    mutationFn: villaBookingsApi.cancelBooking,
+    retry: false,
+    onSettled: () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['villa-bookings', villaId] }),
+      queryClient.invalidateQueries({ queryKey: ['current-villa-pricing', villaId] }),
+    ]),
   });
 };
 

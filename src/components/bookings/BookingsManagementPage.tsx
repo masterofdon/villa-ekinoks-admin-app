@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useBookingOrigins, useVillaBookings } from '@/hooks/api';
-import { VillaBookingsFilter, VillaBookingSummaryView, VillaBookingStatus } from '@/types';
+import { VillaBookingsFilter, VillaBookingSummaryView } from '@/types';
 import { formatDisplayDate, formatDateTime, htmlDateToYYYYMMDD, yyyymmddToHtmlDate } from '@/lib/date-utils';
 import { getBookingStatusColor, formatCurrency, calculateBookingNights } from '@/lib/booking-utils';
 import { Card, CardContent, Input, Label } from '@/components/ui';
@@ -194,33 +194,12 @@ export const BookingsManagementPage: React.FC<{
     setSelectedBookingId(null);
   };
 
-  const handleStatusChange = async (bookingId: string, newStatus: VillaBookingStatus) => {
-    // TODO: Implement API call to update booking status
-    console.log('Updating booking status:', bookingId, newStatus);
-
-    if (newStatus === 'CANCELLED') {
-      setSelectedBookingId(null);
-    }
-  };
-
-  const handleEditBooking = (bookingId: string) => {
-    // TODO: Implement edit booking functionality
-    console.log('Edit booking:', bookingId);
-  };
-
-  const handleDeleteBooking = (bookingId: string) => {
-    setSelectedBookingId(null);
-  };
-
   // If a booking is selected and we're in modal mode, show the details page
   if (selectedBooking && mode === 'modal') {
     return (
       <BookingDetailsPage
         booking={selectedBooking}
-        onBack={handleBackToList}
-        onStatusChange={handleStatusChange}
-        onEdit={handleEditBooking}
-        onDelete={handleDeleteBooking}
+        onCancelled={handleBackToList}
       />
     );
   }

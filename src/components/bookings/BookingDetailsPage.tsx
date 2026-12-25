@@ -1,40 +1,30 @@
 'use client';
 
 import React, { useState } from 'react';
-import { VillaBookingSummaryView, VillaBookingStatus } from '@/types';
+import { VillaBookingSummaryView } from '@/types';
 import { formatDisplayDate, formatDateTime } from '@/lib/date-utils';
 import { getBookingStatusColor, formatCurrency, calculateBookingNights } from '@/lib/booking-utils';
 import { Card, CardHeader, CardTitle, CardContent, Label } from '@/components/ui';
 import { Button } from '@/components/ui/Button';
 import type { VillaAdminUser } from '@/types';
 import { BookingInventory } from '@/components/inspection/BookingInventory';
-import { useCurrentUser, useDeleteBooking, useUpdateBookingOrigin } from '@/hooks/api';
+import { useCurrentUser, useCancelBooking, useUpdateBookingOrigin } from '@/hooks/api';
 import {
-  ArrowLeft,
   User,
   Mail,
   Phone,
   CreditCard,
   Calendar,
   Users,
-  FileText,
-  Download,
-  Edit,
-  CheckCircle,
   XCircle,
-  AlertCircle,
-  Moon,
-  Trash2
+  Moon
 } from 'lucide-react';
 import { BookingOriginInput } from './BookingOriginInput';
 import styles from './BookingDetailsPage.module.css';
 
 interface BookingDetailsPageProps {
   booking: VillaBookingSummaryView;
-  onBack: () => void;
-  onStatusChange?: (bookingId: string, newStatus: VillaBookingStatus) => void;
-  onEdit?: (bookingId: string) => void;
-  onDelete?: (bookingId: string) => void;
+  onCancelled: () => void;
 }
 
 const BookingStatusBadge: React.FC<{ status: VillaBookingSummaryView['status'] }> = ({ status }) => {
@@ -232,20 +222,27 @@ const PaymentDetailsSection: React.FC<{ booking: VillaBookingSummaryView }> = ({
 
 const ConfirmDialog: React.FC<{
   message: string;
+  failed: boolean;
   onConfirm: () => void;
   onCancel: () => void;
   isLoading: boolean;
-}> = ({ message, onConfirm, onCancel, isLoading }) => (
+}> = ({ message, failed, onConfirm, onCancel, isLoading }) => (
   <div className={styles.div13}>
     <button
       type="button"
       className={styles.button}
       aria-label="Close dialog"
+      disabled={isLoading}
       onClick={onCancel}
     />
     <div className={styles.div14}>
       <h3 className={styles.h3}>Confirm Cancellation</h3>
       <p className={styles.p4}>{message}</p>
+      {failed && (
+        <p role="alert" className={styles.originError}>
+          Couldn’t confirm cancellation. Check the booking status before trying again.
+        </p>
+      )}
       <div className={styles.div15}>
         <Button variant="outline" onClick={onCancel} disabled={isLoading}>
           No, keep it
@@ -317,45 +314,20 @@ function BookingOriginEditor({ booking }: { booking: VillaBookingSummaryView }) 
   );
 }
 
-const BookingOperationsSection: React.FC<{
-  booking: VillaBookingSummaryView;
-  onStatusChange?: (bookingId: string, newStatus: VillaBookingStatus) => void;
-  onEdit?: (bookingId: string) => void;
-  onDelete?: (bookingId: string) => void;
-  onBack?: () => void;
-}> = ({ booking, onStatusChange, onEdit, onDelete, onBack }) => {
-  const [isLoading, setIsLoading] = useState(false);
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-  const deleteBooking = useDeleteBooking();
-
-  const handleStatusChange = async (newStatus: VillaBookingStatus) => {
-    if (!onStatusChange) return;
-
-    setIsLoading(true);
-    try {
-      await onStatusChange(booking.id, newStatus);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const handleDeleteConfirm = async () => {
-    try {
-      await deleteBooking.mutateAsync(booking.id);
-      onDelete?.(booking.id);
-    } finally {
-      setShowDeleteConfirm(false);
-    }
-  };
+const BookingOperationsSection: React.FC<BookingDetailsPageProps> = ({ booking, onCancelled }) => {
+  const [confirming, setConfirming] = useState(false);
+  const cancellation = useCancelBooking();
+  const canCancel = booking.status !== 'CANCELLED';
 
   return (
     <>
-      {showDeleteConfirm && (
+      {canCancel && confirming && (
         <ConfirmDialog
-          message="Are you sure you want to cancel this booking? This action cannot be undone."
-          onConfirm={handleDeleteConfirm}
-          onCancel={() => setShowDeleteConfirm(false)}
-          isLoading={deleteBooking.isPending}
+          message={`Cancel booking ${booking.bookingcode || booking.id} for ${formatDisplayDate(booking.startdate)} – ${formatDisplayDate(booking.enddate)}? This cannot be undone. The booking stays in history and no refund is issued.`}
+          onConfirm={() => cancellation.mutate(booking.id, { onSuccess: onCancelled })}
+          onCancel={() => setConfirming(false)}
+          isLoading={cancellation.isPending}
+          failed={cancellation.isError}
         />
       )}
       <Card>
@@ -384,19 +356,23 @@ const BookingOperationsSection: React.FC<{
               </div>
             </div>
 
-            {/* Danger Zone */}
-            <div className={styles.div3}>
-              <h4 className={styles.h42}>Danger Zone</h4>
-              <Button
-                onClick={() => setShowDeleteConfirm(true)}
-                variant="outline"
-                className={styles.button3}
-                disabled={deleteBooking.isPending}
-              >
-                <Trash2 className={styles.trash2} />
-                Cancel Booking
-              </Button>
-            </div>
+            {canCancel && (
+              <div className={styles.div3}>
+                <h4 className={styles.h42}>Danger Zone</h4>
+                <Button
+                  onClick={() => {
+                    cancellation.reset();
+                    setConfirming(true);
+                  }}
+                  variant="outline"
+                  className={styles.button3}
+                  disabled={cancellation.isPending}
+                >
+                  <XCircle className={styles.cancelIcon} />
+                  Cancel Booking
+                </Button>
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>
@@ -406,10 +382,7 @@ const BookingOperationsSection: React.FC<{
 
 export const BookingDetailsPage: React.FC<BookingDetailsPageProps> = ({
   booking,
-  onBack,
-  onStatusChange,
-  onEdit,
-  onDelete
+  onCancelled
 }) => {
   const { data: user } = useCurrentUser();
   const villaid = (user as VillaAdminUser | undefined)?.villa?.id;
@@ -490,13 +463,7 @@ export const BookingDetailsPage: React.FC<BookingDetailsPageProps> = ({
 
           {/* Right Section - Operations */}
           <div className={styles.div24}>
-            <BookingOperationsSection
-              booking={booking}
-              onStatusChange={onStatusChange}
-              onEdit={onEdit}
-              onDelete={onDelete}
-              onBack={onBack}
-            />
+            <BookingOperationsSection key={booking.id} booking={booking} onCancelled={onCancelled} />
           </div>
         </div>
       </div>

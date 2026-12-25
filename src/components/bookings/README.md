@@ -18,9 +18,7 @@ A comprehensive view of a single booking with detailed information about the gue
 
 **Props:**
 - `booking: VillaBookingSummaryView` - The booking data to display
-- `onBack: () => void` - Callback when the back button is clicked
-- `onStatusChange?: (bookingId: string, newStatus: VillaBookingStatus) => void` - Optional callback for status changes
-- `onEdit?: (bookingId: string) => void` - Optional callback for editing bookings
+- `onCancelled: () => void` - Returns to the list after the API confirms cancellation.
 
 **Sections:**
 1. **Left Section (Main Content):**
@@ -29,8 +27,7 @@ A comprehensive view of a single booking with detailed information about the gue
    - Payment Details: Accommodation payment, additional services, payment summary
 
 2. **Right Section (Operations):**
-   - Booking Status actions (Confirm, Reject, Cancel)
-   - Management actions (Edit, Download, View Contract)
+   - Cancel Booking calls `PATCH /villa-bookings/{id}/cancel-booking` and keeps the booking and payment history. It does not issue a refund. Cancelled bookings no longer show the action.
    - Booking information display
 
 ## Features

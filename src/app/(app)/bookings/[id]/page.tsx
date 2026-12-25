@@ -5,7 +5,6 @@ import { useParams, useRouter } from 'next/navigation';
 import { BookingDetailsPage } from '@/components/bookings/BookingDetailsPage';
 import { usePageBreadcrumbLabel } from '@/components/layout/BreadcrumbContext';
 import { useVillaBookings } from '@/hooks/api';
-import { VillaBookingStatus } from '@/types';
 import styles from './page.module.css';
 
 const IndividualBookingPage: React.FC = () => {
@@ -26,20 +25,6 @@ const IndividualBookingPage: React.FC = () => {
   usePageBreadcrumbLabel(guestInfo ? [guestInfo.firstname, guestInfo.lastname].filter(Boolean).join(' ') : null);
 
   const handleBack = () => {
-    router.push('/bookings');
-  };
-
-  const handleStatusChange = async (bookingId: string, newStatus: VillaBookingStatus) => {
-    // TODO: Implement API call to update booking status
-    console.log('Updating booking status:', bookingId, newStatus);
-  };
-
-  const handleEditBooking = (bookingId: string) => {
-    // TODO: Implement edit booking functionality
-    console.log('Edit booking:', bookingId);
-  };
-
-  const handleDeleteBooking = () => {
     router.push('/bookings');
   };
 
@@ -76,10 +61,7 @@ const IndividualBookingPage: React.FC = () => {
   return (
     <BookingDetailsPage
       booking={booking}
-      onBack={handleBack}
-      onStatusChange={handleStatusChange}
-      onEdit={handleEditBooking}
-      onDelete={handleDeleteBooking}
+      onCancelled={handleBack}
     />
   );
 };
